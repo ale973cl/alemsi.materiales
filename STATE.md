@@ -1,5 +1,12 @@
 # STATE — ALEMSI Materiales
 
+## QA de búsqueda de Despachos — 2026-11-28
+- Función pura compartida `matchesDispatchSearch` aplicada a guías y sugerencias de preparación. Corrige el filtro de región/sector que antes no se aplicaba a sugerencias; la búsqueda incorpora direcciones y conserva el filtro cruzado de campaña, cliente, contrato e instalación.
+- Pruebas unitarias de combinación de filtros, dirección y región integradas al prebuild de Preview.
+- No se alteran datos, permisos ni Production. Verificación visual autenticada pendiente: el navegador conectado no está disponible desde esta sesión.
+
+
+
 ## Principio UX operativo: cero sobreanálisis — 2026-11-28
 - Navegación directa por tarea; primero elegir Campaña o Cliente y luego mostrar refinamientos relacionados solo cuando se solicitan.
 - Evitar repetir etapas y textos instructivos en tarjetas: se eliminó el bloque descriptivo duplicado situado debajo de las pestañas de Despachos.
