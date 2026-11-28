@@ -1,0 +1,155 @@
+/* Inicio ALEMSI: jerarquía sobria, tamaño operativo. Aplicar solo a escritorio. */
+@media (min-width: 761px) {
+  .simpleApp .operationsDashboard {
+    gap: 11px;
+    max-width: 1450px;
+  }
+  .simpleApp .operationsDashboardIntro {
+    gap: 8px;
+  }
+  .simpleApp .operationsDashboardIntro h2 {
+    font-size: 20px;
+    line-height: 1.25;
+    margin-bottom: 2px;
+  }
+  .simpleApp .operationsDashboardIntro p {
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .simpleApp .operationsRefresh {
+    padding: 7px 11px;
+    min-height: 36px;
+    border-radius: 7px;
+    font-size: 12px;
+  }
+  .simpleApp .operationsKpiGrid {
+    gap: 7px;
+  }
+  .simpleApp .operationsKpi {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    align-items: start;
+    gap: 2px 8px;
+    min-height: 99px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    box-shadow: none;
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+  .simpleApp .operationsKpiLabel {
+    grid-column: 1;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.25;
+  }
+  .simpleApp .operationsKpi strong {
+    grid-column: 1;
+    font-size: clamp(25px, 2vw, 30px);
+    line-height: 1.05;
+    margin-top: 2px;
+  }
+  .simpleApp .operationsKpi small {
+    grid-column: 1;
+    font-size: 11px;
+    line-height: 1.25;
+    margin: 0;
+  }
+  .simpleApp .operationsKpiAction {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+    color: #557a80;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1;
+  }
+  .simpleApp .operationsKpi:hover {
+    border-color: #86abb4;
+    background: #f8fbfc;
+  }
+  .simpleApp .operationsDashboardColumns {
+    gap: 9px;
+  }
+  .simpleApp .operationsChart,
+  .simpleApp .operationsActions,
+  .simpleApp .operationsMasterSection {
+    border-radius: 9px;
+    padding: 12px;
+  }
+  .simpleApp .operationsSectionHeading {
+    margin-bottom: 7px;
+  }
+  .simpleApp .operationsSectionHeading h3,
+  .simpleApp .operationsMasterSection h3 {
+    font-size: 15px;
+  }
+  .simpleApp .operationsSectionHeading > span {
+    font-size: 11px;
+  }
+  .simpleApp .operationsChart > p {
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .simpleApp .operationsBars {
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .simpleApp .operationsBarMeta {
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  .simpleApp .operationsBarTrack {
+    height: 7px;
+  }
+  .simpleApp .operationsActionsGrid {
+    gap: 6px;
+  }
+  .simpleApp .operationsActionsGrid button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 1fr;
+    align-items: center;
+    min-height: 44px;
+    padding: 8px 10px;
+    gap: 4px;
+    border-radius: 7px;
+    background: #f9fbfc;
+    box-shadow: none;
+    transition: border-color .15s ease, background-color .15s ease;
+  }
+  .simpleApp .operationsActionsGrid button:hover {
+    background: #f5f9fa;
+    border-color: #86abb4;
+  }
+  .simpleApp .operationsActionsGrid b {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.2;
+  }
+  .simpleApp .operationsActionsGrid small {
+    display: none;
+  }
+  .simpleApp .operationsActionsGrid span {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 14px;
+    color: #587980;
+  }
+  .simpleApp .operationsTracking {
+    border-radius: 9px;
+    padding: 12px;
+  }
+  .simpleApp .operationsMasterGrid button {
+    border-radius: 8px;
+    padding: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .simpleApp .operationsKpi,
+  .simpleApp .operationsActionsGrid button {
+    transition: none;
+  }
+}

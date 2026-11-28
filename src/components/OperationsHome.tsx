@@ -49,7 +49,7 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
  </section>
  <div id="operations-complete-analysis" className={showMobileAnalysis?"operationsHomeDetail mobileAnalysisExpanded":"operationsHomeDetail"}>
   <section aria-label="Indicadores de operación" className="operationsKpiGrid">
-   {workload.map(item=><button key={item.key} type="button" className="operationsKpi" onClick={()=>navigate(item.destination)} aria-label={item.title+": "+(summary[item.key]===null?"sin datos":display(summary[item.key]))+". Abrir módulo"}><span className="operationsKpiLabel">{item.title}</span><strong>{display(summary[item.key])}</strong><small>{item.hint}</small><span className="operationsKpiAction">Abrir sección →</span></button>)}
+   {workload.map(item=><button key={item.key} type="button" className="operationsKpi" onClick={()=>navigate(item.destination)} aria-label={item.title+": "+(summary[item.key]===null?"sin datos":display(summary[item.key]))+". Abrir módulo"}><span className="operationsKpiLabel">{item.title}</span><strong>{display(summary[item.key])}</strong><small>{item.hint}</small><span className="operationsKpiAction" aria-hidden="true">→</span></button>)}
   </section>
   <div className="operationsDashboardColumns">
    <section className="operationsChart" aria-labelledby="operations-chart-title"><div className="operationsSectionHeading"><h3 id="operations-chart-title">Carga de trabajo por etapa</h3><span>Comparación de registros</span></div>

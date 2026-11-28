@@ -1,5 +1,13 @@
 # STATE — ALEMSI Materiales
 
+## Inicio escritorio compacto — 2026-11-28
+- UI desktop (>=761 px): KPI con jerarquía compacta, sin CTA textual redundante; todas las tarjetas siguen siendo botones y mantienen aria-label de navegación.
+- Accesos de trabajo en una línea con flecha discreta, altura mínima de 44 px y dos columnas; texto auxiliar disponible en el código pero no duplicado visualmente en escritorio.
+- Gráfico de etapas con menores separaciones; estilos limitados a Inicio y viewport escritorio en `src/app/home-desktop-density.css`.
+- Paleta ALEMSI y móvil preservados; no hay cambios de APIs, estados, base ni Production.
+
+
+
 ## QA de búsqueda de Despachos — 2026-11-28
 - Función pura compartida `matchesDispatchSearch` aplicada a guías y sugerencias de preparación. Corrige el filtro de región/sector que antes no se aplicaba a sugerencias; la búsqueda incorpora direcciones y conserva el filtro cruzado de campaña, cliente, contrato e instalación.
 - Pruebas unitarias de combinación de filtros, dirección y región integradas al prebuild de Preview.
