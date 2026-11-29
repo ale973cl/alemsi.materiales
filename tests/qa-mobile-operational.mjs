@@ -29,3 +29,19 @@ test("CSS móvil separado conserva escritorio y foco",()=>{
  assert.match(css,/operationsHomeDetail\{display:contents\}/);
  assert.match(css,/:focus-visible/);
 });
+
+const brand=read("src/app/operational-brand.css");
+test("marca única en la navegación, logo original ampliado y enlace al inicio",()=>{
+ assert.match(app,/src="\/alemsi-logo\.png" width=\{268\} height=\{140\}/);
+ assert.doesNotMatch(app,/className="productTitle">ALEMSI/);
+ assert.match(app,/className="simpleLogoButton" onClick=\{\(\)=>navigate\("inicio"\)\}/);
+ assert.match(app,/mainNav\.map/);
+});
+test("logo proporcional recorta solo márgenes transparentes y adapta anchos móviles",()=>{
+ assert.match(layout,/import "\.\/operational-brand\.css"/);
+ assert.match(brand,/width:188px;height:60px/);
+ assert.match(brand,/width:268px;height:auto/);
+ assert.match(brand,/@media\(max-width:760px\)/);
+ assert.match(brand,/@media\(max-width:350px\)/);
+ assert.match(brand,/:focus-visible/);
+});

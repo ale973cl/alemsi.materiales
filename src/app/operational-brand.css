@@ -1,0 +1,21 @@
+/* The original logo contains generous transparent margins. Crop only its
+   display viewport; keep the original asset, proportions and colors intact. */
+.simpleApp .simpleTop{height:72px;min-height:72px;padding:4px 16px}
+.simpleApp .simpleBody{min-height:calc(100vh - 72px)}
+.simpleApp .simpleTop .simpleLogoButton{
+ display:flex;align-items:center;justify-content:center;overflow:hidden;
+ width:188px;height:60px;flex:0 0 auto;padding:0;
+}
+.simpleApp .simpleTop .simpleLogoButton img{
+ display:block;flex:none;width:268px;height:auto;
+ max-width:none;max-height:none;object-fit:contain;
+}
+.simpleApp .simpleTop .simpleLogoButton:focus-visible{outline:2px solid #0b6f69;outline-offset:2px}
+@media(max-width:760px){
+ .simpleApp .simpleTop .simpleLogoButton{width:126px;height:48px;flex:0 1 126px;min-width:106px}
+ .simpleApp .simpleTop .simpleLogoButton img{width:178px!important;height:auto!important;max-width:none!important;max-height:none!important}
+}
+@media(max-width:350px){
+ .simpleApp .simpleTop .simpleLogoButton{width:106px;flex-basis:106px}
+ .simpleApp .simpleTop .simpleLogoButton img{width:150px!important}
+}
