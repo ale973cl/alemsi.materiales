@@ -1,5 +1,15 @@
 # STATE — ALEMSI Materiales
 
+## UI conectada con buscadores, tags y consolidado dual — 2026-11-28
+- La ruta `/simple` de la rama `feat/alemsi-matriz-simple-20261128` incorpora autocompletado reusable para cliente (incluido RUT), contrato, instalaciones, campaña y materiales (incluidos código y familia).
+- La selección de instalaciones y materiales filtra la matriz y la consulta del consolidado. Las etiquetas seleccionadas se pueden retirar mediante X y los selectores dependen del contrato.
+- La planificación mantiene dos recorridos: con/sin levantamiento y con/sin campaña. Ambos reutilizan el mismo consolidado y consultan el inventario y sus reservas por el API existente. La elección de campaña persiste al cambiar de pestaña dentro del mismo contrato.
+- El histórico de guías queda segregado por instalación y campaña, con descarga del PDF y ZIP del motor ya existente solo si hay firma registrada. Los costos de configuración se calculan con precio de maestro actual; no se presentan como costos históricos congelados.
+- Las escrituras permanecen bloqueadas en Preview con BD compartida. Operación end-to-end de creación/entrega, documentos históricos valorizados con precio congelado y autorización gerencial no están aún verificados/implementados en esta ruta.
+- Se mantienen Production, migraciones y datos sin modificaciones.
+
+
+
 ## Planificación opcional en versión limpia — 2026-11-28
 - `/simple`: pestaña "Planificación opcional" y acceso visible desde el menú existente del Preview.
 - Selector campaña sí/no; cuando se utiliza una campaña, levantamiento físico sí/no. Sin levantamiento consolida máximos de la matriz. Con levantamiento utiliza carencia de `survey_lines` confirmadas de la campaña seleccionada.

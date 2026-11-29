@@ -28,3 +28,10 @@ Fecha: 2026-11-28
 3. Sin levantamiento: la necesidad se obtiene de las cantidades de la matriz contractual, sin inventar conteos físicos.
 4. Ambos calculan el mismo consolidado y comparan contra inventario disponible neto de reservas a través del API de inventario existente.
 5. El módulo es **evaluación de solo lectura**; no guarda campañas ni emite guías hasta tener entorno aislado con pruebas funcionales.
+
+## UX operacional (iteración 2026-11-28)
+- Buscador autocompletable con etiquetas removibles para clientes, contratos, instalaciones, campañas y materiales; búsqueda sin tildes, más RUT/código cuando están disponibles.
+- Las instalaciones seleccionadas controlan columnas visibles en matriz, entregas visibles en histórico y sitios considerados en planificación. El presupuesto del encabezado sigue siendo **el total global del contrato** y el subtotal al pie de matriz corresponde a las instalaciones filtradas.
+- Las campañas existentes tienen etiquetas únicas; sin campaña se utiliza el camino de entrega directa. La selección se conserva al alternar pestañas dentro de un mismo contrato.
+- La valorización del contrato usa precios netos actuales del maestro; la historia documental NO tiene necesariamente costo unitario congelado en dispatch_lines, por lo que no se deben interpretar esos importes actuales como gasto histórico real.
+- Guardado y creación de guías siguen bloqueados por defecto ante Supabase compartido hasta configurar base aislada.

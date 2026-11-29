@@ -10,7 +10,7 @@ type Mat={id:string;name:string;current_net_price:number|null};
 type Site={id:string;name:string};
 const money=(n:number|null)=>n===null?"—":new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(n);
 const campaignName=(s:string)=>{try{const j=JSON.parse(s);return String(j.name||j.deliveryPeriod||s)}catch{return s}};
-export default function SimplePlanningFlow({materials,installations,quantities,planningCampaigns,confirmedSurveys,months,contractId,budget}:{materials:Mat[];installations:Site[];quantities:Record<string,Record<string,string>>;planningCampaigns:SimpleCampaign[];confirmedSurveys:Survey[];months:number;contractId:string;budget:number|null}){
+export default function SimplePlanningFlow({active,materials,installations,quantities,planningCampaigns,confirmedSurveys,months,contractId,budget}:{active:boolean;materials:Mat[];installations:Site[];quantities:Record<string,Record<string,string>>;planningCampaigns:SimpleCampaign[];confirmedSurveys:Survey[];months:number;contractId:string;budget:number|null}){
  const [useCampaign,setUseCampaign]=useState(false);
  const [withSurvey,setWithSurvey]=useState(false);
  const [selectedCampaign,setSelectedCampaign]=useState("");
@@ -18,6 +18,7 @@ export default function SimplePlanningFlow({materials,installations,quantities,p
  const [inventory,setInventory]=useState<Record<string,{stock:number;reserved:number}>|null>(null);
  const [warehouseState,setWarehouseState]=useState<"loading"|"ready"|"error">("loading");
  useEffect(()=>{
+  if(!active)return;
   let live=true;
   setWarehouseState("loading");
   fetch("/api/inventory/context",{credentials:"same-origin",cache:"no-store"}).then(async r=>{if(!r.ok)throw new Error("Inventario no disponible");return r.json()}).then(data=>{
@@ -27,7 +28,7 @@ export default function SimplePlanningFlow({materials,installations,quantities,p
    setInventory(next);setWarehouseState("ready");
   }).catch(()=>{if(live){setInventory(null);setWarehouseState("error")}});
   return()=>{live=false};
- },[contractId]);
+ },[contractId,active]);
  const selected=planningCampaigns.find(c=>c.id===selectedCampaign);
  const materialSubset=selectedMaterialIds.length?materials.filter(m=>selectedMaterialIds.includes(m.id)):materials;
  const selectedSites=useMemo(()=>useCampaign?(selected?installations.filter(i=>selected.installationIds.includes(i.id)):[]):installations,[useCampaign,selected,installations]);
