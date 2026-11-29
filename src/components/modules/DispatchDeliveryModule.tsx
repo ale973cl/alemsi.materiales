@@ -37,6 +37,7 @@ export default function DispatchDeliveryModule({dispatches,campaigns,clients,mat
  const stages=(canAssignRoutes?["Guías pendientes","Designar ruta","Preparar","En tránsito","Entregadas","Pendientes material"]:["Preparar","En tránsito","Entregadas","Pendientes material"]);
  const [preparing,setPreparing]=useState<Suggestion|null>(null);const [active,setActive]=useState(stages[0]),[showNew,setShowNew]=useState(false),[delivery,setDelivery]=useState<Dispatch|null>(null),[complement,setComplement]=useState<Dispatch|null>(null),[regularize,setRegularize]=useState<Dispatch|null>(null),[notice,setNotice]=useState("");
  const [filters,setFilters]=useState({q:"",client:"",contract:"",installation:"",region:"",campaign:"",status:""});
+ useEffect(()=>{const id=new URLSearchParams(window.location.search).get("campana");if(id)setFilters(f=>({...f,campaign:id}));},[]);
  const [mobileFilterMode,setMobileFilterMode]=useState<"campaign"|"client">("campaign");
  const [mobileMoreFilters,setMobileMoreFilters]=useState(false);
  const switchMobileFilterMode=(mode:"campaign"|"client")=>{

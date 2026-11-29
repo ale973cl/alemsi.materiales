@@ -53,3 +53,6 @@ test("guardado de matriz valida el lote y evita reintentos ciegos tras un error 
  assert.match(planningMatrix,/setMatrixNeedsReload\(true\)/);
  assert.match(planningMatrix,/Recargar y verificar matriz/);
 });
+
+const integratedCss=source("src/app/integrated-planning.css");
+test("matriz mensual sin tabla horizontal y con paginación por instalación",()=>{assert.match(planningMatrix,/matrixCompactList/);assert.match(planningMatrix,/Máximo mensual/);assert.match(planningMatrix,/matrixEconomics/);assert.doesNotMatch(planningMatrix,/minWidth:Math\.max\(900/);assert.match(integratedCss,/@media\(max-width:760px\)/);});

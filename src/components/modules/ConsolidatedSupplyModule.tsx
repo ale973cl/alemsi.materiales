@@ -42,7 +42,7 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
   }catch(e:any){setMessage(e?.message||"No se pudo cargar compras")}finally{setLoading(false)}
  };
  useEffect(()=>{void load()},[]);
- useEffect(()=>{setView(initialView);if(initialView==="documents"){const id=new URLSearchParams(window.location.search).get("cotizacion");if(id){setSelectedDocumentId(id);setDocumentTab("quotes")}}},[initialView]);
+ useEffect(()=>{setView(initialView);if(initialView==="need"){const id=new URLSearchParams(window.location.search).get("campana");if(id)setCampaignId(id);}if(initialView==="documents"){const id=new URLSearchParams(window.location.search).get("cotizacion");if(id){setSelectedDocumentId(id);setDocumentTab("quotes")}}},[initialView]);
  useEffect(()=>{if(!campaignId||view!=="need")return;const controller=new AbortController();setBalance(null);setBalanceLoading(true);setBalanceError("");fetch("/api/supply/balance?campana="+encodeURIComponent(campaignId),{cache:"no-store",signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo verificar stock y compromisos");setBalance({campaignId,rows:d.rows||{}})}).catch(e=>{if(e.name!=="AbortError")setBalanceError(e.message)}).finally(()=>{if(!controller.signal.aborted)setBalanceLoading(false)});return()=>controller.abort()},[campaignId,view,balanceVersion]);
 
  const campaignOptions=useMemo(()=>{
@@ -58,9 +58,9 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
    for(const l of s.survey_lines||[]){const q=Math.max(0,Number(l.shortage_qty||0));if(!q)continue;const id=l.material_id;const cur=m.get(id)||{material_id:id,name:l.materials?.name||"Material",family:l.materials?.family||"",presentation:l.materials?.presentation||"",unit:l.materials?.unit||"UN",required:0,committed:0,pending:0,price:Number(l.unit_net_price||0),available:null,incoming:null,covered:null};cur.required+=q;if(!cur.price)cur.price=Number(l.unit_net_price||0);m.set(id,cur)}
   }
   for(const o of orders.filter(o=>o.supply_runs?.campaign_id===campaignId&&!isQuote(o)))for(const l of o.purchase_order_lines||[]){if(!l.material_id)continue;const cur=m.get(l.material_id);if(cur)cur.committed+=Number(l.committed_qty||0)}
-  for(const cur of m.values()){const row=balance?.campaignId===campaignId?balance.rows[cur.material_id]:null;cur.pending=row?.purchaseRequired??0;cur.available=row?.available??null;cur.incoming=row?.incoming??null;cur.covered=row?.covered??null;}
+  for(const cur of m.values()){const latest=materials.find(x=>x.id===cur.material_id)?.current_net_price;if(latest!=null&&Number.isFinite(Number(latest)))cur.price=Number(latest);const row=balance?.campaignId===campaignId?balance.rows[cur.material_id]:null;cur.pending=row?.purchaseRequired??0;cur.available=row?.available??null;cur.incoming=row?.incoming??null;cur.covered=row?.covered??null;}
   return [...m.values()].sort((a,b)=>a.family.localeCompare(b.family,"es")||a.name.localeCompare(b.name,"es"));
- },[surveys,campaignId,orders,balance]);
+ },[surveys,campaignId,orders,balance,materials]);
 
  const clearNeedSelection=()=>{setSelectedQty({});setSelectedPrice({});setSupplierByMaterial({})};
  const usePending=()=>{
@@ -157,7 +157,7 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
 
   {view==="need"&&<div className="procureSection">
    <div className="compactFields">
-    <label>Campaña<select value={campaignId} onChange={e=>{setCampaignId(e.target.value);setSelectedQty({});setSelectedPrice({});setSupplierByMaterial({});setBalance(null)}}><option value="">Seleccionar</option>{campaignOptions.map(c=><option key={c.id} value={c.id}>{c.name}{c.client?" · "+c.client:""}</option>)}</select></label>
+    <label>Campaña<select value={campaignId} onChange={e=>{setCampaignId(e.target.value);setSelectedQty({});setSelectedPrice({});setSupplierByMaterial({});setBalance(null)}}><option value="">Seleccionar</option>{campaignId&&!campaignOptions.some(c=>c.id===campaignId)&&<option value={campaignId}>Campaña sin requerimientos confirmados</option>}{campaignOptions.map(c=><option key={c.id} value={c.id}>{c.name}{c.client?" · "+c.client:""}</option>)}</select></label>
     <label>Asignar proveedor rápido<select value="" onChange={e=>{const id=e.target.value;if(!id)return;setSupplierByMaterial(current=>{const next={...current};for(const row of needRows)if(Number(selectedQty[row.material_id]||0)>0)next[row.material_id]=id;return next})}}><option value="">A seleccionados…</option>{suppliers.map(s=><option value={s.id} key={s.id}>{s.legal_name}</option>)}</select></label>
     <label>Documento<select value={documentKind} onChange={e=>setDocumentKind(e.target.value as any)}><option>Cotización</option><option>Orden de compra</option></select></label>
     <button type="button" disabled={!needRows.some(r=>r.pending>0)} onClick={usePending}>Seleccionar todos los pendientes</button><button type="button" onClick={clearNeedSelection}>Limpiar selección</button>
