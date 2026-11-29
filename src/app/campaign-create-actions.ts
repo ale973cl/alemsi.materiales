@@ -21,10 +21,11 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   const name = String(formData.get("name") || "").trim();
   const months=validMonths(formData.get("months"));
   const mode=String(formData.get("mode")||"survey");
+  const planningLeadDays=Number(formData.get("lead_days")||30);
   const deliveryPeriod = String(formData.get("delivery_period") || "").trim();
   const deliveryTemplate = String(formData.get("delivery_template") || "Entrega {PERIODO} · {INSTALACION}").trim();
   const installationIds = [...new Set(formData.getAll("installation_ids").map(value => String(value)).filter(Boolean))];
-  if (!name || !months || !["direct","survey"].includes(mode) || !installationIds.length) return {ok:false,message:"Completa el nombre, la periodicidad y selecciona instalaciones."};
+  if (!name || !months || !["direct","survey"].includes(mode) || !Number.isInteger(planningLeadDays)||planningLeadDays<1||planningLeadDays>90||!installationIds.length) return {ok:false,message:"Completa el nombre, la periodicidad y selecciona instalaciones."};
 
   const { data: installations, error: installationError } = await supabase
     .from("installations")
@@ -58,7 +59,7 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   const clientIds = [...new Set(installations.map((item: any) => item.contracts?.client_id).filter(Boolean))];
   const regions = [...new Set(installations.map((item: any) => String(item.region || "Sin región").trim()))];
   const label = {
-    name,months,mode,
+    name,months,mode,planningLeadDays,
     deliveryPeriod,
     deliveryTemplate: deliveryTemplate || "Entrega {PERIODO} · {INSTALACION}",
     clientCount: clientIds.length,

@@ -73,7 +73,7 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
    {tab==="compras"&&<ConsolidatedSupplyModule key="documents" surveys={consolidatedSurveys} initialView="documents" dedicated/>}
    {tab==="compraDirecta"&&<ConsolidatedSupplyModule key="direct" surveys={[]} initialView="new" dedicated/>}
    {tab==="recepcion"&&<ConnectedReceiptModule role={profile.role}/>}
-   {tab==="finanzas"&&(canViewFinance?<CampaignFinanceModule campaigns={campaigns}/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
+   {tab==="finanzas"&&(canViewFinance?<CampaignFinanceModule campaigns={campaigns} clients={clientInstallations}/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
    {tab==="vencimientos"&&(canViewFinance?<AcSupplierCredits/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
    {tab==="presupuesto"&&(canViewFinance?<MaterialBudgetModule report={budgetReport} standalone/>:<section className="panel"><h2>Acceso restringido</h2><p>El control presupuestario requiere un perfil autorizado.</p></section>)}
    {tab==="preparacion"&&<CampaignPendingModule surveys={consolidatedSurveys} dispatches={dispatches}/>}

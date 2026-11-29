@@ -206,9 +206,12 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
  }
 
  if(view==="finanzas"&&["Admin Total","Gerencia","Admin","Finanzas"].includes(profile.role)){
-  const result=await supabase.from("campaigns").select("id,label,status").order("created_at",{ascending:false});
-  if(result.error)throw new Error("No fue posible consultar campañas para Finanzas");
-  campaigns=result.data||[];
+  const [result,customers]=await Promise.all([
+   supabase.from("campaigns").select("id,label,status,campaign_installations(installation_id,installations(contracts(client_id)))",{count:"exact"}).order("created_at",{ascending:false}),
+   supabase.from("clients").select("id,legal_name,rut,contracts(id,name,net_budget,active)",{count:"exact"}).order("legal_name")
+  ]);
+  if(result.error||customers.error||result.count!==result.data?.length||customers.count!==customers.data?.length)throw new Error("No fue posible consultar el expediente financiero completo");
+  campaigns=result.data||[];clientInstallations=customers.data||[];
  }
 
  if(view==="presupuesto"&&["Admin Total","Gerencia","Admin","Finanzas"].includes(profile.role)){
