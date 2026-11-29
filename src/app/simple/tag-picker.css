@@ -1,0 +1,18 @@
+
+.tagField{display:grid;gap:6px;min-width:0;position:relative}
+.tagField>label{font-size:11px;font-weight:750;color:#476374}
+.tagFieldSelected{display:flex;gap:5px;flex-wrap:wrap;align-items:center;min-height:27px}
+.tagFieldSelected>small{font-size:11px;color:#71818b}
+.tagChip{display:inline-flex;align-items:center;max-width:100%;min-height:28px;background:#e8f4f1;color:#15534f;border:1px solid #bed9d0;border-radius:7px;padding:2px 3px 2px 8px;font-size:11px;font-weight:600;gap:4px}
+.tagChip>span{max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tagChip>button{border:0;border-radius:5px;background:transparent;color:inherit;min-width:28px;min-height:25px;font-size:18px;cursor:pointer}
+.tagChip>button:hover{background:#cae5dd}
+.tagPicker{position:relative;min-width:0}
+.tagPicker input{width:100%;min-height:41px;border:1px solid #b9ced8;border-radius:7px;background:white;color:#173650;padding:8px 11px;font-size:12px}
+.tagPickerOptions{position:absolute;top:calc(100% + 3px);left:0;right:0;z-index:40;max-height:230px;overflow:auto;background:white;border:1px solid #afcad1;border-radius:8px;box-shadow:0 10px 24px #0a2c3c20;padding:4px;min-width:220px}
+.tagPickerOptions>button:not(.tagPickerClose){width:100%;display:grid;gap:3px;text-align:left;border:0;background:white;border-radius:5px;padding:9px;cursor:pointer;color:#163d4e}
+.tagPickerOptions>button:not(.tagPickerClose):hover,.tagPickerOptions>button:not(.tagPickerClose):focus-visible{background:#edf5f6}
+.tagPickerOptions small{font-size:10px;color:#637983;font-weight:400}
+.tagPickerEmpty{display:block;padding:9px;color:#6b7c85;font-size:11px}
+.tagPickerClose{width:100%;background:#f2f7f9;color:#1e5a68;border:0;min-height:33px;border-radius:5px;cursor:pointer;font-size:11px}
+.tagField button:focus-visible,.tagField input:focus-visible{outline:2px solid #087a73;outline-offset:2px}
