@@ -1,0 +1,25 @@
+/* Compact catalog, shared by Administration and Warehouse. No fixed-width table. */
+.simpleApp .materialCatalog{min-width:0;max-width:100%;padding:9px!important}
+.simpleApp .catalogCompactHead,.simpleApp .catalogCompactPager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;min-width:0}
+.simpleApp .catalogCompactHead h2{font-size:18px;line-height:1.2;margin:0}
+.simpleApp .catalogCompactHead small,.simpleApp .catalogCompactNote,.simpleApp .catalogCompactPager small{font-size:11px;color:#506b7b}
+.simpleApp .catalogCompactNote{margin:4px 0}
+.simpleApp .materialCatalog .catalogCompactActions{display:flex!important;flex-wrap:wrap;gap:5px!important;margin:6px 0!important}
+.simpleApp .catalogCompactActions>*{width:auto!important;min-height:34px;padding:5px 8px!important;font-size:12px!important;white-space:normal;max-width:100%;border-radius:6px}
+.simpleApp .catalogCompactList{border:1px solid #d3e3e9;border-radius:7px;min-width:0}
+.simpleApp .catalogCompactColumns,.simpleApp .catalogCompactRow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(64px,.55fr) minmax(44px,.35fr) minmax(0,150px);align-items:center;gap:6px;padding:5px 7px;font-size:12px;min-width:0}
+.simpleApp .catalogCompactColumns{background:#edf5f6;color:#395768;font-weight:700;font-size:11px}
+.simpleApp .catalogCompactRow{border-top:1px solid #d3e3e9;line-height:1.25}
+.simpleApp .catalogCompactRow>div{min-width:0;overflow-wrap:anywhere}
+.simpleApp .catalogCompactRow small{display:block;color:#506b7b;font-size:11px;line-height:1.25}
+.simpleApp .catalogNumeric small{display:none}
+.simpleApp .catalogRowActions{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.simpleApp .catalogRowActions button,.simpleApp .catalogCompactPager button{width:auto!important;min-height:32px;font-size:11px!important;padding:4px 6px!important;white-space:normal;border-radius:5px;max-width:100%}
+.simpleApp .catalogCompactPager{margin-top:5px;justify-content:flex-end}
+.simpleApp .catalogCompactPager small{margin-right:auto}
+.simpleApp .mastersHub .mastersHubNav{padding:8px!important;margin-bottom:6px!important}
+.simpleApp .mastersHubNav .catalogIntro h2{font-size:17px;margin:0}
+.simpleApp .mastersHub .mastersNavActions{margin-top:5px;padding-top:5px;gap:6px}
+.simpleApp .mastersHub .mastersStatusTabs{margin-top:0;gap:4px}
+.simpleApp .mastersHub .mastersStatusTabs button,.simpleApp .mastersHub .mastersBack{min-height:32px;font-size:12px;padding:4px 8px}
+@media(max-width:900px){.simpleApp .catalogCompactColumns{display:none}.simpleApp .catalogCompactRow{grid-template-columns:minmax(0,1fr) minmax(0,.6fr) minmax(0,.5fr);gap:4px;padding:6px}.simpleApp .catalogProduct{grid-column:1/-1}.simpleApp .catalogNumeric small{display:block}.simpleApp .catalogRowActions{grid-column:1/-1;justify-content:flex-end}.simpleApp .catalogCompactActions>*{min-height:44px!important}.simpleApp .catalogRowActions button,.simpleApp .catalogCompactPager button,.simpleApp .mastersHub .mastersStatusTabs button,.simpleApp .mastersHub .mastersBack{min-height:44px!important}.simpleApp .catalogCompactActions>*{flex:1 1 130px}.simpleApp .catalogCompactHead h2{font-size:16px}}

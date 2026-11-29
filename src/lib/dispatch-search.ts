@@ -10,7 +10,7 @@ export function matchesDispatchSearch(record:DispatchSearchRecord,filters:Search
   &&(!filters.q||search.includes(filters.q.trim().toLocaleLowerCase("es-CL")));
 }
 
-export type DispatchFacet="campaign"|"client"|"contract"|"installation"|"region"|"guide"|"route";
+export type DispatchFacet="campaign"|"client"|"contract"|"installation"|"region"|"guide"|"route"|"material"|"family"|"supplier";
 export type DispatchTag={kind:DispatchFacet;id:string;label:string;detail?:string};
 export type DispatchContextRecord={tags:DispatchTag[];text:string};
 export const normalizeDispatchText=(v:unknown)=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-CL").trim();

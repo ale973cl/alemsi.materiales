@@ -29,3 +29,7 @@ test("Se reutiliza el maestro completo y carga de catálogo",()=>{
  assert.match(page,/if\(view==="maestro"/);
  for(const v of ["createMaterialConfigured","updateMaterialConfiguration","updateMaterialNetPrice","importMaterialMasterCsv"])assert.ok(materials.includes(v),v);
 });
+
+const compactCss=get("src/app/catalog-compact.css");
+test("maestro usa autocompletado contextual por producto, código, familia y proveedor",()=>{assert.match(materials,/<DispatchContextSearch records=\{records\}/);assert.match(materials,/matchesDispatchContext\(x.context,tags,query\)/);for(const k of ["material","family","supplier"])assert.ok(materials.includes('facet("'+k+'"'));assert.doesNotMatch(materials,/className="catalogFilters"/);});
+test("maestro compacto conserva acciones y evita tabla horizontal",()=>{assert.match(materials,/filtered.slice\(activePage\*pageSize/);assert.match(materials,/catalogRowActions/);assert.match(materials,/openConfig\(r.id!\)/);assert.match(materials,/setScreen\("price"\)/);assert.doesNotMatch(materials,/<table/);assert.match(compactCss,/@media\(max-width:900px\)/);assert.match(compactCss,/grid-template-columns:minmax\(0,1fr\)/);});
