@@ -32,3 +32,11 @@
 .simplePlanCoverage{display:grid;gap:8px}
 .simplePlanCoverage>div{display:flex;gap:6px;flex-wrap:wrap}
 .simplePlanCoverage>div span{font-size:11px;padding:6px 8px;border:1px solid #c2dbd9;background:#f2f8f7;color:#245a5d;border-radius:7px}
+
+.simplePlanGuide{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;border-top:1px solid #e2ebef;padding-top:13px}
+.simplePlanGuide>div:first-child{flex:2 1 240px;display:grid;gap:4px}
+.simplePlanGuide>div:first-child strong{font-size:13px}
+.simplePlanGuide>div:first-child small{font-size:11px;color:#607786}
+.simplePlanGuide>.tagField{flex:1 1 190px}
+.simplePlanGuide>button{min-height:42px;border:1px solid #0b4962;border-radius:7px;background:#0b4962;color:white;padding:8px 12px;font-size:12px;font-weight:650}
+.simplePlanGuide>button:disabled{opacity:.48;cursor:not-allowed}

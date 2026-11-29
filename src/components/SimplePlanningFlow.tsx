@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useMemo,useState} from "react";
+import {prepareSimplePlanningGuide} from "@/app/simple/actions";
+import {useRouter} from "next/navigation";
 import {compileCampaignNeeds} from "@/lib/simple-campaign-needs";
 import SearchTags from "@/components/SearchTags";
 
@@ -10,11 +12,15 @@ type Mat={id:string;name:string;current_net_price:number|null};
 type Site={id:string;name:string};
 const money=(n:number|null)=>n===null?"—":new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(n);
 const campaignName=(s:string)=>{try{const j=JSON.parse(s);return String(j.name||j.deliveryPeriod||s)}catch{return s}};
-export default function SimplePlanningFlow({active,materials,installations,quantities,planningCampaigns,confirmedSurveys,months,contractId,budget}:{active:boolean;materials:Mat[];installations:Site[];quantities:Record<string,Record<string,string>>;planningCampaigns:SimpleCampaign[];confirmedSurveys:Survey[];months:number;contractId:string;budget:number|null}){
+export default function SimplePlanningFlow({active,writable,role,period,materials,installations,quantities,planningCampaigns,confirmedSurveys,months,contractId,budget}:{active:boolean;writable:boolean;role:string;period:string;materials:Mat[];installations:Site[];quantities:Record<string,Record<string,string>>;planningCampaigns:SimpleCampaign[];confirmedSurveys:Survey[];months:number;contractId:string;budget:number|null}){
+ const router=useRouter();
  const [useCampaign,setUseCampaign]=useState(false);
  const [withSurvey,setWithSurvey]=useState(false);
  const [selectedCampaign,setSelectedCampaign]=useState("");
  const [selectedMaterialIds,setSelectedMaterialIds]=useState<string[]>([]);
+ const [guideInstallation,setGuideInstallation]=useState("");
+ const [guideBusy,setGuideBusy]=useState(false);
+ const [guideMessage,setGuideMessage]=useState("");
  const [inventory,setInventory]=useState<Record<string,{stock:number;reserved:number}>|null>(null);
  const [warehouseState,setWarehouseState]=useState<"loading"|"ready"|"error">("loading");
  useEffect(()=>{
@@ -32,6 +38,7 @@ export default function SimplePlanningFlow({active,materials,installations,quant
  const selected=planningCampaigns.find(c=>c.id===selectedCampaign);
  const materialSubset=selectedMaterialIds.length?materials.filter(m=>selectedMaterialIds.includes(m.id)):materials;
  const selectedSites=useMemo(()=>useCampaign?(selected?installations.filter(i=>selected.installationIds.includes(i.id)):[]):installations,[useCampaign,selected,installations]);
+ useEffect(()=>{if(!selectedSites.some(s=>s.id===guideInstallation))setGuideInstallation(selectedSites[0]?.id||"")},[selectedSites,guideInstallation]);
  const need=useMemo(()=>compileCampaignNeeds({mode:withSurvey?"levantamiento":"configurada",installations:selectedSites,materials:materialSubset.map(m=>({id:m.id,name:m.name,price:m.current_net_price})),quantities,surveys:confirmedSurveys,campaignId:useCampaign?selectedCampaign:null,warehouse:inventory}),[withSurvey,selectedSites,materialSubset,quantities,confirmedSurveys,useCampaign,selectedCampaign,inventory]);
  const missingPrice=need.details.some(d=>d.cost===null);
  const missingStock=need.details.some(d=>d.purchase===null);
@@ -39,6 +46,13 @@ export default function SimplePlanningFlow({active,materials,installations,quant
  const canConsolidate=selectedSites.length>0&&need.complete&&!missingPrice&&!missingStock;
  const requisition=need.details.reduce((sum,line)=>sum+line.required,0);
  const purchase=canConsolidate?need.details.reduce((sum,line)=>sum+(line.purchase||0),0):null;
+ const canIssue=writable&&["Admin Total","Admin","Bodega"].includes(role)&&canConsolidate&&(!useCampaign||!!selected)&&guideInstallation!==""&&!(budget!==null&&need.total!==null&&need.total>budget);
+ async function issueGuide(){
+  if(!canIssue)return;setGuideBusy(true);setGuideMessage("");
+  try{const result=await prepareSimplePlanningGuide({contractId,installationId:guideInstallation,period,campaignId:useCampaign?selectedCampaign:null,withSurvey:useCampaign&&withSurvey});setGuideMessage("Guía borrador registrada: "+result.id+(result.partial?" (entrega parcial)":""));router.refresh()}
+  catch(e){setGuideMessage(e instanceof Error?e.message:"No fue posible generar la guía")}
+  finally{setGuideBusy(false)}
+ }
  return <section className="simplePlanning" aria-labelledby="simplePlanningHeading">
   <header className="simplePlanHead"><div><h2 id="simplePlanningHeading">Planificar entrega</h2><p>Elige el proceso. Ambos terminan en un mismo consolidado contra bodega.</p></div><span className="simplePlanMeta">{months} {months===1?"mes":"meses"} de proyección</span></header>
   <div className="simplePlanChoice" role="group" aria-label="¿Asociar a campaña?">
@@ -69,6 +83,9 @@ export default function SimplePlanningFlow({active,materials,installations,quant
     {need.details.length===0&&<tr><td colSpan={7}>Sin materiales para consolidar en esta selección.</td></tr>}
    </tbody></table>
   </div>}
+  <div className="simplePlanGuide"><div><strong>Convertir necesidad en guía</strong><small>Una guía por instalación. Reutiliza el motor de guía desde matriz o desde levantamiento, según la opción elegida.</small></div><SearchTags label="Instalación a preparar" multiple={false} options={selectedSites.map(s=>({id:s.id,label:s.name}))} value={guideInstallation?[guideInstallation]:[]} onChange={ids=>setGuideInstallation(ids[0]||"")} placeholder="Buscar instalación…"/><button type="button" disabled={!canIssue||guideBusy} onClick={()=>void issueGuide()}>{guideBusy?"Creando borrador…":"Crear guía borrador"}</button></div>
+  {guideMessage&&<p className="simpleNotice" role="status">{guideMessage}</p>}
+  {!writable&&<p className="simplePlanStatus">La creación de guías se habilitará únicamente en un Supabase de pruebas aislado. El consolidado y las proyecciones están disponibles para evaluar.</p>}
   <div className="simplePlanFoot"><div><strong>{canConsolidate?"Consolidado calculado":"Consolidado en evaluación"}</strong><small>Proyección económica de {months} meses: {need.total===null?"—":money(need.total*months)}. Este cálculo no crea guías ni descuenta stock.</small>{budget!==null&&need.total!==null&&<small>Presupuesto mensual del contrato: {money(budget)} · Diferencia teórica mensual: {money(budget-need.total)}</small>}</div><Link href={withSurvey&&selected?"/?vista=levantamientos&campana="+encodeURIComponent(selected.id):"/?vista=entregas"}>{withSurvey?"Abrir levantamientos":"Ver guías y entregas"} →</Link></div>
  </section>;
 }
