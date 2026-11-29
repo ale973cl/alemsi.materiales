@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useMemo,useState} from "react";
-import {compileCampaignNeeds,type Mode} from "@/lib/simple-campaign-needs";
+import {compileCampaignNeeds} from "@/lib/simple-campaign-needs";
+import SearchTags from "@/components/SearchTags";
 
 type SimpleCampaign={id:string;label:string;status:string;installationIds:string[]};
 type Survey={id:string;campaign_id:string;installation_id:string;confirmed_at:string;survey_lines:{material_id:string;shortage_qty:number|string|null;authorized_qty:number|string|null;physical_remainder:number|string|null}[]};
@@ -13,6 +14,7 @@ export default function SimplePlanningFlow({materials,installations,quantities,p
  const [useCampaign,setUseCampaign]=useState(false);
  const [withSurvey,setWithSurvey]=useState(false);
  const [selectedCampaign,setSelectedCampaign]=useState("");
+ const [selectedMaterialIds,setSelectedMaterialIds]=useState<string[]>([]);
  const [inventory,setInventory]=useState<Record<string,{stock:number;reserved:number}>|null>(null);
  const [warehouseState,setWarehouseState]=useState<"loading"|"ready"|"error">("loading");
  useEffect(()=>{
@@ -27,10 +29,12 @@ export default function SimplePlanningFlow({materials,installations,quantities,p
   return()=>{live=false};
  },[contractId]);
  const selected=planningCampaigns.find(c=>c.id===selectedCampaign);
+ const materialSubset=selectedMaterialIds.length?materials.filter(m=>selectedMaterialIds.includes(m.id)):materials;
  const selectedSites=useMemo(()=>useCampaign?(selected?installations.filter(i=>selected.installationIds.includes(i.id)):[]):installations,[useCampaign,selected,installations]);
- const need=useMemo(()=>compileCampaignNeeds({mode:withSurvey?"levantamiento":"configurada",installations:selectedSites,materials:materials.map(m=>({id:m.id,name:m.name,price:m.current_net_price})),quantities,surveys:confirmedSurveys,campaignId:useCampaign?selectedCampaign:null,warehouse:inventory}),[withSurvey,selectedSites,materials,quantities,confirmedSurveys,useCampaign,selectedCampaign,inventory]);
+ const need=useMemo(()=>compileCampaignNeeds({mode:withSurvey?"levantamiento":"configurada",installations:selectedSites,materials:materialSubset.map(m=>({id:m.id,name:m.name,price:m.current_net_price})),quantities,surveys:confirmedSurveys,campaignId:useCampaign?selectedCampaign:null,warehouse:inventory}),[withSurvey,selectedSites,materialSubset,quantities,confirmedSurveys,useCampaign,selectedCampaign,inventory]);
  const missingPrice=need.details.some(d=>d.cost===null);
  const missingStock=need.details.some(d=>d.purchase===null);
+ const guideCoverage=useMemo(()=>{const result=new Map<string,number>();for(const survey of confirmedSurveys){if(survey.campaign_id===selectedCampaign)result.set(survey.installation_id,(result.get(survey.installation_id)||0)+1)}return result},[confirmedSurveys,selectedCampaign]);
  const canConsolidate=selectedSites.length>0&&need.complete&&!missingPrice&&!missingStock;
  const requisition=need.details.reduce((sum,line)=>sum+line.required,0);
  const purchase=canConsolidate?need.details.reduce((sum,line)=>sum+(line.purchase||0),0):null;
@@ -40,16 +44,16 @@ export default function SimplePlanningFlow({materials,installations,quantities,p
    <span>¿Trabajar por campaña?</span>
    <div><button type="button" className={!useCampaign?"chosen":""} aria-pressed={!useCampaign} onClick={()=>{setUseCampaign(false);setWithSurvey(false);setSelectedCampaign("")}}>No · entrega directa</button><button type="button" className={useCampaign?"chosen":""} aria-pressed={useCampaign} onClick={()=>setUseCampaign(true)}>Sí · campaña</button></div>
   </div>
-  {useCampaign&&<label className="simplePlanCampaign">Campaña existente<select value={selectedCampaign} onChange={e=>setSelectedCampaign(e.target.value)}><option value="">Seleccionar campaña</option>{planningCampaigns.map(c=><option key={c.id} value={c.id}>{campaignName(c.label)} · {c.status}</option>)}</select></label>}
+  {useCampaign&&<div className="simplePlanCampaign"><SearchTags label="Campaña existente" multiple={false} value={selectedCampaign?[selectedCampaign]:[]} onChange={ids=>setSelectedCampaign(ids[0]||"")} options={planningCampaigns.map(c=>({id:c.id,label:campaignName(c.label),details:c.status+" · "+c.installationIds.length+" instalaciones"}))} placeholder="Buscar campaña por nombre o período…"/></div>}
   {useCampaign&&<div className="simplePlanChoice" role="group" aria-label="¿Realizar levantamiento?">
    <span>¿Con levantamiento físico?</span>
    <div><button type="button" aria-pressed={!withSurvey} className={!withSurvey?"chosen":""} onClick={()=>setWithSurvey(false)}>No · usar matriz</button><button type="button" aria-pressed={withSurvey} className={withSurvey?"chosen":""} onClick={()=>setWithSurvey(true)}>Sí · comparar levantamiento</button></div>
   </div>}
-  <div className="simplePlanRoute" role="status">
+  <div className="simplePlanningMaterialFilter"><SearchTags label="Materiales del consolidado" options={materials.map(m=>({id:m.id,label:m.name}))} value={selectedMaterialIds} onChange={setSelectedMaterialIds} placeholder="Filtrar por material (vacío = todos)…"/><p>Selecciona materiales para enfocarte; sin etiquetas se consideran todos los materiales configurados.</p></div><div className="simplePlanRoute" role="status">
    {withSurvey?<><b>Con levantamiento</b><span>Campaña → registro físico → carencia confirmada → consolidado → bodega → guías</span></>:<><b>Sin levantamiento</b><span>{useCampaign?"Campaña →":"Entrega directa →"} cantidades configuradas → consolidado → bodega → guías</span></>}
   </div>
   {useCampaign&&!selected&&<p className="simpleNotice">Selecciona una campaña para calcular únicamente sus instalaciones.</p>}
-  {useCampaign&&selected&&<p className="simplePlanNote">{selectedSites.length} instalaciones asociadas al contrato seleccionado. No se mezclarán instalaciones de otros contratos.</p>}
+  {useCampaign&&selected&&<div className="simplePlanCoverage"><p className="simplePlanNote">{selectedSites.length} instalaciones asociadas al contrato seleccionado. Solo se calcularán las seleccionadas en la matriz.</p><div>{selectedSites.map(site=><span key={site.id}>{site.name}{withSurvey?" · "+(guideCoverage.has(site.id)?"Levantado":"Pendiente"):""} </span>)}</div></div>}
   {withSurvey&&selected&&need.missingInstallations.length>0&&<div className="simplePlanWarning" role="alert"><b>Faltan levantamientos confirmados</b><span>{need.missingInstallations.join(", ")}</span><Link href={"/?vista=levantamientos&campana="+encodeURIComponent(selected.id)}>Registrar o revisar levantamientos →</Link></div>}
   <div className="simplePlanKpis">
    <div><span>Instalaciones</span><strong>{selectedSites.length}</strong></div>
