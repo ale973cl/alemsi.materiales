@@ -17,6 +17,7 @@ import "./dispatch-mobile-search.css";
 import "./home-desktop-density.css";
 import "./operational-brand.css";
 import "./integrated-planning.css";
+import "./batch-preparation.css";
 
 const appName = "ALEMSI Materiales";
 const appDescription = "ERP de gestión de materiales y abastecimiento. Control operacional, compras, recepción, despacho y trazabilidad por contrato e instalación.";

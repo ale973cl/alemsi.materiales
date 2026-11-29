@@ -1,0 +1,61 @@
+/* Dedicated preparation workspace: no modal or nested scroll. */
+.simpleApp .batchPreparationWorkspace{min-width:0;padding:10px!important}
+.simpleApp .batchPrep{display:grid;gap:7px;min-width:0}
+.simpleApp .batchPrep h2{font-size:20px;margin:0;line-height:1.2}
+.simpleApp .batchPrep small{display:block;color:#506b7b;font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+.simpleApp .batchPrepHeader,.simpleApp .batchPrepToolbar,.simpleApp .batchPrepFooter,.simpleApp .batchPager{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;min-width:0}
+.simpleApp .batchPrepHeader>div{min-width:0;flex:1}
+.simpleApp .batchPrepSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.simpleApp .batchPrepSummary>div{padding:5px 8px;border:1px solid #d3e3e9;border-radius:6px;min-width:0}
+.simpleApp .batchPrepSummary b{display:block;font-size:19px;line-height:1.2;color:#0c3650}
+.simpleApp .batchPrepProgress{height:5px;background:#e1ecef;border-radius:4px;overflow:hidden}
+.simpleApp .batchPrepProgress span{display:block;height:100%;background:#207d87}
+.simpleApp .batchPrepTabs,.simpleApp .batchSiteActions{display:flex;gap:5px;align-items:center;flex-wrap:wrap;min-width:0}
+.simpleApp .batchPrep button.batchSecondary,.simpleApp .batchPrep button.batchConfirm{width:auto;max-width:100%;font-size:12px!important;line-height:1.25;min-height:34px;padding:5px 8px!important;border-radius:6px;white-space:normal;overflow-wrap:anywhere}
+.simpleApp .batchPrep button.batchSecondary{background:#fff!important;color:#163d51!important;border:1px solid #b9d4de!important}
+.simpleApp .batchPrep button.batchSecondary[aria-pressed=true]{background:#e6f2f3!important;border-color:#207d87!important;color:#0d6269!important}
+.simpleApp .batchPrep button.batchConfirm{background:#0c3650!important;color:#fff!important;border:1px solid #0c3650!important}
+.simpleApp .batchPrep button:disabled{opacity:.55;cursor:not-allowed}
+.simpleApp .batchSearch{display:grid;gap:3px;flex:1;min-width:0;font-size:12px}
+.simpleApp .batchSearch input{width:100%;min-width:0;min-height:34px;font-size:13px;padding:5px 8px}
+.simpleApp .batchSiteList,.simpleApp .batchMaterialList{border:1px solid #d3e3e9;border-radius:6px;min-width:0}
+.simpleApp .batchSite+.batchSite,.simpleApp .batchMaterial+.batchMaterial{border-top:1px solid #d3e3e9}
+.simpleApp .batchSiteRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,135px) auto;gap:8px;align-items:center;padding:6px 8px;min-width:0}
+.simpleApp .batchSiteIdentity,.simpleApp .batchSiteStatus{min-width:0;overflow-wrap:anywhere}
+.simpleApp .batchSiteIdentity b,.simpleApp .batchSiteStatus b{font-size:13px}
+.simpleApp .batchSiteActions{justify-content:flex-end}
+.simpleApp .batchDifference{padding:5px 8px 8px;background:#f4f9fa;border-top:1px solid #d3e3e9;min-width:0}
+.simpleApp .batchDifferenceHead{margin:3px 0}
+.simpleApp .batchDifferenceRow{display:grid;grid-template-columns:minmax(0,1fr) 96px 80px;gap:5px;align-items:center;padding:5px 0;border-bottom:1px solid #d3e3e9;font-size:12px;min-width:0}
+.simpleApp .batchDifferenceRow>span{min-width:0;overflow-wrap:anywhere}
+.simpleApp .batchDifferenceRow label{display:grid;gap:2px;font-size:11px;min-width:0}
+.simpleApp .batchDifferenceRow input{width:100%;min-width:0;padding:4px;min-height:34px}
+.simpleApp .batchReason{grid-column:1/-1}
+.simpleApp .batchDifference>button{margin-top:5px}
+.simpleApp .batchMaterialHead,.simpleApp .batchMaterialRow{display:grid;grid-template-columns:minmax(0,1fr) 100px 92px;align-items:center;gap:5px;padding:5px 8px;font-size:12px}
+.simpleApp .batchMaterialHead{background:#edf5f6;font-weight:700}
+.simpleApp .batchMaterialRow>span{min-width:0;overflow-wrap:anywhere}
+.simpleApp .batchDestinationList{padding:3px 8px;background:#f4f9fa}
+.simpleApp .batchDestinationList>div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid #d3e3e9;font-size:12px}
+.simpleApp .batchPager{justify-content:flex-end}
+.simpleApp .batchPager small{margin-right:auto}
+.simpleApp .batchPrepFooter{position:sticky;bottom:0;background:#fff;border-top:1px solid #d3e3e9;padding:6px 0;z-index:2}
+.simpleApp .batchPrepFooter>span{font-size:13px;flex:1;min-width:0}
+@media(max-width:760px){
+ .simpleApp .batchPreparationWorkspace{padding:6px!important}
+ .simpleApp .batchPrep{gap:5px}
+ .simpleApp .batchPrep h2{font-size:17px}
+ .simpleApp .batchPrepSummary>div{padding:4px}
+ .simpleApp .batchPrepSummary b{font-size:16px}
+ .simpleApp .batchPrepSummary small{font-size:10px}
+ .simpleApp .batchPrep button.batchSecondary,.simpleApp .batchPrep button.batchConfirm{min-height:44px!important}
+ .simpleApp .batchPrepToolbar .batchSearch{flex-basis:100%}
+ .simpleApp .batchSiteRow{grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:5px}
+ .simpleApp .batchSiteStatus{text-align:right;max-width:100px}
+ .simpleApp .batchSiteActions{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .simpleApp .batchSiteActions button{width:100%!important;min-width:0}
+ .simpleApp .batchDifferenceRow{grid-template-columns:minmax(0,1fr) 74px 54px;gap:4px}
+ .simpleApp .batchDifferenceRow input,.simpleApp .batchSearch input{min-height:44px}
+ .simpleApp .batchMaterialHead,.simpleApp .batchMaterialRow{grid-template-columns:minmax(0,1fr) 65px 72px;gap:4px;padding:5px}
+ .simpleApp .batchPrepFooter{padding:5px 0}
+}
