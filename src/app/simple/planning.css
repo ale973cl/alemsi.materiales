@@ -1,0 +1,28 @@
+
+.simplePlanning{display:grid;gap:13px;background:#fff;border:1px solid #cddde5;border-radius:9px;padding:15px}
+.simplePlanHead{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.simplePlanHead h2{font-size:17px;margin:0 0 4px}.simplePlanHead p{margin:0;font-size:12px;color:#607786}
+.simplePlanMeta{font-size:11px;color:#506c79;border:1px solid #d4e1e6;border-radius:5px;padding:5px 8px}
+.simplePlanChoice{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #e4ecef;padding-bottom:10px}
+.simplePlanChoice>span{font-size:13px;font-weight:650}
+.simplePlanChoice>div{display:flex;gap:6px;flex-wrap:wrap}
+.simplePlanChoice button{border:1px solid #b5cbd4;border-radius:7px;background:#fff;color:#194154;padding:9px 13px;min-height:42px;font-size:12px;font-weight:650;cursor:pointer}
+.simplePlanChoice button.chosen{background:#0b4962;border-color:#0b4962;color:#fff}
+.simplePlanCampaign{display:grid;gap:5px;font-size:12px;font-weight:650;max-width:520px}
+.simplePlanCampaign select{width:100%;min-height:42px;border:1px solid #b5cbd4;border-radius:7px;padding:8px;font-size:13px;background:white;color:#173650}
+.simplePlanRoute{display:grid;gap:4px;background:#f3f8f9;border:1px solid #d6e6e8;border-radius:8px;padding:11px;font-size:12px}
+.simplePlanRoute span,.simplePlanNote{color:#4d6a77;font-size:12px}.simplePlanNote{margin:0}
+.simplePlanWarning{display:grid;gap:6px;border-left:3px solid #c18422;background:#fcf8ef;padding:11px;font-size:12px}
+.simplePlanWarning a{color:#0a5568;text-decoration:underline}
+.simplePlanKpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.simplePlanKpis>div{display:grid;gap:5px;align-content:start;border:1px solid #d8e5e9;border-radius:7px;padding:10px;min-width:0}
+.simplePlanKpis span{color:#577482;font-size:11px}.simplePlanKpis strong{font-size:19px;overflow-wrap:anywhere}.simplePlanKpis small{font-size:10px;color:#6a7e87}
+.simplePlanStatus{font-size:11px;color:#577482}
+.simplePlanScroll{overflow:auto;border:1px solid #dae5ea;border-radius:8px}
+.simplePlanScroll table{width:100%;min-width:650px;border-collapse:collapse;font-size:12px}
+.simplePlanScroll th,.simplePlanScroll td{padding:9px 11px;border-bottom:1px solid #e5ecf0;text-align:right;white-space:nowrap}
+.simplePlanScroll th:first-child,.simplePlanScroll td:first-child{text-align:left}.simplePlanScroll thead{background:#f3f7f9;color:#315668}
+.simplePlanFoot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.simplePlanFoot>div{display:grid;gap:4px}.simplePlanFoot strong{font-size:13px}.simplePlanFoot small{font-size:11px;color:#5f7784}
+.simplePlanFoot a{display:inline-flex;min-height:42px;align-items:center;padding:8px 12px;background:#0b4962;color:white;border-radius:7px;text-decoration:none;font-size:12px;font-weight:650}
+@media(max-width:650px){.simplePlanning{padding:11px}.simplePlanChoice{align-items:stretch}.simplePlanChoice>div{display:grid;grid-template-columns:1fr 1fr;width:100%}.simplePlanChoice button{font-size:11px;padding:8px}.simplePlanKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.simplePlanKpis strong{font-size:18px}}
