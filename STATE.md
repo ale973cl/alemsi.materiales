@@ -1,5 +1,14 @@
 # STATE — ALEMSI Materiales
 
+## Rama limpia aislada en interfaz — 2026-11-28
+- `feat/alemsi-matriz-simple-20261128`: nueva ruta `/simple` con experiencia unificada de matriz mensual, proyección, desglose por instalación e histórico de guías.
+- El motor del presupuesto no confunde asignación configurada con entrega real. El CSV refleja las cantidades visibles.
+- Reutilizados contratos, instalaciones, maestro de materiales, lectura de matriz, acciones antiguas de guardado/guías y motor ZIP de guías firmadas.
+- Las operaciones de escritura están deshabilitadas por defecto en Preview hasta disponer de un Supabase de pruebas aislado, con interruptor `ALEMSI_SIMPLE_TEST_DB`. Nunca habilitarlo en la base real.
+- No se modifica la navegación en Production ni se elimina información histórica. Documentación: `docs/ALEMSI_SIMPLE_V1.md`.
+
+
+
 ## Inicio escritorio compacto — 2026-11-28
 - UI desktop (>=761 px): KPI con jerarquía compacta, sin CTA textual redundante; todas las tarjetas siguen siendo botones y mantienen aria-label de navegación.
 - Accesos de trabajo en una línea con flecha discreta, altura mínima de 44 px y dos columnas; texto auxiliar disponible en el código pero no duplicado visualmente en escritorio.
