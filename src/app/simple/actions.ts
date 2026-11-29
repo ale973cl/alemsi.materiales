@@ -26,7 +26,10 @@ export async function loadSimpleWorkspace(contractId:string){
   truncated=(result.data||[]).length>500;
   guides=(result.data||[]).slice(0,500);
  }
- return{...matrix,guides,truncated};
+ const campaignIds=[...new Set(guides.map((g:any)=>String(g.observations||"").match(/CAMPAÑA:([a-f0-9-]{36})/i)?.[1]).filter(Boolean))] as string[];
+ const campaigns=campaignIds.length?await supabase.from("campaigns").select("id,label").in("id",campaignIds):{data:[],error:null};
+ if(campaigns.error)throw new Error("No se pudieron cargar campañas del histórico: "+campaigns.error.message);
+ return{...matrix,guides,campaigns:campaigns.data||[],truncated};
 }
 export async function saveSimpleMaterialRow(input:{contractId:string;materialId:string;changes:{installation_id:string;quantity:number|null}[]}){
  if(!writable())throw new Error("Vista de evaluación: para guardar hay que habilitar un Supabase de pruebas aislado.");
