@@ -17,7 +17,9 @@ test("Inventario muestra botón y conserva conteo y Kardex",()=>{
 });
 test("Acceso restringido por rol sin exponer editor",()=>{
  assert.match(ui,/\["Admin Total","Gerencia","Admin"\]\.includes\(profile\.role\)/);
- assert.match(ui,/id!=="maestro"&&id!=="presupuesto"/);
+ assert.match(ui,/id!=="maestro"&&id!=="matriz"/);
+ assert.match(ui,/\["finanzas","presupuesto","vencimientos"\]\.includes\(id\)\?canViewFinance/);
+ assert.match(ui,/const canViewFinance=canManageMaterials\|\|profile\.role==="Finanzas"/);
  assert.match(ui,/\|\|canManageMaterials/);
  assert.match(ui,/canManageMaterials\?<MaterialsCatalogModule/);
  assert.match(page,/view==="maestro"&&\["Admin Total","Gerencia","Admin"\]/);
