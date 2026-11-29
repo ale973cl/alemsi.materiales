@@ -20,7 +20,7 @@ export function buildClientFinanceReport(contracts:any[],sites:any[],memberships
   const projected=lines.length?sum(lines,l=>l.maximum===null||l.price===null?null:l.maximum*l.price):null,required=confirmed&&lines.length?sum(lines,l=>l.required===null||l.price===null?null:l.required*l.price):null;
   const docs=(docMap.get(c.id+":"+s.id)||[]).map(d=>{const final=!!d.delivered_at&&finalStates.includes(d.status),items=(d.dispatch_lines||[]).map((l:any)=>({id:l.material_id,name:first(l.materials)?.name||"Material",required:val(l.required_qty),delivered:final?val(l.delivered_qty):null,price:val(first(l.materials)?.current_net_price)}));return{id:d.id,number:d.internal_number||d.guide_number||"Guía",status:d.status,date:d.delivered_at,final,net:final?sum(items,l=>l.delivered===null||l.delivered>0&&l.price===null?null:l.delivered*(l.price??0)):null,items}});
   const delivered=sum(docs.filter(d=>d.final),d=>d.net);
-  const lastDate=docs.filter(d=>d.final&&d.date&&d.status!=="Rechazado/No entregado"&&d.items.some(l=>(l.delivered??0)>0)).map(d=>String(d.date).slice(0,10)).sort().at(-1);
+  const lastDate=docs.filter(d=>d.final&&d.date&&d.status!=="Rechazado/No entregado"&&d.items.some((l:{delivered:number|null})=>(l.delivered??0)>0)).map(d=>String(d.date).slice(0,10)).sort().at(-1);
   const next=lastDate&&months&&latest.get(s.id)?.id===c.id?nextSupplyDate(lastDate,months):null,days=next?daysUntil(next,today):null,lead=Number.isInteger(p.planningLeadDays)&&p.planningLeadDays!>=1&&p.planningLeadDays!<=90?p.planningLeadDays!:30;
   groups.get(k).sites.push({id:s.id,name:s.name,status:m.status,projected,required,delivered,lines,docs,next,days,lead});
  }
