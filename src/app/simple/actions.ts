@@ -29,7 +29,28 @@ export async function loadSimpleWorkspace(contractId:string){
  const campaignIds=[...new Set(guides.map((g:any)=>String(g.observations||"").match(/CAMPAÑA:([a-f0-9-]{36})/i)?.[1]).filter(Boolean))] as string[];
  const campaigns=campaignIds.length?await supabase.from("campaigns").select("id,label").in("id",campaignIds):{data:[],error:null};
  if(campaigns.error)throw new Error("No se pudieron cargar campañas del histórico: "+campaigns.error.message);
- return{...matrix,guides,campaigns:campaigns.data||[],truncated};
+ let planningCampaigns:{id:string;label:string;status:string;installationIds:string[]}[]=[];
+ let confirmedSurveys:any[]=[];
+ if(siteIds.length){
+  const [links,records]=await Promise.all([
+   supabase.from("campaign_installations").select("campaign_id,installation_id,campaigns(id,label,status)").in("installation_id",siteIds).limit(1000),
+   supabase.from("surveys").select("id,campaign_id,installation_id,confirmed_at,survey_lines(material_id,shortage_qty,authorized_qty,physical_remainder)").eq("status","Confirmada").in("installation_id",siteIds).order("confirmed_at",{ascending:false}).limit(1000)
+  ]);
+  if(links.error)throw new Error("No se pudieron consultar campañas: "+links.error.message);
+  if(records.error)throw new Error("No se pudieron consultar levantamientos confirmados: "+records.error.message);
+  const perCampaign=new Map<string,{id:string;label:string;status:string;installationIds:string[]}>();
+  for(const link of links.data||[]){
+   const raw:any=link.campaigns,info:any=Array.isArray(raw)?raw[0]:raw;
+   if(!info)continue;
+   const id=String(link.campaign_id);
+   if(!perCampaign.has(id))perCampaign.set(id,{id,label:String(info.label||id),status:String(info.status||""),installationIds:[]});
+   const item=perCampaign.get(id)!;
+   if(!item.installationIds.includes(String(link.installation_id)))item.installationIds.push(String(link.installation_id));
+  }
+  planningCampaigns=[...perCampaign.values()];
+  confirmedSurveys=records.data||[];
+ }
+ return{...matrix,guides,campaigns:campaigns.data||[],planningCampaigns,confirmedSurveys,truncated};
 }
 export async function saveSimpleMaterialRow(input:{contractId:string;materialId:string;changes:{installation_id:string;quantity:number|null}[]}){
  if(!writable())throw new Error("Vista de evaluación: para guardar hay que habilitar un Supabase de pruebas aislado.");
