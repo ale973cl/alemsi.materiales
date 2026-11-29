@@ -47,3 +47,8 @@
 .simpleGuidePanel .tagField{min-width:210px;flex:1}
 .simpleGuidePanel .tagFieldSelected{max-height:64px;overflow:auto}
 @media(max-width:700px){.simpleContextFilters{grid-template-columns:1fr}}
+
+.simpleReadOnly{position:relative}
+.simpleContextFilters .tagFieldSelected{max-height:84px;overflow-y:auto}
+.simpleControls{align-items:start}
+.simpleVersion .simplePlanning .tagFieldSelected{max-height:68px;overflow:auto}
