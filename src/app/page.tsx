@@ -140,6 +140,12 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   campaigns=campaignResult.data||[];clientInstallations=clientsResult.data||[];
  }
 
+ if(view==="matriz"&&["Admin Total","Gerencia","Admin"].includes(profile.role)){
+  const clientsResult=await supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,active,installations(id,name,address,region,city,commune,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name");
+  if(clientsResult.error)throw new Error("No fue posible cargar los contratos de planificación.");
+  clientInstallations=clientsResult.data||[];
+ }
+
  if(view==="levantamientos"){
   const [active,surveys]=await Promise.all([loadActiveCampaigns(supabase),loadConfirmedSurveys(supabase)]);
   activeCampaigns=active.data||[];consolidatedSurveys=surveys.data||[];

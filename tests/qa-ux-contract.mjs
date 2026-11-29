@@ -38,3 +38,18 @@ test("acciones críticas cumplen objetivo táctil mínimo en móviles",()=>{
  assert.match(operational,/\.simpleApp \.compactTabs button.*min-height:44px!important/);
  assert.match(operational,/\.simpleApp \.dispatchSuggestionRow button.*min-height:44px!important/);
 });
+
+const planningApp=source("src/components/OperationalApp.tsx");
+const planningPage=source("src/app/page.tsx");
+const planningMatrix=source("src/components/modules/ClientInstallationsModule.tsx");
+test("planificación nativa reutiliza la matriz con permisos y carga de contratos activos",()=>{
+ assert.match(planningApp,/tab==="matriz"&&\(canManageMaterials\?<ClientInstallationsModule/);
+ assert.match(planningPage,/view==="matriz"&&\["Admin Total","Gerencia","Admin"\]/);
+ assert.match(planningMatrix,/planningOnly\|\|\(contract.installations\|\|\[\]\).length>1/);
+});
+test("guardado de matriz valida el lote y evita reintentos ciegos tras un error parcial",()=>{
+ assert.match(planningMatrix,/pending.some\(row=>row.changes.some/);
+ assert.match(planningMatrix,/await saveContractMatrixQuantities/);
+ assert.match(planningMatrix,/setMatrixNeedsReload\(true\)/);
+ assert.match(planningMatrix,/Recargar y verificar matriz/);
+});
