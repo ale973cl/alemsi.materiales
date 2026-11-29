@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
+import type {SupplyBalance} from "@/lib/campaign-supply-balance";
 import {useRouter} from "next/navigation";
 import {convertQuotationToPurchaseOrder,createFreePurchaseOrder,createPurchaseOrderFromConsolidated,updateQuotationResponse} from "@/app/supply-actions";
 
@@ -18,12 +19,13 @@ const campaignName=(label?:string|null)=>{if(!label)return"Campaña";try{const j
 const isQuote=(o:Order)=>o.order_type==="Cotización";
 const isClosed=(o:Order)=>/cerrad|convertid|anulad|cancelad|recepcionad|finalizad/i.test(o.status||"");
 
-export default function ConsolidatedSupplyModule({surveys,initialView="need"}:{surveys:SurveyRow[];initialView?:View}){
+export default function ConsolidatedSupplyModule({surveys,initialView="need",dedicated=false}:{surveys:SurveyRow[];initialView?:View;dedicated?:boolean}){
  const router=useRouter();
  const [view,setView]=useState<View>(initialView);
  const [suppliers,setSuppliers]=useState<Supplier[]>([]),[orders,setOrders]=useState<Order[]>([]),[materials,setMaterials]=useState<Material[]>([]);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState("");
  const [campaignId,setCampaignId]=useState(""),[supplierId,setSupplierId]=useState(""),[documentKind,setDocumentKind]=useState<"Cotización"|"Orden de compra">("Orden de compra");
+ const [balance,setBalance]=useState<{campaignId:string;rows:Record<string,SupplyBalance>}|null>(null),[balanceLoading,setBalanceLoading]=useState(false),[balanceError,setBalanceError]=useState(""),[balanceVersion,setBalanceVersion]=useState(0);
  const [selectedQty,setSelectedQty]=useState<Record<string,number>>({}),[selectedPrice,setSelectedPrice]=useState<Record<string,number>>({}),[supplierByMaterial,setSupplierByMaterial]=useState<Record<string,string>>({});
  const [freeLines,setFreeLines]=useState<FreeLine[]>([emptyLine()]),[paymentTerms,setPaymentTerms]=useState(""),[deliveryTerms,setDeliveryTerms]=useState(""),[conditions,setConditions]=useState(""),[observations,setObservations]=useState("");
  const [quoteEdits,setQuoteEdits]=useState<Record<string,{qty:number;price:number;code:string}>>({});
@@ -40,7 +42,8 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need"}:{s
   }catch(e:any){setMessage(e?.message||"No se pudo cargar compras")}finally{setLoading(false)}
  };
  useEffect(()=>{void load()},[]);
- useEffect(()=>{setView(initialView)},[initialView]);
+ useEffect(()=>{setView(initialView);if(initialView==="documents"){const id=new URLSearchParams(window.location.search).get("cotizacion");if(id){setSelectedDocumentId(id);setDocumentTab("quotes")}}},[initialView]);
+ useEffect(()=>{if(!campaignId||view!=="need")return;const controller=new AbortController();setBalance(null);setBalanceLoading(true);setBalanceError("");fetch("/api/supply/balance?campana="+encodeURIComponent(campaignId),{cache:"no-store",signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo verificar stock y compromisos");setBalance({campaignId,rows:d.rows||{}})}).catch(e=>{if(e.name!=="AbortError")setBalanceError(e.message)}).finally(()=>{if(!controller.signal.aborted)setBalanceLoading(false)});return()=>controller.abort()},[campaignId,view,balanceVersion]);
 
  const campaignOptions=useMemo(()=>{
   const m=new Map<string,{id:string;name:string;client:string}>();
@@ -50,14 +53,14 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need"}:{s
 
  const needRows=useMemo(()=>{
   if(!campaignId)return[];
-  const m=new Map<string,{material_id:string;name:string;family:string;presentation:string;unit:string;required:number;committed:number;pending:number;price:number}>();
+  const m=new Map<string,{material_id:string;name:string;family:string;presentation:string;unit:string;required:number;committed:number;pending:number;price:number;available:number|null;incoming:number|null;covered:number|null}>();
   for(const s of surveys.filter(x=>x.campaign_id===campaignId&&x.status==="Confirmada")){
-   for(const l of s.survey_lines||[]){const q=Math.max(0,Number(l.shortage_qty||0));if(!q)continue;const id=l.material_id;const cur=m.get(id)||{material_id:id,name:l.materials?.name||"Material",family:l.materials?.family||"",presentation:l.materials?.presentation||"",unit:l.materials?.unit||"UN",required:0,committed:0,pending:0,price:Number(l.unit_net_price||0)};cur.required+=q;if(!cur.price)cur.price=Number(l.unit_net_price||0);m.set(id,cur)}
+   for(const l of s.survey_lines||[]){const q=Math.max(0,Number(l.shortage_qty||0));if(!q)continue;const id=l.material_id;const cur=m.get(id)||{material_id:id,name:l.materials?.name||"Material",family:l.materials?.family||"",presentation:l.materials?.presentation||"",unit:l.materials?.unit||"UN",required:0,committed:0,pending:0,price:Number(l.unit_net_price||0),available:null,incoming:null,covered:null};cur.required+=q;if(!cur.price)cur.price=Number(l.unit_net_price||0);m.set(id,cur)}
   }
   for(const o of orders.filter(o=>o.supply_runs?.campaign_id===campaignId&&!isQuote(o)))for(const l of o.purchase_order_lines||[]){if(!l.material_id)continue;const cur=m.get(l.material_id);if(cur)cur.committed+=Number(l.committed_qty||0)}
-  for(const cur of m.values())cur.pending=Math.max(0,cur.required-cur.committed);
+  for(const cur of m.values()){const row=balance?.campaignId===campaignId?balance.rows[cur.material_id]:null;cur.pending=row?.purchaseRequired??0;cur.available=row?.available??null;cur.incoming=row?.incoming??null;cur.covered=row?.covered??null;}
   return [...m.values()].sort((a,b)=>a.family.localeCompare(b.family,"es")||a.name.localeCompare(b.name,"es"));
- },[surveys,campaignId,orders]);
+ },[surveys,campaignId,orders,balance]);
 
  const clearNeedSelection=()=>{setSelectedQty({});setSelectedPrice({});setSupplierByMaterial({})};
  const usePending=()=>{
@@ -71,6 +74,7 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need"}:{s
  const createFromNeed=async()=>{
   setMessage("");setNext(null);
   if(!campaignId)return setMessage("Selecciona una campaña.");
+  if(balanceLoading||balanceError||balance?.campaignId!==campaignId)return setMessage("Actualiza el stock y compromisos antes de generar documentos.");
   const chosen=needRows.map(r=>({material_id:r.material_id,qty:Number(selectedQty[r.material_id]||0),unit_net_price:Number((selectedPrice[r.material_id]??r.price)||0),supplier_id:String(supplierByMaterial[r.material_id]||"")})).filter(x=>x.qty>0);
   if(!chosen.length)return setMessage("Selecciona cantidades para cotizar o comprar.");
   if(chosen.some(x=>!x.supplier_id))return setMessage("Asigna un proveedor a cada producto seleccionado.");
@@ -89,7 +93,7 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need"}:{s
    const label=created.map(x=>x.order_number).join(", ");
    setMessage(documentKind==="Cotización"?created.length+" solicitud(es) de cotización creadas por proveedor: "+label:created.length+" orden(es) de compra creadas por proveedor: "+label);
    if(created.length===1)setNext({kind:documentKind==="Cotización"?"quote":"order",id:created[0].id,number:created[0].order_number});
-   setSelectedQty({});setSupplierByMaterial({});await load();router.refresh();
+   setSelectedQty({});setSupplierByMaterial({});setBalanceVersion(v=>v+1);await load();router.refresh();
   }catch(e:any){setMessage(e?.message||"No se pudieron crear los documentos")}finally{setSaving(false)}
  };
 
@@ -145,21 +149,22 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need"}:{s
 
  return <section className="panel procurement">
   <div className="procureHead">
-   <div><p className="eyebrow">ABASTECIMIENTO</p><h2>Compras</h2><p>Necesidad, cotización, orden de compra y recepción conectadas en un mismo circuito.</p></div>
-   <nav className="compactTabs"><button className={view==="need"?"active":""} onClick={()=>setView("need")}>Necesidades ({needRows.length})</button><button className={view==="new"?"active":""} onClick={()=>setView("new")}>Cotizar / comprar</button><button className={view==="documents"?"active":""} onClick={()=>setView("documents")}>Documentos ({orders.length})</button></nav>
+   <div><h2>{view==="need"?"Consolidado por campaña":view==="new"?"Compra directa":"Cotizaciones y órdenes de compra"}</h2><p>{view==="need"?"Necesidad confirmada, cobertura en guías, stock libre y compras pendientes.":view==="new"?"Reposición de bodega o compra independiente de una campaña.":"Consulta, respuesta de cotización y seguimiento de documentos."}</p></div>
+   {!dedicated&&<nav className="compactTabs"><button className={view==="need"?"active":""} onClick={()=>setView("need")}>Necesidades ({needRows.length})</button><button className={view==="new"?"active":""} onClick={()=>setView("new")}>Cotizar / comprar</button><button className={view==="documents"?"active":""} onClick={()=>setView("documents")}>Documentos ({orders.length})</button></nav>}
   </div>
   {message&&<div className="nextBar" role="status"><b>{message}</b></div>}
-  {next&&<div className="nextBar nextAction"><span><small>Siguiente acción</small><b>{next.number}</b></span>{next.kind==="quote"?<button type="button" onClick={()=>{setView("documents");setSelectedDocumentId(next.id)}}>Registrar respuesta / convertir</button>:<a className="btn" href={"/?vista=recepcion&oc="+encodeURIComponent(next.id)}>Registrar factura y recepción →</a>}<button className="ghostBtn" type="button" onClick={()=>setNext(null)}>Después</button></div>}
+  {next&&<div className="nextBar nextAction"><span><small>Siguiente acción</small><b>{next.number}</b></span>{next.kind==="quote"?<button type="button" onClick={()=>{if(dedicated){router.push("/?vista=compras&cotizacion="+encodeURIComponent(next.id));return}setView("documents");setSelectedDocumentId(next.id)}}>Registrar respuesta / convertir</button>:<a className="btn" href={"/?vista=recepcion&oc="+encodeURIComponent(next.id)}>Registrar factura y recepción →</a>}<button className="ghostBtn" type="button" onClick={()=>setNext(null)}>Después</button></div>}
 
   {view==="need"&&<div className="procureSection">
    <div className="compactFields">
-    <label>Campaña<select value={campaignId} onChange={e=>{setCampaignId(e.target.value);setSelectedQty({});setSelectedPrice({})}}><option value="">Seleccionar</option>{campaignOptions.map(c=><option key={c.id} value={c.id}>{c.name}{c.client?" · "+c.client:""}</option>)}</select></label>
+    <label>Campaña<select value={campaignId} onChange={e=>{setCampaignId(e.target.value);setSelectedQty({});setSelectedPrice({});setSupplierByMaterial({});setBalance(null)}}><option value="">Seleccionar</option>{campaignOptions.map(c=><option key={c.id} value={c.id}>{c.name}{c.client?" · "+c.client:""}</option>)}</select></label>
     <label>Asignar proveedor rápido<select value="" onChange={e=>{const id=e.target.value;if(!id)return;setSupplierByMaterial(current=>{const next={...current};for(const row of needRows)if(Number(selectedQty[row.material_id]||0)>0)next[row.material_id]=id;return next})}}><option value="">A seleccionados…</option>{suppliers.map(s=><option value={s.id} key={s.id}>{s.legal_name}</option>)}</select></label>
     <label>Documento<select value={documentKind} onChange={e=>setDocumentKind(e.target.value as any)}><option>Cotización</option><option>Orden de compra</option></select></label>
     <button type="button" disabled={!needRows.some(r=>r.pending>0)} onClick={usePending}>Seleccionar todos los pendientes</button><button type="button" onClick={clearNeedSelection}>Limpiar selección</button>
    </div>
-   {!campaignId?<div className="empty compactEmpty"><b>Selecciona una campaña</b><span>Mostraremos solamente las necesidades confirmadas y aún no cubiertas.</span></div>:<div className="compactTable" role="region" aria-label="Necesidades de abastecimiento" tabIndex={0} style={{maxHeight:"min(55dvh,570px)",overflow:"auto",overscrollBehavior:"contain"}}><div className="compactRow compactHeader"><span>Seleccionar / Producto</span><span>Necesidad</span><span>Cubierto</span><span>Pendiente</span><span>Cantidad</span><span>Proveedor</span><span>Valor neto</span></div>{needRows.map(r=><div className="compactRow" key={r.material_id}><span><label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" disabled={r.pending<=0} checked={Number(selectedQty[r.material_id]||0)>0} onChange={e=>{setSelectedQty(x=>({...x,[r.material_id]:e.target.checked?r.pending:0}));if(e.target.checked)setSelectedPrice(x=>({...x,[r.material_id]:x[r.material_id]??r.price}))}} aria-label={"Seleccionar requerimiento "+r.name}/><b>{r.name}</b></label><small>{[r.family,r.presentation,r.unit].filter(Boolean).join(" · ")}</small></span><span>{r.required}</span><span>{r.committed}</span><span><b>{r.pending}</b></span><span><input aria-label={"Cantidad "+r.name} type="number" min="0" max={r.pending} step="any" value={selectedQty[r.material_id]??0} onChange={e=>setSelectedQty(x=>({...x,[r.material_id]:Math.max(0,Math.min(r.pending,Number(e.target.value)||0))}))}/></span><span><select aria-label={"Proveedor "+r.name} value={supplierByMaterial[r.material_id]||""} onChange={e=>setSupplierByMaterial(x=>({...x,[r.material_id]:e.target.value}))}><option value="">Proveedor…</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.legal_name}</option>)}</select></span><span><input aria-label={"Precio "+r.name} type="number" min="0" step="any" value={selectedPrice[r.material_id]??r.price} onChange={e=>setSelectedPrice(x=>({...x,[r.material_id]:Math.max(0,Number(e.target.value)||0)}))}/></span></div>)}</div>}
-   <div className="stickyAction"><span>{new Set(needRows.filter(r=>Number(selectedQty[r.material_id]||0)>0).map(r=>supplierByMaterial[r.material_id]).filter(Boolean)).size} proveedor(es) · {documentKind}</span><button type="button" disabled={saving||!campaignId} onClick={createFromNeed}>{saving?"Guardando…":documentKind==="Cotización"?"Solicitar cotización":"Generar orden de compra"}</button></div>
+   {campaignId&&<div className="note" role="status">{balanceLoading?"Consultando stock y compromisos…":balanceError?balanceError:"Stock de bodega libre de reservas físicas; las OC pendientes de recepción no se cuentan como existencia."} <button type="button" disabled={balanceLoading||saving} onClick={()=>{clearNeedSelection();setBalanceVersion(v=>v+1)}}>Actualizar</button></div>}
+   {!campaignId?<div className="empty compactEmpty"><b>Selecciona una campaña</b><span>Mostraremos solamente las necesidades confirmadas y aún no cubiertas.</span></div>:<div className="compactTable" role="region" aria-label="Necesidades de abastecimiento" tabIndex={0} style={{maxHeight:"min(55dvh,570px)",overflow:"auto",overscrollBehavior:"contain"}}><div className="compactRow compactHeader"><span>Seleccionar / Producto</span><span>Necesidad</span><span>Guías / stock / OC en camino</span><span>Comprar</span><span>Cantidad</span><span>Proveedor</span><span>Valor neto</span></div>{needRows.map(r=><div className="compactRow" key={r.material_id}><span><label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" disabled={r.pending<=0} checked={Number(selectedQty[r.material_id]||0)>0} onChange={e=>{setSelectedQty(x=>({...x,[r.material_id]:e.target.checked?r.pending:0}));if(e.target.checked)setSelectedPrice(x=>({...x,[r.material_id]:x[r.material_id]??r.price}))}} aria-label={"Seleccionar requerimiento "+r.name}/><b>{r.name}</b></label><small>{[r.family,r.presentation,r.unit].filter(Boolean).join(" · ")}</small></span><span>{r.required}</span><span><small>Guías: {r.covered??"—"}</small><small>Stock: {r.available??"—"}</small><small>OC: {r.incoming??"—"}</small></span><span><b>{balance?.campaignId===campaignId?r.pending:"—"}</b></span><span><input aria-label={"Cantidad "+r.name} type="number" min="0" max={r.pending} step="any" value={selectedQty[r.material_id]??0} onChange={e=>setSelectedQty(x=>({...x,[r.material_id]:Math.max(0,Math.min(r.pending,Number(e.target.value)||0))}))}/></span><span><select aria-label={"Proveedor "+r.name} value={supplierByMaterial[r.material_id]||""} onChange={e=>setSupplierByMaterial(x=>({...x,[r.material_id]:e.target.value}))}><option value="">Proveedor…</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.legal_name}</option>)}</select></span><span><input aria-label={"Precio "+r.name} type="number" min="0" step="any" value={selectedPrice[r.material_id]??r.price} onChange={e=>setSelectedPrice(x=>({...x,[r.material_id]:Math.max(0,Number(e.target.value)||0)}))}/></span></div>)}</div>}
+   <div className="stickyAction"><span>{new Set(needRows.filter(r=>Number(selectedQty[r.material_id]||0)>0).map(r=>supplierByMaterial[r.material_id]).filter(Boolean)).size} proveedor(es) · {documentKind}</span><button type="button" disabled={saving||!campaignId||balanceLoading||!!balanceError||balance?.campaignId!==campaignId} onClick={createFromNeed}>{saving?"Guardando…":documentKind==="Cotización"?"Solicitar cotización":"Generar orden de compra"}</button></div>
   </div>}
 
   {view==="new"&&<div className="procureSection">

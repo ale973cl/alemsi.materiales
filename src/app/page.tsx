@@ -197,7 +197,13 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   ];
  }
 
- if(view==="presupuesto"&&["Admin Total","Gerencia","Admin"].includes(profile.role)){
+ if(view==="finanzas"&&["Admin Total","Gerencia","Admin","Finanzas"].includes(profile.role)){
+  const result=await supabase.from("campaigns").select("id,label,status").order("created_at",{ascending:false});
+  if(result.error)throw new Error("No fue posible consultar campañas para Finanzas");
+  campaigns=result.data||[];
+ }
+
+ if(view==="presupuesto"&&["Admin Total","Gerencia","Admin","Finanzas"].includes(profile.role)){
   const [contracts,receipts,lines,purchaseLines,supplyLines,runs]=await Promise.all([
    supabase.from("contracts").select("id,client_id,name,net_budget,clients(legal_name)").order("name").limit(1001),
    supabase.from("receipts").select("id,inventory_posted,invoice_number,document_folio,invoice_date,document_date,received_at,created_at").eq("inventory_posted",true).limit(1001),

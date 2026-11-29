@@ -6,6 +6,8 @@ import OperationsHome from "@/components/OperationsHome";
 import type {HomeInsights} from "@/lib/home-insights";
 import type {BudgetReport} from "@/lib/material-budget-report";
 import MaterialBudgetModule from "@/components/modules/MaterialBudgetModule";
+import CampaignFinanceModule from "@/components/modules/CampaignFinanceModule";
+import AcSupplierCredits from "@/components/AcSupplierCredits";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -25,16 +27,17 @@ import InventoryModule from "@/components/modules/InventoryModule";
 import MaterialsCatalogModule from "@/components/modules/MaterialsCatalogModule";
 type MasterMaterialRow=MaterialCatalogRow&{active?:boolean};type MasterClientGroup=ClientInstallationGroup&{active?:boolean};
 type Props={initialTab?:string;profile:any;homeInsights:HomeInsights;budgetReport:BudgetReport|null;summary:Record<"clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"financePending"|"emailPending",number|null>;campaigns:any[];activeCampaigns:any[];consolidatedSurveys:any[];orders:any[];dispatches:any[];audit:any[];materialCatalog:MaterialCatalogRow[];materialCatalogSourceCount:number;materialCatalogError?:string|null;masterMaterialCatalog:MasterMaterialRow[];clientInstallations:ClientInstallationGroup[];masterClientInstallations:MasterClientGroup[];users:UserProfileRow[]};
-const titles:Record<string,string>={inicio:"Inicio",clientes:"Administración",campañas:"Planificación",matriz:"Matriz de materiales",levantamientos:"Levantamientos",consolidado:"Abastecimiento y compras",preparacion:"Preparación",inventario:"Bodega e inventario",presupuesto:"Control presupuestario",maestro:"Maestro de materiales",compras:"Documentos de compra",recepcion:"Recepción de mercadería",entregas:"Despachos y entregas"};
-const mainNav=[["campañas","Planificación"],["consolidado","Abastecimiento"],["inventario","Bodega"],["entregas","Entregas"],["clientes","Administración"]] as const;
+const titles:Record<string,string>={inicio:"Inicio",clientes:"Administración",campañas:"Planificación",matriz:"Matriz de materiales",levantamientos:"Levantamientos",consolidado:"Consolidado de necesidades",compraDirecta:"Compra directa",finanzas:"Finanzas",vencimientos:"Vencimientos de proveedores",preparacion:"Preparación",inventario:"Bodega e inventario",presupuesto:"Control presupuestario",maestro:"Maestro de materiales",compras:"Documentos de compra",recepcion:"Recepción de mercadería",entregas:"Despachos y entregas"};
+const mainNav=[["campañas","Planificación"],["consolidado","Abastecimiento"],["inventario","Bodega"],["entregas","Entregas"],["finanzas","Finanzas"],["clientes","Administración"]] as const;
 const quickLinks:Record<string,[string,string][]>={
  campañas:[["campañas","Campañas"],["matriz","Matriz de materiales"],["levantamientos","Levantamientos"]],
- consolidado:[["consolidado","Necesidades / comprar"],["compras","Cotizaciones y OC"],["recepcion","Recepción"],["presupuesto","Presupuesto"]],
+ consolidado:[["consolidado","Consolidado por campaña"],["compraDirecta","Compra directa"],["compras","Cotizaciones y OC"],["recepcion","Recepción"]],
+ finanzas:[["finanzas","Consumo por campaña"],["presupuesto","Compras facturadas"],["vencimientos","Vencimientos"]],
  inventario:[["inventario","Existencias"],["maestro","Maestro de materiales"],["preparacion","Preparación"]],
  entregas:[["entregas","Guías y entregas"]],
  clientes:[["clientes","Maestros y configuración"]]
 };
-const parentOf=(tab:string)=>tab==="levantamientos"||tab==="matriz"?"campañas":tab==="compras"||tab==="recepcion"||tab==="presupuesto"?"consolidado":tab==="preparacion"||tab==="maestro"?"inventario":tab;
+const parentOf=(tab:string)=>tab==="levantamientos"||tab==="matriz"?"campañas":tab==="compras"||tab==="recepcion"||tab==="compraDirecta"?"consolidado":tab==="presupuesto"||tab==="vencimientos"?"finanzas":tab==="preparacion"||tab==="maestro"?"inventario":tab;
 export default function OperationalApp({initialTab,profile,summary,homeInsights,budgetReport,campaigns,activeCampaigns,consolidatedSurveys,orders,dispatches,materialCatalog,materialCatalogSourceCount,materialCatalogError,masterMaterialCatalog,clientInstallations,masterClientInstallations,users}:Props){
  const router=useRouter();
  const [isNavigating,startTransition]=useTransition();
@@ -48,11 +51,12 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
  const openSurveyScreen=(campaignId:string,installationId="")=>{const q=new URLSearchParams({vista:"levantamientos"});if(campaignId)q.set("campana",campaignId);if(installationId)q.set("instalacion",installationId);if(tab==="levantamientos"){setSelectedCampaignId(campaignId);setSelectedSurveyInstallationId(installationId);window.history.pushState({view:"levantamientos",campaignId,installationId},"",`/?${q.toString()}`);window.scrollTo({top:0,behavior:"instant"});return}startTransition(()=>router.push(`/?${q.toString()}`,{scroll:true}))};
  const parent=parentOf(tab);
  const canManageMaterials=["Admin Total","Gerencia","Admin"].includes(profile.role);
- const currentLinks=(quickLinks[parent]||[]).filter(([id])=>(id!=="maestro"&&id!=="presupuesto"&&id!=="matriz")||canManageMaterials);
+ const canViewFinance=canManageMaterials||profile.role==="Finanzas";
+ const currentLinks=(quickLinks[parent]||[]).filter(([id])=>["finanzas","presupuesto","vencimientos"].includes(id)?canViewFinance:(id!=="maestro"&&id!=="matriz")||canManageMaterials);
  const navTitle=titles[tab]||"Inicio";
  return <div className="portal simpleApp">
   <header className="portalTop simpleTop"><button type="button" className="mobileMenuToggle" aria-label={mobileMenuOpen?"Cerrar menú de navegación":"Abrir menú de navegación"} aria-expanded={mobileMenuOpen} aria-controls="alemsi-primary-nav" onClick={()=>setMobileMenuOpen(open=>!open)}>{mobileMenuOpen?"✕":"☰"}<span>Menú</span></button><button type="button" className="simpleLogoButton" onClick={()=>navigate("inicio")} aria-label="Ir al inicio"><Image src="/alemsi-logo.png" width={268} height={140} alt="ALEMSI" priority/></button><div className="simpleTopRight"><Link href="/terreno">Despacho en Terreno</Link><span>Control de materiales</span><form action={signOut}><button className="linkBtn">Salir</button></form></div></header>
-  <div className="portalBody simpleBody"><aside id="alemsi-primary-nav" className={`simpleSidebar ${mobileMenuOpen?"mobileMenuOpen":""}`} aria-label="Navegación principal"><button type="button" className={tab==="inicio"?"nav active":"nav"} onClick={()=>navigate("inicio")}>Inicio</button>{mainNav.map(([id,name],i)=><button type="button" key={id} className={parent===id?"nav active":"nav"} onClick={()=>navigate(id)}><span className="simpleNavNumber">0{i+1}</span>{name}</button>)}</aside>
+  <div className="portalBody simpleBody"><aside id="alemsi-primary-nav" className={`simpleSidebar ${mobileMenuOpen?"mobileMenuOpen":""}`} aria-label="Navegación principal"><button type="button" className={tab==="inicio"?"nav active":"nav"} onClick={()=>navigate("inicio")}>Inicio</button>{mainNav.filter(([id])=>id!=="finanzas"||canViewFinance).map(([id,name],i)=><button type="button" key={id} className={parent===id?"nav active":"nav"} onClick={()=>navigate(id)}><span className="simpleNavNumber">0{i+1}</span>{name}</button>)}</aside>
   <main id="alemsi-workspace" className="workspace simpleWorkspace">
    {isNavigating&&<div className="navigationProgress" role="status" aria-live="polite"><span className="navigationProgressDot"/>Cargando vista…</div>}
    <div className="simplePageHead"><div><p className="eyebrow">OPERACIÓN</p><h1>{navTitle}</h1></div>{tab!=="inicio"&&<button type="button" className="simpleBack" onClick={()=>navigate("inicio")}>← Inicio</button>}</div>
@@ -62,12 +66,15 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
    {tab==="campañas"&&<CampaignsModule campaigns={campaigns} clients={clientInstallations} onOpenSurveys={(campaignId,installationId)=>openSurveyScreen(campaignId,installationId||"")}/>}
    {tab==="matriz"&&(canManageMaterials?<ClientInstallationsModule clients={clientInstallations} role={profile.role} planningOnly/>:<section className="panel"><h2>Acceso restringido</h2><p>La configuración de máximos requiere un perfil autorizado.</p></section>)}
    {tab==="levantamientos"&&<SurveyCampaignSelector campaigns={activeCampaigns} surveys={consolidatedSurveys} selectedCampaignId={selectedCampaignId} selectedInstallationId={selectedSurveyInstallationId} onOpen={(campaignId,installationId)=>openSurveyScreen(campaignId,installationId||"")} onBack={()=>openSurveyScreen(selectedCampaignId)} onNextNeed={()=>navigate("consolidado")}/>}
-   {tab==="consolidado"&&<ConsolidatedSupplyModule surveys={consolidatedSurveys} initialView="need"/>}
+   {tab==="consolidado"&&<ConsolidatedSupplyModule key="need" surveys={consolidatedSurveys} initialView="need" dedicated/>}
    {tab==="inventario"&&<InventoryModule role={profile.role} onOpenMaterials={canManageMaterials?()=>navigate("maestro"):undefined}/>} 
    {tab==="maestro"&&(canManageMaterials?<MaterialsCatalogModule rows={masterMaterialCatalog.filter(m=>m.active!==false)} sourceCount={materialCatalogSourceCount} error={materialCatalogError}/>:<section className="panel"><h2>Acceso restringido</h2><p>La administración del maestro de materiales requiere un perfil autorizado.</p></section>)}
-   {tab==="compras"&&<ConsolidatedSupplyModule surveys={consolidatedSurveys} initialView="documents"/>}
+   {tab==="compras"&&<ConsolidatedSupplyModule key="documents" surveys={consolidatedSurveys} initialView="documents" dedicated/>}
+   {tab==="compraDirecta"&&<ConsolidatedSupplyModule key="direct" surveys={[]} initialView="new" dedicated/>}
    {tab==="recepcion"&&<ConnectedReceiptModule role={profile.role}/>}
-   {tab==="presupuesto"&&(canManageMaterials?<MaterialBudgetModule report={budgetReport}/>:<section className="panel"><h2>Acceso restringido</h2><p>El control presupuestario requiere un perfil autorizado.</p></section>)}
+   {tab==="finanzas"&&(canViewFinance?<CampaignFinanceModule campaigns={campaigns}/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
+   {tab==="vencimientos"&&(canViewFinance?<AcSupplierCredits/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
+   {tab==="presupuesto"&&(canViewFinance?<MaterialBudgetModule report={budgetReport} standalone/>:<section className="panel"><h2>Acceso restringido</h2><p>El control presupuestario requiere un perfil autorizado.</p></section>)}
    {tab==="preparacion"&&<CampaignPendingModule surveys={consolidatedSurveys} dispatches={dispatches}/>}
    {tab==="entregas"&&<DispatchDeliveryModule dispatches={dispatches} campaigns={campaigns} clients={clientInstallations} materials={materialCatalog} role={profile.role} users={users} currentUser={{id:profile.id,full_name:profile.full_name}}/>}
   </main></div>

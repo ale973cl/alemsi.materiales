@@ -17,7 +17,7 @@ export default function AcOverviewWidget(){
  if(!data.available)return <section className="acOverview" aria-label="Control económico"><h3>Control económico de materiales</h3><p>{data.reason||"Sin control presupuestario"}.</p></section>;
  const cards=[["optimo","Contratos óptimos",data.kpi.optimal],["alerta","En alerta >80%",data.kpi.alert],["exceso","En exceso >100%",data.kpi.excess],["proximos","Próximos ciclos",data.kpi.upcoming]] as const;
  return <section className="acOverview" aria-label="Control económico por contrato">
-  <div className="acOverviewHead"><h3>Control económico de materiales</h3><a href="/?vista=presupuesto">Informe completo</a></div>
+  <div className="acOverviewHead"><h3>Control económico de materiales</h3><a href="/?vista=finanzas">Informe completo</a></div>
   <div className="acFourKpis">{cards.map(([key,title,value])=><button type="button" key={key} className={filter===key?"selected":""} onClick={()=>{setFilter(old=>old===key?"todos":key);setShowRows(true)}}><span>{title}</span><strong>{value}</strong></button>)}</div>
   <p className="acSmallNote">{data.kpi.withoutControl} contrato(s) sin control presupuestario · Facturas por vencer: {data.kpi.invoicesDue} · Vencidas: {data.kpi.invoicesLate}. Fechas de ciclos referenciales, no promesas de entrega.</p>
   <button className="acToggleRows" type="button" aria-expanded={showRows} onClick={()=>setShowRows(s=>!s)}>{showRows?"Ocultar contratos":"Ver contratos y guías"}</button>

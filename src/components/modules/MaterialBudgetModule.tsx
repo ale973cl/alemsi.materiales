@@ -3,14 +3,14 @@ import {useMemo,useState} from "react";
 import {totalsByContract,type BudgetReport} from "@/lib/material-budget-report";
 import AcSupplierCredits from "@/components/AcSupplierCredits";
 const clp=(n:number)=>new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(n);
-export default function MaterialBudgetModule({report}:{report:BudgetReport|null}){
+export default function MaterialBudgetModule({report,standalone=false}:{report:BudgetReport|null;standalone?:boolean}){
  const [client,setClient]=useState(""),[contract,setContract]=useState(""),[period,setPeriod]=useState("");
  const clients=useMemo(()=>Array.from(new Map((report?.contracts||[]).map(c=>[c.clientId,{id:c.clientId,name:c.clientName}])).values()).sort((a,b)=>a.name.localeCompare(b.name,"es")),[report]);
  const months=useMemo(()=>Array.from(new Set((report?.movements||[]).map(m=>m.month))).sort().reverse(),[report]);
  const rows=useMemo(()=>report?totalsByContract(report,period,client,contract):[],[report,period,client,contract]);
  const spent=rows.reduce((sum,r)=>sum+r.spent,0);
  return <section className="panel materialBudget" aria-labelledby="material-budget-heading">
-  <div className="materialBudgetHeading"><div><h2 id="material-budget-heading">Control presupuestario</h2><p>Compras de materiales recepcionadas y cotejadas, con imputación verificada al contrato.</p></div></div>
+  <div className="materialBudgetHeading"><div><h2 id="material-budget-heading">Compras facturadas por contrato</h2><p>Compras de materiales recepcionadas y cotejadas, con imputación verificada al contrato.</p></div></div>
   {!report?<p role="status">El informe presupuestario no está disponible para este perfil.</p>:<>
    {report.errors.length>0?<div role="alert" className="operationsDataWarning">No fue posible completar el cálculo: {report.errors.join(" · ")}. No se muestran importes parciales.</div>:<>
     <div className="materialBudgetFilters">
@@ -24,6 +24,6 @@ export default function MaterialBudgetModule({report}:{report:BudgetReport|null}
     {!report.movements.length&&<p role="status">No hay facturas cotejadas con imputación completa a contratos. No se estiman importes con precios actuales.</p>}
    </>}
   </>}
-  <AcSupplierCredits/>
+  {!standalone&&<AcSupplierCredits/>}
  </section>
 }

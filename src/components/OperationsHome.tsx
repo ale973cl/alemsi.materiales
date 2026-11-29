@@ -1,6 +1,6 @@
 "use client";
 import {useRouter} from "next/navigation";
-import AcOverviewWidget from "@/components/AcOverviewWidget";
+
 import {useState} from "react";
 import {sumMaterialBudgets,type GroupKey,type HomeInsights} from "@/lib/home-insights";
 type SummaryKey="clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"financePending"|"emailPending";
@@ -19,7 +19,7 @@ const catalog:Metric[]=[
  {key:"installations",title:"Instalaciones activas",hint:"Sedes registradas",destination:"clientes"},
  {key:"materials",title:"Materiales activos",hint:"Productos del maestro",destination:"inventario"},
 ];
-const actions=[["campañas","Planificar campaña","Abrir planificación"],["consolidado","Revisar necesidades","Ver consolidado"],["compras","Órdenes de compra","Ver documentos"],["recepcion","Registrar recepción","Abrir recepción"],["entregas","Preparar y entregar","Abrir guías"],["inventario","Consultar existencias","Abrir inventario"],["presupuesto","Control presupuestario","Ver gasto neto"]] as const;
+const actions=[["campañas","Planificar campaña","Abrir planificación"],["consolidado","Revisar necesidades","Ver consolidado"],["compras","Órdenes de compra","Ver documentos"],["recepcion","Registrar recepción","Abrir recepción"],["entregas","Preparar y entregar","Abrir guías"],["inventario","Consultar existencias","Abrir inventario"],["finanzas","Finanzas","Consumo y presupuesto"],["presupuesto","Control presupuestario","Ver gasto neto"]] as const;
 const money=(value:number)=>new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(value);
 const display=(value:number|null)=>value===null?"—":new Intl.NumberFormat("es-CL").format(value);
 export default function OperationsHome({summary,insights,navigate}:{summary:Summary;insights:HomeInsights;navigate:(next:string)=>void}){
@@ -33,7 +33,7 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
  const incomplete=Object.values(summary).some(value=>value===null);
  return <div className="operationsDashboard">
   <div className="operationsDashboardIntro"><div><h2>Panel de control operativo</h2><p>Estado de campañas, abastecimiento, bodega y distribución. Cifras consultadas de la base de datos para esta sesión.</p></div><button type="button" onClick={()=>router.refresh()} className="operationsRefresh">Actualizar indicadores</button></div>
-  <AcOverviewWidget/>
+
   {incomplete&&<p className="operationsDataWarning" role="status">Algunos indicadores no pudieron consultarse o no están disponibles para tu perfil. Se muestran con «—» en vez de cero.</p>}
  <section className="operationsMobileStart" aria-labelledby="operations-mobile-heading">
   <div className="operationsMobileHeading"><h3 id="operations-mobile-heading">Lo importante hoy</h3><span>Operación rápida</span></div>
@@ -43,7 +43,7 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
   <div className="operationsMobileProgress"><div><span>Guías conformes</span><strong>{insights.deliveries===null?"—":display(insights.deliveries.delivered)}</strong></div><div><span>Con incidencias</span><strong>{insights.deliveries===null?"—":display(insights.deliveries.incident)}</strong></div><div><span>Presupuesto neto de materiales</span><strong>{budgetTotals===null?"—":money(budgetTotals.total)}</strong></div></div>
   <h3 className="operationsMobileTaskTitle">¿Qué necesitas hacer?</h3>
   <div className="operationsMobileTasks">
-   {([["campañas","Campañas"],["levantamientos","Levantamientos"],["consolidado","Ver necesidades"],["compras","Crear o revisar OC"],["recepcion","Registrar factura"],["inventario","Consultar stock"],["preparacion","Preparar materiales"],["entregas","Crear guía / Entregar"],["clientes","Clientes e instalaciones"],["presupuesto","Control presupuestario"]] as const).map(([id,label])=><button key={id} type="button" onClick={()=>navigate(id)}><span>{label}</span><span aria-hidden="true">→</span></button>)}
+   {([["campañas","Campañas"],["levantamientos","Levantamientos"],["consolidado","Ver necesidades"],["compras","Crear o revisar OC"],["recepcion","Registrar factura"],["inventario","Consultar stock"],["preparacion","Preparar materiales"],["entregas","Crear guía / Entregar"],["clientes","Clientes e instalaciones"],["finanzas","Finanzas"],["presupuesto","Control presupuestario"]] as const).map(([id,label])=><button key={id} type="button" onClick={()=>navigate(id)}><span>{label}</span><span aria-hidden="true">→</span></button>)}
   </div>
   <button type="button" className="operationsMobileExpand" aria-expanded={showMobileAnalysis} aria-controls="operations-complete-analysis" onClick={()=>setShowMobileAnalysis(open=>!open)}>{showMobileAnalysis?"Ocultar análisis completo":"Ver análisis completo: gráficos, clientes y presupuesto"} <span aria-hidden="true">{showMobileAnalysis?"−":"+"}</span></button>
  </section>

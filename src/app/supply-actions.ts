@@ -1,7 +1,7 @@
 "use server";
 import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
-import {committedPurchaseQty} from "@/lib/purchase-order-balance";
+import {loadCampaignSupplyBalance} from "@/lib/load-campaign-supply-balance";
 
 type Selection={material_id:string;qty:number;unit_net_price:number};
 type FreeLine={line_type?:"Material"|"Producto nuevo"|"Servicio";material_id?:string|null;description:string;qty:number;unit:string;unit_net_price:number;supplier_code?:string};
@@ -27,7 +27,7 @@ export async function createPurchaseOrderFromConsolidated(formData:FormData){
   if(!campaignId||!supplierId)throw new Error("Selecciona campaña y proveedor");
   const chosen=selections.map(item=>({material_id:String(item.material_id),qty:Number(item.qty||0),unit_net_price:Number(item.unit_net_price||0)})).filter(item=>item.qty>0);
   if(!chosen.length)throw new Error("Ingresa al menos una cantidad para el documento");
-  if(chosen.some(item=>item.qty<0||item.unit_net_price<0))throw new Error("Cantidades y precios deben ser válidos");
+  if(new Set(chosen.map(item=>item.material_id)).size!==chosen.length||chosen.some(item=>!Number.isFinite(item.qty)||!Number.isFinite(item.unit_net_price)||item.qty<0||item.unit_net_price<0))throw new Error("Cantidades y precios deben ser válidos");
 
   const [{data:campaign,error:campaignError},{data:supplier,error:supplierError}]=await Promise.all([
     supabase.from("campaigns").select("id,contract_id,label,status").eq("id",campaignId).single(),
@@ -41,6 +41,8 @@ export async function createPurchaseOrderFromConsolidated(formData:FormData){
   const required=new Map<string,{qty:number;unit_net_price:number;allocations:{survey_line_id:string;installation_id:string;qty:number}[]}>();
   for(const survey of surveys||[]){for(const line of (survey as any).survey_lines||[]){const qty=Number(line.shortage_qty||0);if(qty<=0)continue;const current=required.get(line.material_id)||{qty:0,unit_net_price:Number(line.unit_net_price||0),allocations:[]};current.qty+=qty;if(!current.unit_net_price)current.unit_net_price=Number(line.unit_net_price||0);current.allocations.push({survey_line_id:line.id,installation_id:survey.installation_id,qty});required.set(line.material_id,current)}}
   if(!required.size)throw new Error("La campaña no tiene cantidades confirmadas para pedir");
+  const balances=await loadCampaignSupplyBalance(supabase,campaignId);
+  for(const item of chosen){const pending=balances[item.material_id]?.purchaseRequired??0;if(item.qty>pending)throw new Error(`La cantidad seleccionada supera la compra requerida actual (${pending}). Actualiza el consolidado.`)}
 
   const {data:runs}=await supabase.from("supply_runs").select("id,campaign_id,contract_id").eq("campaign_id",campaignId).order("created_at",{ascending:true});
   let run=(runs||[])[0] as any;
@@ -51,29 +53,6 @@ export async function createPurchaseOrderFromConsolidated(formData:FormData){
     if(created.error||!created.data)throw created.error||new Error("No se pudo crear el abastecimiento");
     run=created.data;
   }
-
-  const allRunIds=(runs||[]).map((item:any)=>item.id);if(!allRunIds.includes(run.id))allRunIds.push(run.id);
-  const {data:existingOrders}=await supabase.from("purchase_orders").select("id,status").in("supply_run_id",allRunIds);
-  const orderIds=(existingOrders||[]).map((item:any)=>item.id);
-  const orderedByMaterial=new Map<string,number>();
-  if(orderIds.length){
-    const [{data:oldLines,error:oldLinesError},{data:postedReceipts,error:receiptError}]=await Promise.all([
-      supabase.from("purchase_order_lines").select("id,purchase_order_id,material_id,ordered_qty").in("purchase_order_id",orderIds),
-      supabase.from("receipts").select("purchase_order_id,receipt_lines(purchase_order_line_id,received_qty)").in("purchase_order_id",orderIds).eq("inventory_posted",true)
-    ]);
-    if(oldLinesError)throw oldLinesError;if(receiptError)throw receiptError;
-    const posted=new Map<string,number>();
-    for(const receipt of postedReceipts||[])for(const line of (receipt as any).receipt_lines||[]){
-      const id=String(line.purchase_order_line_id||"");posted.set(id,(posted.get(id)||0)+Number(line.received_qty||0));
-    }
-    const status=new Map((existingOrders||[]).map((o:any)=>[String(o.id),String(o.status||"")]));
-    for(const line of oldLines||[])if(line.material_id){
-      const qty=committedPurchaseQty(status.get(String(line.purchase_order_id)),line.ordered_qty,posted.get(String(line.id)));
-      orderedByMaterial.set(line.material_id,Number(orderedByMaterial.get(line.material_id)||0)+qty);
-    }
-  }
-
-  for(const item of chosen){const source=required.get(item.material_id);if(!source)throw new Error("Uno de los productos ya no tiene necesidad confirmada");const pending=Math.max(source.qty-Number(orderedByMaterial.get(item.material_id)||0),0);if(item.qty>pending)throw new Error(`La cantidad seleccionada supera el saldo pendiente (${pending})`)}
 
   const {data:runLines,error:runLinesError}=await supabase.from("supply_lines").select("id,material_id,required_qty").eq("supply_run_id",run.id);
   if(runLinesError)throw runLinesError;
@@ -189,6 +168,13 @@ export async function convertQuotationToPurchaseOrder(formData:FormData){
   if(error||!quote||quote.order_type!=="Cotización")throw new Error("Cotización no encontrada");
   if(/convertid|anulad|cancelad/i.test(String(quote.status||"")))throw new Error("Esta cotización ya fue cerrada");
   const lines=(quote.purchase_order_lines||[]) as any[];if(!lines.length)throw new Error("Cotización sin líneas");
+  if(quote.supply_run_id){
+    const {data:run,error:runError}=await supabase.from("supply_runs").select("campaign_id").eq("id",quote.supply_run_id).single();
+    if(runError||!run?.campaign_id)throw new Error("No se pudo verificar la campaña de origen");
+    const balance=await loadCampaignSupplyBalance(supabase,run.campaign_id);
+    const totalsByMaterial=new Map<string,number>();for(const line of lines){const q=Number(line.ordered_qty);if(!line.material_id||!Number.isFinite(q)||q<=0)throw new Error("Línea de campaña inválida");totalsByMaterial.set(line.material_id,(totalsByMaterial.get(line.material_id)||0)+q);}
+    for(const [id,qty] of totalsByMaterial)if(qty>(balance[id]?.purchaseRequired??0))throw new Error("La cotización supera la compra requerida actual. Actualiza su respuesta antes de convertir.");
+  }
   const origin="Origen: "+(quote.order_number||"cotización");
   const created=await supabase.from("purchase_orders").insert({supply_run_id:quote.supply_run_id,supplier_id:quote.supplier_id,order_type:quote.supply_run_id?"Abastecimiento":"Libre",status:"Borrador",total_net:quote.total_net,vat_rate:quote.vat_rate,vat_amount:quote.vat_amount,total_amount:quote.total_amount,currency:quote.currency||"CLP",payment_terms:quote.payment_terms,delivery_terms:quote.delivery_terms,billing_address:quote.billing_address,delivery_address:quote.delivery_address,conditions:quote.conditions,observations:[quote.observations,origin].filter(Boolean).join(" · ")}).select("id").single();
   if(created.error||!created.data)throw created.error||new Error("No se pudo convertir la cotización");

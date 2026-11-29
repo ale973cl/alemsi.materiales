@@ -18,6 +18,8 @@ test("no se inventa gasto ni periodicidad",()=>{
 test("filtros y accesos autorizados, sin cifras incompletas",()=>{
  for(const key of ["Cliente","Contrato","Período de factura"])assert.match(module,new RegExp(key));
  assert.match(p,/sources\.some\(r=>\(r\.data\|\|\[\]\)\.length>1000\)/);
- assert.match(ui,/canManageMaterials\?<MaterialBudgetModule/);
- assert.match(ui,/\["presupuesto","Presupuesto"\]/);
+ assert.match(ui,/canViewFinance\?<MaterialBudgetModule/);
+ assert.match(ui,/\["presupuesto","Compras facturadas"\]/);
 });
+
+test("Finanzas se separa de Abastecimiento y conserva compras documentadas",()=>{assert.match(ui,/\["finanzas","Finanzas"\]/);assert.match(ui,/\["finanzas","Consumo por campaña"\]/);assert.match(ui,/\["compraDirecta","Compra directa"\]/);assert.match(ui,/tab==="vencimientos"/);});
