@@ -37,3 +37,6 @@
 @media(max-width:900px){.simpleControls{grid-template-columns:repeat(2,minmax(0,1fr))}.simpleKpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.simpleWorkspace{padding:12px 9px 90px}.simpleVersionTop{padding:10px 12px}.simpleVersionTop>div{gap:6px}.simpleControls{grid-template-columns:1fr}.simpleKpis{gap:6px}.simpleKpis>div{padding:10px}.simpleKpis strong{font-size:19px}.simpleMatrixTools>div{width:100%}.simpleMatrixTools input,.simpleMatrixTools select{flex:1 1 135px;width:auto}.simpleGuidePanel{display:grid}.simpleGuidePanel label{min-width:0}.simpleHistoryItem{grid-template-columns:1fr auto;gap:8px}.simpleHistoryItem span{grid-column:1}.simpleHistoryItem a{grid-column:2;grid-row:1/3}.simpleHeroLinks a{min-height:44px}.simpleMatrixTable th,.simpleMatrixTable td{padding:8px}}
 @media(prefers-reduced-motion:reduce){.simpleVersion *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* Acceso a flujo simple en Preview de la rama */
+.portal.simpleApp .simpleVersionEntry{display:block;text-decoration:none;background:#e8f4f4;color:#0c4e56;border-radius:7px;margin:8px 8px 12px;padding:10px 11px;font-size:12px;font-weight:750;line-height:1.35;min-height:42px}.portal.simpleApp .simpleVersionEntry:focus-visible{outline:2px solid #087a73;outline-offset:2px}

@@ -1,5 +1,14 @@
 # STATE — ALEMSI Materiales
 
+## Planificación opcional en versión limpia — 2026-11-28
+- `/simple`: pestaña "Planificación opcional" y acceso visible desde el menú existente del Preview.
+- Selector campaña sí/no; cuando se utiliza una campaña, levantamiento físico sí/no. Sin levantamiento consolida máximos de la matriz. Con levantamiento utiliza carencia de `survey_lines` confirmadas de la campaña seleccionada.
+- Las dos variantes pasan por `compileCampaignNeeds` y comparan contra stock y reservas del endpoint existente `/api/inventory/context`. La ausencia de levantamientos o stock no se interpreta como cero.
+- Evaluación únicamente en lectura: no registra ni modifica campañas, inventario, levantamientos o guías, sin cambiar Production ni datos actuales.
+- Falta escenario aislado para operaciones completas de creación de campaña y emisión de guías, autorización económica y QA visual autenticada.
+
+
+
 ## Rama limpia aislada en interfaz — 2026-11-28
 - `feat/alemsi-matriz-simple-20261128`: nueva ruta `/simple` con experiencia unificada de matriz mensual, proyección, desglose por instalación e histórico de guías.
 - El motor del presupuesto no confunde asignación configurada con entrega real. El CSV refleja las cantidades visibles.

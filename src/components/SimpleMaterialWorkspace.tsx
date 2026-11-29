@@ -3,10 +3,11 @@ import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,useTransition} from "react";
 import {loadSimpleWorkspace,prepareSimpleGuide,saveSimpleMaterialRow} from "@/app/simple/actions";
 import {calculateSimpleMatrix} from "@/lib/simple-matrix-calculations";
+import SimplePlanningFlow from "@/components/SimplePlanningFlow";
 
 type Group={id:string;name:string;contracts:{id:string;name:string;code:string|null;budget:number|null;installations:number}[]};
 type Workspace=Awaited<ReturnType<typeof loadSimpleWorkspace>>;
-type Tab="matriz"|"historico";
+type Tab="matriz"|"planificacion"|"historico";
 const clp=(value:number|null)=>value===null?"—":new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(value);
 const numeric=(n:unknown)=>Number(n||0);
 const unquote=(v:string)=>{try{const j=JSON.parse(v);return String(j.name||j.deliveryPeriod||v)}catch{return v}};
@@ -111,7 +112,7 @@ export default function SimpleMaterialWorkspace({groups,role,writable}:{groups:G
    <label>Período de trabajo<input type="month" value={period} onChange={e=>setPeriod(e.target.value)}/></label>
    <label>Proyectar<select value={months} onChange={e=>setMonths(Number(e.target.value))}>{[1,2,3,4].map(n=><option value={n} key={n}>{n} {n===1?"mes":"meses"}</option>)}</select></label>
   </section>
-  <nav className="simpleTabs" aria-label="Flujo de trabajo"><button type="button" aria-current={tab==="matriz"?"page":undefined} onClick={()=>setTab("matriz")}>1. Matriz y costos</button><button type="button" aria-current={tab==="historico"?"page":undefined} onClick={()=>setTab("historico")}>2. Histórico y guías</button></nav>
+  <nav className="simpleTabs" aria-label="Flujo de trabajo"><button type="button" aria-current={tab==="matriz"?"page":undefined} onClick={()=>setTab("matriz")}>1. Matriz y costos</button><button type="button" aria-current={tab==="planificacion"?"page":undefined} onClick={()=>setTab("planificacion")}>2. Planificación opcional</button><button type="button" aria-current={tab==="historico"?"page":undefined} onClick={()=>setTab("historico")}>3. Histórico y guías</button></nav>
   {notice&&<p className="simpleNotice" role="status">{notice}</p>}
   {loading&&<p className="simpleLoading" role="status">Cargando materiales e instalaciones…</p>}
   {!groups.length&&<p className="simpleEmpty">No se encontraron contratos activos para tu perfil.</p>}
@@ -138,6 +139,7 @@ export default function SimpleMaterialWorkspace({groups,role,writable}:{groups:G
    <section className="simpleGuidePanel"><div><h3>Preparar guía desde la matriz</h3><p>Usa las cantidades guardadas de una instalación. La guía se crea como borrador y continúa en Entregas.</p></div><label>Instalación<select value={selectedSite} onChange={e=>setSelectedSite(e.target.value)}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><div className="simpleGuideSummary"><strong>{siteLines.length}</strong><span>productos con cantidad</span></div><button type="button" disabled={!writable||!canPrepare||!selectedSite||siteLines.length===0||busyRow!==""||isPending||changedRows.length>0||amounts.monthly===null||amounts.balance!==null&&amounts.balance<0} onClick={()=>startTransition(()=>{void prepare()})}>Crear guía borrador</button></section>
    <div className="simpleEndLinks"><Link href="/?vista=entregas">Abrir preparación y entregas →</Link><Link href="/?vista=recepcion">Registrar factura →</Link></div>
   </section>}
+  {workspace&&tab==="planificacion"&&<SimplePlanningFlow contractId={contractId} materials={allMaterials} installations={sites} quantities={quantities} planningCampaigns={workspace.planningCampaigns||[]} confirmedSurveys={workspace.confirmedSurveys||[]} months={months} budget={amounts.monthlyBudget}/>}
   {workspace&&tab==="historico"&&<section className="simpleHistory"><div className="simpleHistoryTop"><div><h2>Histórico documental del contrato</h2><p>{archive.length} guías consultadas · {signed.length} con entrega registrada</p></div>{signed.length>0&&signed.length<=250&&<a href={zipUrl(signed.map((g:any)=>g.id))} download>Descargar paquete ZIP</a>}</div>
    {workspace.truncated&&<p className="simpleNotice">Vista limitada a las 500 guías más recientes. Para el histórico completo utiliza Entregas.</p>}
    {campaignGroups.length===0&&<p className="simpleEmpty">No hay guías registradas para las instalaciones de este contrato.</p>}

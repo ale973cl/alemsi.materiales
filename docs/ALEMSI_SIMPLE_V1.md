@@ -20,3 +20,11 @@ Fecha: 2026-11-28
 - Autorizaciones gerenciales específicas para excedentes, con código de un uso y auditoría; hoy se bloquea guía con excedente.
 - Congelar costo histórico real y distinguir asignado/comprometido/entregado; la vista actual calcula asignación configurada y **no la presenta como consumo efectivo**.
 - Sincronización optativa con Google Drive, PDF económico integral y reconstrucción histórica: aún pendientes.
+
+## Dos circuitos de planificación opcional
+
+1. Campaña: opcional. Si se selecciona, solo se incluyen instalaciones del contrato vinculadas a la campaña.
+2. Con levantamiento: se requieren registros confirmados para todas las instalaciones seleccionadas; se toma la carencia `survey_lines.shortage_qty`.
+3. Sin levantamiento: la necesidad se obtiene de las cantidades de la matriz contractual, sin inventar conteos físicos.
+4. Ambos calculan el mismo consolidado y comparan contra inventario disponible neto de reservas a través del API de inventario existente.
+5. El módulo es **evaluación de solo lectura**; no guarda campañas ni emite guías hasta tener entorno aislado con pruebas funcionales.
