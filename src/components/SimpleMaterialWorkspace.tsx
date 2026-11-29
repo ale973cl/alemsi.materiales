@@ -11,7 +11,6 @@ const clp=(value:number|null)=>value===null?"—":new Intl.NumberFormat("es-CL",
 const numeric=(n:unknown)=>Number(n||0);
 const unquote=(v:string)=>{try{const j=JSON.parse(v);return String(j.name||j.deliveryPeriod||v)}catch{return v}};
 const csvCell=(v:unknown)=>'"'+String(v??"").replace(/"/g,'""')+'"';
-const certified=["Entregado conforme","Entrega con observaciones","Entrega parcial regularizada"];
 function exportMatrix(client:string,contract:string,materials:{id:string;name:string;unit?:string|null;current_net_price?:number|null}[],sites:{id:string;name:string}[],quantities:Record<string,Record<string,string>>,budget:number|null,months:number){
  const header=["Cliente","Contrato","Material","Unidad","Valor neto",...sites.map(s=>s.name),"Total material"];
  const body=materials.map(m=>{
@@ -65,12 +64,12 @@ export default function SimpleMaterialWorkspace({groups,role,writable}:{groups:G
  const changedRows=useMemo(()=>allMaterials.filter(m=>sites.some(s=>(quantities[m.id]?.[s.id]??"")!==(baseline[m.id]?.[s.id]??""))),[allMaterials,sites,quantities,baseline]);
  const siteLines=useMemo(()=>allMaterials.filter(m=>Number(quantities[m.id]?.[selectedSite]||0)>0),[allMaterials,quantities,selectedSite]);
  const archive=workspace?.guides||[];
- const signed=archive.filter((g:any)=>certified.includes(g.status)&&g.delivered_at&&g.recipient_signature);
+ const signed=archive.filter((g:any)=>Boolean(g.delivered_at&&g.recipient_signature));
  const campaigns=workspace?.campaigns||[];
  const campaignGroups=useMemo(()=>{
   const groups=new Map<string,any[]>();
   for(const g of archive){const obs=String(g.observations||"");const id=obs.match(/CAMPAÑA:([a-f0-9-]{36})/i)?.[1]||obs.match(/MATRIZ:[a-f0-9-]+:PERIODO:(\d{4}-\d{2})/i)?.[1]||"manual";if(!groups.has(id))groups.set(id,[]);groups.get(id)!.push(g)}
-  return [...groups.entries()].map(([id,rows])=>({id,name:id==="manual"?"Otras guías manuales":/^\d{4}-\d{2}$/.test(id)?"Matriz · "+id:unquote(String(campaigns.find((c:any)=>c.id===id)?.label||"Campaña "+id.slice(0,8))),rows,signed:rows.filter((g:any)=>certified.includes(g.status)&&g.delivered_at&&g.recipient_signature)}));
+  return [...groups.entries()].map(([id,rows])=>({id,name:id==="manual"?"Otras guías manuales":/^\d{4}-\d{2}$/.test(id)?"Matriz · "+id:unquote(String(campaigns.find((c:any)=>c.id===id)?.label||"Campaña "+id.slice(0,8))),rows,signed:rows.filter((g:any)=>Boolean(g.delivered_at&&g.recipient_signature))}));
  },[archive,campaigns]);
  const zipUrl=(ids:string[])=>"/api/reports/deliveries-zip?dispatch_ids="+encodeURIComponent(ids.join(","));
  const updateQty=(materialId:string,siteId:string,value:string)=>{
@@ -142,7 +141,7 @@ export default function SimpleMaterialWorkspace({groups,role,writable}:{groups:G
   {workspace&&tab==="historico"&&<section className="simpleHistory"><div className="simpleHistoryTop"><div><h2>Histórico documental del contrato</h2><p>{archive.length} guías consultadas · {signed.length} con entrega registrada</p></div>{signed.length>0&&signed.length<=250&&<a href={zipUrl(signed.map((g:any)=>g.id))} download>Descargar paquete ZIP</a>}</div>
    {workspace.truncated&&<p className="simpleNotice">Vista limitada a las 500 guías más recientes. Para el histórico completo utiliza Entregas.</p>}
    {campaignGroups.length===0&&<p className="simpleEmpty">No hay guías registradas para las instalaciones de este contrato.</p>}
-   {campaignGroups.map(g=><section className="simpleHistoryGroup" key={g.id}><div className="simpleHistoryGroupHead"><div><h3>{g.name}</h3><small>{g.rows.length} guías · {g.signed.length} entregadas</small></div>{g.signed.length>0&&g.signed.length<=250&&<a href={zipUrl(g.signed.map((d:any)=>d.id))} download>ZIP de campaña</a>}</div><div className="simpleHistoryList">{g.rows.map((d:any)=><div className="simpleHistoryItem" key={d.id}><div><b>{d.internal_number||d.guide_number||"Guía sin número"}</b><small>{sites.find(s=>s.id===d.installation_id)?.name||"Instalación"} · {new Date(d.created_at).toLocaleDateString("es-CL")}</small></div><span>{d.status}</span>{certified.includes(d.status)&&d.delivered_at&&d.recipient_signature?<a href={zipUrl([d.id])+"&format=pdf"} download>PDF</a>:<small>Pendiente firma</small>}</div>)}</div></section>)}
+   {campaignGroups.map(g=><section className="simpleHistoryGroup" key={g.id}><div className="simpleHistoryGroupHead"><div><h3>{g.name}</h3><small>{g.rows.length} guías · {g.signed.length} entregadas</small></div>{g.signed.length>0&&g.signed.length<=250&&<a href={zipUrl(g.signed.map((d:any)=>d.id))} download>ZIP de campaña</a>}</div><div className="simpleHistoryList">{g.rows.map((d:any)=><div className="simpleHistoryItem" key={d.id}><div><b>{d.internal_number||d.guide_number||"Guía sin número"}</b><small>{sites.find(s=>s.id===d.installation_id)?.name||"Instalación"} · {new Date(d.created_at).toLocaleDateString("es-CL")}</small></div><span>{d.status}</span>{Boolean(d.delivered_at&&d.recipient_signature)?<a href={zipUrl([d.id])+"&format=pdf"} download>PDF</a>:<small>Pendiente firma</small>}</div>)}</div></section>)}
    <div className="simpleEndLinks"><Link href="/?vista=entregas">Gestionar entregas →</Link><Link href="/?vista=clientes">Configuración de clientes →</Link></div>
   </section>}
  </main>;

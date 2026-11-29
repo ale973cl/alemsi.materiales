@@ -37,7 +37,7 @@ test("el respaldo PDF exige firma, y lectura de matriz permite bodega sin permis
  const ui=read("src/components/SimpleMaterialWorkspace.tsx");
  const actions=read("src/app/simple/actions.ts");
  const matrix=read("src/app/material-profile-actions.ts");
- assert.match(ui,/certified\.includes\(g\.status\)&&g\.delivered_at&&g\.recipient_signature/);
+ assert.match(ui,/Boolean\(g\.delivered_at&&g\.recipient_signature\)/);
  assert.match(ui,/MATRIZ:\[a-f0-9-\]\+:PERIODO:/);
  assert.match(actions,/ALEMSI_SIMPLE_TEST_DB/);
  assert.match(actions,/VERCEL_ENV!=="production"/);
