@@ -1,4 +1,6 @@
 "use server";
+import {resolveEffectiveMaterials,validSurveyLines} from "@/lib/material-profile-effective";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -206,11 +208,11 @@ export async function saveSurvey(formData:FormData) {
   const {data:membership,error:membershipError}=await supabase.from("campaign_installations").select("campaign_id,installation_id,installations(contract_id)").eq("campaign_id",campaignId).eq("installation_id",installationId).single();
   if(membershipError||!membership) throw new Error("La instalación no pertenece al universo de la campaña");
   const contractId=(membership.installations as any)?.contract_id;
-  const {data:authorized,error:materialsError}=await supabase.from("contract_materials").select("material_id,installation_id,authorized_qty,materials(current_net_price)").eq("contract_id",contractId).eq("authorized",true).or(`installation_id.is.null,installation_id.eq.${installationId}`);
+  const {data:authorized,error:materialsError}=await supabase.from("contract_materials").select("material_id,installation_id,authorized,authorized_qty,coverage_status,materials(current_net_price)").eq("contract_id",contractId).or(`installation_id.is.null,installation_id.eq.${installationId}`);
   if(materialsError) throw materialsError;
-  const byMaterial=new Map<string,any>(); for(const item of authorized||[]){if(!byMaterial.has(item.material_id)||item.installation_id===installationId)byMaterial.set(item.material_id,item)}
+  const byMaterial=new Map<string,any>(resolveEffectiveMaterials(authorized||[],installationId).map(item=>[item.material_id,item]));
   if(!byMaterial.size) throw new Error("La instalación no tiene materiales autorizados");
-  if(submitted.length!==byMaterial.size||submitted.some(line=>!byMaterial.has(line.material_id)||Number(line.physical_remainder)<0)) throw new Error("El levantamiento no coincide con los materiales autorizados");
+  if(!validSurveyLines(submitted,byMaterial)) throw new Error("El levantamiento no coincide con los materiales autorizados");
   const lines=submitted.map(line=>{const source=byMaterial.get(line.material_id);const authorizedQty=Number(source.authorized_qty||0);const remainder=Number(line.physical_remainder||0);const shortage=Math.max(authorizedQty-remainder,0);const price=Number(source.materials?.current_net_price||0);return{material_id:line.material_id,authorized_qty:authorizedQty,physical_remainder:remainder,shortage_qty:shortage,unit_net_price:price,line_net:shortage*price}});
   const shortageNet=lines.reduce((sum,line)=>sum+line.line_net,0);
   const {data:survey,error:surveyError}=await supabase.from("surveys").upsert({campaign_id:campaignId,installation_id:installationId,supervisor_id:user.id,status:"Borrador",shortage_net:shortageNet,confirmed_at:null},{onConflict:"campaign_id,installation_id"}).select("id,campaign_id,installation_id").single();

@@ -66,7 +66,7 @@ const loadActiveCampaigns=async(supabase:any)=>{
  const contractIds=[...new Set((campaigns||[]).flatMap((campaign:any)=>(campaign.campaign_installations||[]).map((row:any)=>row.installations?.contract_id).filter(Boolean)))];
  if(!contractIds.length)return{data:campaigns||[],error:null};
  const {data:profiles,error:profileError}=await supabase.from("contract_materials")
-  .select("id,contract_id,installation_id,material_id,authorized,authorized_qty,materials(id,name,family,presentation,unit,current_net_price)")
+  .select("id,contract_id,installation_id,material_id,authorized,authorized_qty,coverage_status,materials(id,name,family,presentation,unit,current_net_price)")
   .in("contract_id",contractIds);
  if(profileError)return{data:campaigns||[],error:profileError};
  const byContract=new Map<string,any[]>();

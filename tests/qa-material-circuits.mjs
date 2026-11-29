@@ -43,3 +43,13 @@ cases.push(
  ['34 factura con neto explícito cero conserva cero',()=>assert.equal(invoiceUnitNet({quantity:30,line_net:0,unit_net:150}),0)],
 );
 for (const [name,fn] of cases)test(name,fn);
+
+import {resolveEffectiveMaterials,validSurveyLines} from '../src/lib/material-profile-effective.ts';
+const general={material_id:"a",installation_id:null,authorized:true,authorized_qty:5,coverage_status:"included"};
+test("excepción de instalación desautorizada prevalece sobre autorización general",()=>assert.deepEqual(resolveEffectiveMaterials([general,{...general,installation_id:"i",authorized:false}],"i"),[]));
+test("excepción de máximo cero no se solicita aunque esté marcada autorizada",()=>assert.deepEqual(resolveEffectiveMaterials([general,{...general,installation_id:"i",authorized_qty:0}],"i"),[]));
+test("material aportado por cliente no genera solicitud ALEMSI",()=>assert.deepEqual(resolveEffectiveMaterials([general,{...general,installation_id:"i",coverage_status:"client_provided"}],"i"),[]));
+test("material no incluido queda fuera aun si hay cantidad histórica",()=>assert.deepEqual(resolveEffectiveMaterials([{...general,coverage_status:"not_included"}],"i"),[]));
+test("excepción positiva tiene prioridad independiente del orden",()=>{const local={...general,installation_id:"i",authorized_qty:2};assert.deepEqual(resolveEffectiveMaterials([local,general],"i"),[local]);assert.deepEqual(resolveEffectiveMaterials([general,local],"i"),[local]);});
+test("excepción de otra instalación no afecta el máximo general",()=>assert.deepEqual(resolveEffectiveMaterials([general,{...general,installation_id:"j",authorized:false}],"i"),[general]));
+test("conteo rechaza materiales duplicados, faltantes, ajenos y cantidades inválidas",()=>{const expected=new Map([["a",1],["b",1]]);assert.equal(validSurveyLines([{material_id:"a",physical_remainder:0},{material_id:"b",physical_remainder:1}],expected),true);for(const x of [null,-1,NaN,Infinity,"", "2"]){assert.equal(validSurveyLines([{material_id:"a",physical_remainder:x},{material_id:"b",physical_remainder:1}],expected),false);}assert.equal(validSurveyLines([{material_id:"a",physical_remainder:0},{material_id:"a",physical_remainder:1}],expected),false);assert.equal(validSurveyLines([{material_id:"a",physical_remainder:0},{material_id:"c",physical_remainder:1}],expected),false);});

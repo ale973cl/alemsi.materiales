@@ -1,4 +1,6 @@
 "use client";
+import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
+
 import Image from "next/image";
 import OperationsHome from "@/components/OperationsHome";
 import type {HomeInsights} from "@/lib/home-insights";
@@ -88,7 +90,7 @@ function SurveyCampaignSelector({campaigns,surveys,selectedCampaignId,selectedIn
   return <section className="panel surveySinglePage">
    <div className="surveySingleHead"><div><button type="button" className="simpleBack" onClick={onBack}>← Instalaciones</button><h2>{selectedRow.installations?.name||"Instalación"}</h2><p>{selectedRow.installations?.contracts?.clients?.legal_name||"Cliente"} · {selectedRow.installations?.contracts?.name||"Contrato"} · {parseCampaignLabel(selected.label).name}</p></div><span className={"statePill "+(completed?"st-done":"st-available")}>{completed?"Completada":"Pendiente"}</span></div>
    {!completed&&<div className="surveyRemoteAccess"><h3>Acceso remoto a esta instalación</h3><p>Genera o envía el acceso solamente si el conteo lo realizará una persona en terreno.</p><SurveyLinkControl campaignId={selected.id} installationId={selectedRow.installation_id} installationName={selectedRow.installations?.name||"Instalación"}/></div>}
-   <SurveyInstallationForm campaignId={selected.id} row={selectedRow} savedSurvey={saved} onClose={onBack} onNextNeed={onNextNeed}/>
+   <SurveyInstallationForm key={selected.id+":"+selectedRow.installation_id} campaignId={selected.id} row={selectedRow} savedSurvey={saved} onClose={onBack} onNextNeed={onNextNeed}/>
   </section>;
  }
  const regions=[...new Set(installations.map((x:any)=>x.installations?.region).filter(Boolean))].sort() as string[];
@@ -101,7 +103,7 @@ function SurveyCampaignSelector({campaigns,surveys,selectedCampaignId,selectedIn
 }
 function SurveyInstallationForm({campaignId,row,savedSurvey,onClose,onNextNeed}:{campaignId:string;row:any;savedSurvey?:any;onClose:()=>void;onNextNeed:()=>void}){
  const raw=row.installations?.contracts?.contract_materials||[];
- const materials=useMemo(()=>{const m=new Map<string,any>();for(const item of raw){if(item.installation_id&&item.installation_id!==row.installation_id)continue;const current=m.get(item.material_id);if(!current||item.installation_id===row.installation_id)m.set(item.material_id,item)}return[...m.values()].filter((x:any)=>x.authorized)},[raw,row.installation_id]);
+ const materials=useMemo(()=>resolveEffectiveMaterials(raw,row.installation_id),[raw,row.installation_id]);
  const initial=useMemo(()=>{const v:Record<string,number>={};for(const l of savedSurvey?.survey_lines||[])v[l.material_id]=Number(l.physical_remainder||0);return v},[savedSurvey]);
  const [remainders,setRemainders]=useState<Record<string,number>>(initial),[justification,setJustification]=useState(""),[saving,setSaving]=useState(false),[message,setMessage]=useState(""),[saved,setSaved]=useState(false);
  const correction=Boolean(savedSurvey),lines=materials.map((x:any)=>({material_id:x.material_id,physical_remainder:Number(remainders[x.material_id]||0)}));
