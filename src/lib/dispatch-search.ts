@@ -9,3 +9,25 @@ export function matchesDispatchSearch(record:DispatchSearchRecord,filters:Search
   &&(!filters.campaign||record.campaignId===filters.campaign)
   &&(!filters.q||search.includes(filters.q.trim().toLocaleLowerCase("es-CL")));
 }
+
+export type DispatchFacet="campaign"|"client"|"contract"|"installation"|"region"|"guide"|"route";
+export type DispatchTag={kind:DispatchFacet;id:string;label:string;detail?:string};
+export type DispatchContextRecord={tags:DispatchTag[];text:string};
+export const normalizeDispatchText=(v:unknown)=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-CL").trim();
+export const sameDispatchTag=(a:DispatchTag,b:DispatchTag)=>a.kind===b.kind&&a.id===b.id;
+export function matchesDispatchContext(record:DispatchContextRecord,tags:DispatchTag[],query=""){
+ const kinds=[...new Set(tags.map(t=>t.kind))];
+ return kinds.every(k=>tags.some(t=>t.kind===k&&record.tags.some(r=>sameDispatchTag(r,t))))&&normalizeDispatchText(record.text+" "+record.tags.map(t=>t.label+" "+(t.detail||"")).join(" ")).includes(normalizeDispatchText(query));
+}
+export function dispatchContextOptions(records:DispatchContextRecord[],tags:DispatchTag[],query:string){
+ const map=new Map<string,DispatchTag>(),q=normalizeDispatchText(query);
+ if(!q)return [];
+ for(const r of records)for(const t of r.tags){
+  if(!t.id||!t.label||tags.some(x=>sameDispatchTag(x,t)))continue;
+  if(!matchesDispatchContext(r,tags.filter(x=>x.kind!==t.kind)))continue;
+  if(!normalizeDispatchText(t.label+" "+(t.detail||"")).includes(q))continue;
+  map.set(t.kind+":"+t.id,t);
+ }
+ return [...map.values()].sort((a,b)=>Number(!normalizeDispatchText(a.label).startsWith(q))-Number(!normalizeDispatchText(b.label).startsWith(q))||a.label.localeCompare(b.label,"es")).slice(0,8);
+}
+export function campaignIdForDispatch(d:{campaign_id?:string|null;observations?:string|null}){return d.campaign_id||String(d.observations||"").match(/CAMPAÑA:([0-9a-f-]{36})/i)?.[1]||""}

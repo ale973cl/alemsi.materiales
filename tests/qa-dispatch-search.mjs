@@ -20,3 +20,12 @@ test("buscador reconoce dirección, número de guía e ignora mayúsculas",()=>{
 test("filtros combinados evitan resultados no relacionados",()=>{
  assert.equal(matchesDispatchSearch(base,{...empty,campaign:"camp-1",client:"cliente-1",region:"Biobío"}),false);
 });
+
+import {matchesDispatchContext,dispatchContextOptions,campaignIdForDispatch} from "../src/lib/dispatch-search.ts";
+const tag=(kind,id,label,detail)=>({kind,id,label,detail});
+const a=tag("campaign","a","Enero – abril"),b=tag("campaign","b","Mayo – agosto"),cl=tag("client","cl","Registro Civil"),other=tag("client","other","Soprole"),site=tag("installation","i","Angol","Registro Civil");
+const records=[{tags:[a,cl,site],text:"Guía 001"},{tags:[b,other],text:"Guía 002"}];
+test("autocompletado reconoce acentos y nombres parciales",()=>{assert.equal(dispatchContextOptions(records,[],"ener")[0].id,"a");assert.equal(dispatchContextOptions(records,[],"registro")[0].id,"cl");assert.equal(matchesDispatchContext(records[0],[],"guia 001"),true)});
+test("etiquetas combinan AND entre categorías y OR en la misma categoría",()=>{assert.equal(matchesDispatchContext(records[0],[a,b,cl]),true);assert.equal(matchesDispatchContext(records[1],[a,b,cl]),false);assert.equal(matchesDispatchContext(records[0],[b,cl]),false)});
+test("sugerencias excluyen campañas ajenas al cliente y no repiten etiquetas",()=>{assert.deepEqual(dispatchContextOptions(records,[cl],"mayo"),[]);assert.equal(dispatchContextOptions(records,[a],"ener").length,0);assert.equal(dispatchContextOptions(records,[a],"mayo")[0].id,"b")});
+test("identidad de campaña usa relación explícita antes de texto heredado",()=>{assert.equal(campaignIdForDispatch({campaign_id:"direct",observations:"CAMPAÑA:00000000-0000-0000-0000-000000000001"}),"direct");assert.equal(campaignIdForDispatch({observations:"CAMPAÑA:00000000-0000-0000-0000-000000000001"}),"00000000-0000-0000-0000-000000000001")});

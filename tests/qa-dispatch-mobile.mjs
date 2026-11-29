@@ -2,30 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
-const ui=read("src/components/modules/DispatchDeliveryModule.tsx"),css=read("src/app/dispatch-mobile-search.css"),layout=read("src/app/layout.tsx");
-test("móvil filtra primero por campaña o cliente y despliega refinamientos",()=>{
- for(const token of ['mobileFilterMode','switchMobileFilterMode','dispatchMobileMode','Seleccionar campaña','Seleccionar cliente','dispatchMobileRefine','aria-expanded={mobileMoreFilters}','dispatch-mobile-refinements'])assert.ok(ui.includes(token),token);
-});
-test("los filtros refinados operan sobre el mismo estado y resetean filtros ocultos",()=>{
- for(const token of ['filters.campaign','filters.client','filters.contract','filters.installation','filters.region','filters.q','setFilters({q:"",client:"",contract:"",installation:"",region:"",campaign:"",status:""})'])assert.ok(ui.includes(token),token);
- assert.match(ui,/setMobileMoreFilters\(false\)/);
-});
-test("no altera selección de preparación, creación de guías ni ruta",()=>{
- for(const token of ['generateBatch=async','generateSuggestion=async','setRouteOpen(true)','DeliveryRoutesModule','setBatchSelected','CreateDispatchModal'])assert.ok(ui.includes(token),token);
-});
-test("búsqueda progresiva también en escritorio, sin cuadrícula duplicada",()=>{
- assert.doesNotMatch(ui,/className="dispatchFilters"/);assert.match(ui,/className="dispatchMobileFilters"/);
- assert.match(css,/@media\(max-width:760px\)/);
- assert.match(css,/\.dispatchFilters\{display:none!important\}/);
- assert.match(css,/grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
- assert.match(css,/\.dispatchMobileRefinements\.open\{display:grid\}/);
- assert.match(css,/scroll-snap-type:x proximity/);
- assert.match(css,/min-height:44px!important/);
- assert.match(layout,/import "\.\/dispatch-mobile-search\.css"/);
-});
-
-test("elimina el aviso redundante bajo etapas sin retirar su navegación",()=>{
- assert.ok(!ui.includes("Instalaciones pendientes de preparación."));
- assert.match(ui,/className="dispatchBuckets"/);
- assert.match(ui,/Instalaciones por preparar/);
-});
+const ui=read("src/components/modules/DispatchDeliveryModule.tsx"),css=read("src/app/dispatch-mobile-search.css"),layout=read("src/app/layout.tsx"),search=read("src/components/modules/DispatchContextSearch.tsx"),routes=read("src/components/modules/DeliveryRoutesModule.tsx");
+test("móvil y escritorio comparten búsqueda contextual sin desplegables de campañas",()=>{assert.match(ui,/<DispatchContextSearch records=\{searchRecords\}/);assert.doesNotMatch(ui,/aria-label="Seleccionar campaña"|aria-label="Seleccionar cliente"/);assert.match(search,/role="combobox"/);assert.match(search,/role="listbox"/);assert.match(search,/ArrowDown/);assert.match(search,/Quitar /);});
+test("filtros restringidos a la etapa y etiquetas combinadas",()=>{assert.match(ui,/suggestions.map\(suggestionContext\)/);assert.match(ui,/archiveGuides.map\(archiveContext\)/);assert.match(ui,/stageRows.map\(dispatchContext\)/);assert.match(ui,/matchesDispatchContext\(suggestionContext\(s\),tags,searchQuery\)/);assert.match(ui,/matchesDispatchContext\(archiveContext\(g\),tags,searchQuery\)/);assert.match(routes,/contexts\(r\).some\(c=>matchesDispatchContext/);});
+test("no altera selección de preparación, creación de guías ni ruta",()=>{for(const token of ['generateBatch=async','generateSuggestion=async','setRouteOpen(true)','DeliveryRoutesModule','setBatchSelected','CreateDispatchModal'])assert.ok(ui.includes(token),token);});
+test("búsqueda compacta y táctil",()=>{assert.match(css,/@media\(max-width:760px\)/);assert.match(css,/min-height:44px!important/);assert.match(layout,/import "\.\/dispatch-mobile-search\.css"/);assert.match(ui,/className="dispatchBuckets"/);assert.match(ui,/Instalaciones por preparar/);});

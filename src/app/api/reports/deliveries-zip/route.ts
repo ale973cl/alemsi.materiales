@@ -2,6 +2,7 @@ import JSZip from "jszip";
 import {createClient} from "@/lib/supabase/server";
 import {generarGuiaPdf} from "@/lib/dispatch-pdf";
 import {formatInternalGuideNumber} from "@/lib/guide-number";
+import {campaignIdForDispatch} from "@/lib/dispatch-search";
 
 export const runtime="nodejs";
 const safe=(v:unknown)=>String(v||"guia").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,90)||"guia";
@@ -18,7 +19,7 @@ export async function GET(request:Request){
  if(format==="list"){
   const matches:any[]=[];
   for(let page=0;page<25;page++){
-   let query=supabase.from("dispatches").select("id,internal_number,guide_number,delivered_at,observations,installation_id,installations(id,name,contracts(id,name,clients(id,legal_name)))")
+   let query=supabase.from("dispatches").select("id,campaign_id,internal_number,guide_number,delivered_at,observations,installation_id,installations(id,name,region,contracts(id,name,clients(id,legal_name)))")
     .not("recipient_signature","is",null).order("delivered_at",{ascending:false}).range(page*1000,(page+1)*1000-1);
    if(range)query=query.gte("delivered_at",range.start).lt("delivered_at",range.next);
    if(installationId)query=query.eq("installation_id",installationId);
@@ -28,7 +29,7 @@ export async function GET(request:Request){
    for(const d of data||[]){
     const i=relation(d.installations),c=relation(i?.contracts),cl=relation(c?.clients);
     if(clientId&&cl?.id!==clientId)continue;
-    matches.push({id:d.id,number:formatInternalGuideNumber(d.internal_number||d.guide_number||d.id),delivered_at:d.delivered_at,installation:i?.name||"Instalación",contract:c?.name||"Contrato",client:cl?.legal_name||"Cliente",campaign_id:String(d.observations||"").match(/CAMPAÑA:([a-f0-9-]{36})/i)?.[1]||null});
+    matches.push({id:d.id,number:formatInternalGuideNumber(d.internal_number||d.guide_number||d.id),delivered_at:d.delivered_at,installation:i?.name||"Instalación",contract:c?.name||"Contrato",client:cl?.legal_name||"Cliente",campaign_id:campaignIdForDispatch(d)||null,client_id:cl?.id||"",contract_id:c?.id||"",installation_id:i?.id||d.installation_id,region:i?.region||""});
    }
    if((data||[]).length<1000)break;
   }
