@@ -4,6 +4,7 @@ import {createClient} from "@/lib/supabase/server";
 import SimpleMaterialWorkspace from "@/components/SimpleMaterialWorkspace";
 import "./simple.css";
 import "./planning.css";
+import "./tag-picker.css";
 export const dynamic="force-dynamic";
 export default async function SimplePage(){
  const supabase=await createClient();

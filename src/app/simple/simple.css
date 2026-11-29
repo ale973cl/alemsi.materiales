@@ -40,3 +40,10 @@
 
 /* Acceso a flujo simple en Preview de la rama */
 .portal.simpleApp .simpleVersionEntry{display:block;text-decoration:none;background:#e8f4f4;color:#0c4e56;border-radius:7px;margin:8px 8px 12px;padding:10px 11px;font-size:12px;font-weight:750;line-height:1.35;min-height:42px}.portal.simpleApp .simpleVersionEntry:focus-visible{outline:2px solid #087a73;outline-offset:2px}
+
+.simpleContextFilters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.simpleMatrixFilterCount{align-self:center;color:#617987;font-size:11px}
+.simpleHistoryFilters{max-width:600px}
+.simpleGuidePanel .tagField{min-width:210px;flex:1}
+.simpleGuidePanel .tagFieldSelected{max-height:64px;overflow:auto}
+@media(max-width:700px){.simpleContextFilters{grid-template-columns:1fr}}

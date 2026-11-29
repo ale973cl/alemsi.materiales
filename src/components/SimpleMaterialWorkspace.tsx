@@ -4,6 +4,7 @@ import {useCallback,useEffect,useMemo,useState,useTransition} from "react";
 import {loadSimpleWorkspace,prepareSimpleGuide,saveSimpleMaterialRow} from "@/app/simple/actions";
 import {calculateSimpleMatrix} from "@/lib/simple-matrix-calculations";
 import SimplePlanningFlow from "@/components/SimplePlanningFlow";
+import SearchTags from "@/components/SearchTags";
 
 type Group={id:string;name:string;contracts:{id:string;name:string;code:string|null;budget:number|null;installations:number}[]};
 type Workspace=Awaited<ReturnType<typeof loadSimpleWorkspace>>;
@@ -37,6 +38,8 @@ export default function SimpleMaterialWorkspace({groups,role,writable}:{groups:G
  const [quantities,setQuantities]=useState<Record<string,Record<string,string>>>({});
  const [baseline,setBaseline]=useState<Record<string,Record<string,string>>>({});
  const [extraMaterials,setExtraMaterials]=useState<string[]>([]);
+ const [chosenSites,setChosenSites]=useState<string[]>([]);
+ const [materialFilter,setMaterialFilter]=useState<string[]>([]);
  const [search,setSearch]=useState("");
  const [months,setMonths]=useState(1);
  const [period,setPeriod]=useState(()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Santiago"}).slice(0,7));
@@ -52,19 +55,21 @@ export default function SimpleMaterialWorkspace({groups,role,writable}:{groups:G
    const m=await loadSimpleWorkspace(id);
    setWorkspace(m);const values=JSON.parse(JSON.stringify(m.quantitiesByMaterial||{}));
    setQuantities(values);setBaseline(JSON.parse(JSON.stringify(values)));
-   setExtraMaterials([]);setSelectedSite(m.installations[0]?.id||"");
+   setExtraMaterials([]);setMaterialFilter([]);setChosenSites((m.installations||[]).map((x:any)=>String(x.id)));setSelectedSite(m.installations[0]?.id||"");
   }catch(e){setNotice(e instanceof Error?e.message:"No se pudo consultar el contrato")}
   finally{setLoading(false)}
  },[]);
  useEffect(()=>{void read(contractId)},[contractId,read]);
  const allMaterials=useMemo(()=>workspace?(workspace.catalogMaterials||[]).map((m:any)=>({id:String(m.id),name:String(m.name),unit:m.unit?String(m.unit):null,current_net_price:m.current_net_price===null?null:Number(m.current_net_price),family:String(m.family||"")})):[],[workspace]);
  const visibleIds=useMemo(()=>new Set([...(workspace?.materials||[]).map((m:any)=>String(m.id)),...extraMaterials]),[workspace,extraMaterials]);
- const displayMaterials=useMemo(()=>allMaterials.filter(m=>visibleIds.has(m.id)&&(!search||[m.name,m.family,m.unit].some(v=>String(v||"").toLocaleLowerCase("es").includes(search.toLocaleLowerCase("es"))))),[allMaterials,visibleIds,search]);
+ const displayMaterials=useMemo(()=>allMaterials.filter(m=>visibleIds.has(m.id)&&(materialFilter.length===0||materialFilter.includes(m.id))&&(!search||[m.name,m.family,m.unit].some(v=>String(v||"").toLocaleLowerCase("es").includes(search.toLocaleLowerCase("es"))))),[allMaterials,visibleIds,materialFilter,search]);
  const sites=useMemo(()=>workspace?.installations||[],[workspace]);
+ const displayedSites=useMemo(()=>sites.filter(s=>chosenSites.includes(s.id)),[sites,chosenSites]);
  const amounts=useMemo(()=>calculateSimpleMatrix(allMaterials,sites,quantities,workspace?.contract?.net_budget===null||workspace?.contract?.net_budget===undefined?null:Number(workspace.contract.net_budget),months),[allMaterials,sites,quantities,workspace,months]);
  const changedRows=useMemo(()=>allMaterials.filter(m=>sites.some(s=>(quantities[m.id]?.[s.id]??"")!==(baseline[m.id]?.[s.id]??""))),[allMaterials,sites,quantities,baseline]);
  const siteLines=useMemo(()=>allMaterials.filter(m=>Number(quantities[m.id]?.[selectedSite]||0)>0),[allMaterials,quantities,selectedSite]);
- const archive=workspace?.guides||[];
+ const selectedTotal=displayedSites.reduce((sum,s)=>sum+(amounts.installationTotals[s.id]||0),0);
+ const archive=(workspace?.guides||[]).filter((g:any)=>chosenSites.includes(String(g.installation_id)));
  const signed=archive.filter((g:any)=>Boolean(g.delivered_at&&g.recipient_signature));
  const campaigns=workspace?.campaigns||[];
  const campaignGroups=useMemo(()=>{
@@ -107,8 +112,8 @@ export default function SimpleMaterialWorkspace({groups,role,writable}:{groups:G
   </section>
   {!writable&&<p className="simpleReadOnly" role="status"><strong>Evaluación segura.</strong> Puedes editar cantidades y exportar la matriz para probar los cálculos. Guardar configuraciones y crear guías está deshabilitado hasta conectar un proyecto Supabase de pruebas independiente.</p>}
   <section className="simpleControls" aria-label="Seleccionar contrato">
-   <label>Cliente<select value={clientId} onChange={e=>{const id=e.target.value;setClientId(id);setContractId(groups.find(c=>c.id===id)?.contracts[0]?.id||"")}}>{groups.map(c=><option value={c.id} key={c.id}>{c.name}</option>)}</select></label>
-   <label>Contrato<select value={contractId} onChange={e=>setContractId(e.target.value)}>{(activeClient?.contracts||[]).map(c=><option value={c.id} key={c.id}>{c.name}{c.code?" · "+c.code:""}</option>)}</select></label>
+   <SearchTags label="Cliente" multiple={false} options={groups.map(c=>({id:c.id,label:c.name,details:c.contracts.length+" contratos"}))} value={clientId?[clientId]:[]} onChange={ids=>{const id=ids[0]||"";setClientId(id);setContractId(groups.find(c=>c.id===id)?.contracts[0]?.id||"")}} placeholder="Buscar cliente por nombre…"/>
+   <SearchTags label="Contrato" multiple={false} options={(activeClient?.contracts||[]).map(c=>({id:c.id,label:c.name,details:c.code||c.installations+" instalaciones"}))} value={contractId?[contractId]:[]} onChange={ids=>setContractId(ids[0]||"")} placeholder="Buscar contrato o código…"/>
    <label>Período de trabajo<input type="month" value={period} onChange={e=>setPeriod(e.target.value)}/></label>
    <label>Proyectar<select value={months} onChange={e=>setMonths(Number(e.target.value))}>{[1,2,3,4].map(n=><option value={n} key={n}>{n} {n===1?"mes":"meses"}</option>)}</select></label>
   </section>
@@ -126,21 +131,21 @@ export default function SimpleMaterialWorkspace({groups,role,writable}:{groups:G
    {amounts.missingPrices.length>0&&<p className="simpleNotice" role="alert">Hay {amounts.missingPrices.length} material(es) utilizados sin precio neto. No se presenta un total incompleto como cifra válida.</p>}
    {amounts.balance!==null&&amounts.balance<0&&<p className="simpleNotice simpleOverBudget" role="alert">Asignación sobre presupuesto en {clp(-amounts.balance)}. La emisión requiere autorización de Gerencia.</p>}
    {amounts.monthlyBudget!==null&&amounts.monthly!==null&&<div className="simpleBudgetProgress"><div><span>Uso del presupuesto mensual</span><b>{Math.round(amounts.monthly/Math.max(1,amounts.monthlyBudget)*100)}%</b></div><progress max={Math.max(1,amounts.monthlyBudget)} value={Math.min(amounts.monthly,Math.max(1,amounts.monthlyBudget))}/></div>}
-   <div className="simpleMatrixTools"><h2>Materiales por instalación</h2><div><input type="search" aria-label="Buscar material" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar material"/><select aria-label="Agregar material" value="" onChange={e=>{if(e.target.value)setExtraMaterials(old=>old.includes(e.target.value)?old:[...old,e.target.value])}}><option value="">+ Agregar material</option>{allMaterials.filter(m=>!visibleIds.has(m.id)).map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></div></div>
-   <div className="simpleTableScroll" role="region" aria-label="Matriz de cantidades" tabIndex={0}><table className="simpleMatrixTable"><thead><tr><th scope="col">Material</th><th scope="col">Neto unitario</th>{sites.map(s=><th scope="col" key={s.id}>{s.name}</th>)}<th scope="col">Subtotal</th><th scope="col">Acción</th></tr></thead><tbody>
-    {displayMaterials.map(m=><tr key={m.id}><th scope="row"><span>{m.name}</span><small>{m.unit||"Unidad"}{m.family?" · "+m.family:""}</small></th><td>{clp(m.current_net_price)}</td>{sites.map(s=><td key={s.id}><input aria-label={m.name+" para "+s.name} type="number" min="0" step="any" value={quantities[m.id]?.[s.id]??""} onChange={e=>updateQty(m.id,s.id,e.target.value)}/></td>)}<td className="simpleSum">{amounts.missingPrices.includes(m.id)?"—":clp(amounts.materialTotals[m.id]||0)}</td><td><button type="button" className="simpleSaveRow" disabled={!writable||!canConfigure||busyRow!==""||!changedRows.some(r=>r.id===m.id)} onClick={()=>void saveRow(m.id)}>{busyRow===m.id?"Guardando…":"Guardar"}</button></td></tr>)}
-    <tr className="simpleTotalRow"><th scope="row">Total instalación</th><td>—</td>{sites.map(s=><td key={s.id}>{clp(amounts.missingPrices.length?null:amounts.installationTotals[s.id]||0)}</td>)}<td>{clp(amounts.monthly)}</td><td/></tr>
+   <div className="simpleContextFilters"><SearchTags label="Instalaciones visibles" options={sites.map(s=>({id:s.id,label:s.name,details:[s.region,s.commune,s.city].filter(Boolean).join(" · ")}))} value={chosenSites} onChange={ids=>{setChosenSites(ids);setSelectedSite(old=>ids.includes(old)?old:(ids[0]||""))}} placeholder="Buscar y agregar instalaciones…"/><SearchTags label="Buscar / añadir materiales" options={allMaterials.map(m=>({id:m.id,label:m.name,details:[m.family,m.unit].filter(Boolean).join(" · ")}))} value={materialFilter} onChange={ids=>{setMaterialFilter(ids);setExtraMaterials(old=>[...new Set([...old,...ids])])}} placeholder="Código, familia o producto…"/></div><div className="simpleMatrixTools"><h2>Materiales por instalación</h2><div><input type="search" aria-label="Filtrar filas visibles" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Filtrar filas visibles"/><span className="simpleMatrixFilterCount">{displayedSites.length} de {sites.length} instalaciones</span></div></div>
+   <div className="simpleTableScroll" role="region" aria-label="Matriz de cantidades" tabIndex={0}><table className="simpleMatrixTable"><thead><tr><th scope="col">Material</th><th scope="col">Neto unitario</th>{displayedSites.map(s=><th scope="col" key={s.id}>{s.name}</th>)}<th scope="col">Subtotal</th><th scope="col">Acción</th></tr></thead><tbody>
+    {displayMaterials.map(m=><tr key={m.id}><th scope="row"><span>{m.name}</span><small>{m.unit||"Unidad"}{m.family?" · "+m.family:""}</small></th><td>{clp(m.current_net_price)}</td>{displayedSites.map(s=><td key={s.id}><input aria-label={m.name+" para "+s.name} type="number" min="0" step="any" value={quantities[m.id]?.[s.id]??""} onChange={e=>updateQty(m.id,s.id,e.target.value)}/></td>)}<td className="simpleSum">{amounts.missingPrices.includes(m.id)?"—":clp(amounts.materialTotals[m.id]||0)}</td><td><button type="button" className="simpleSaveRow" disabled={!writable||!canConfigure||busyRow!==""||!changedRows.some(r=>r.id===m.id)} onClick={()=>void saveRow(m.id)}>{busyRow===m.id?"Guardando…":"Guardar"}</button></td></tr>)}
+    <tr className="simpleTotalRow"><th scope="row">Total instalación</th><td>—</td>{displayedSites.map(s=><td key={s.id}>{clp(amounts.missingPrices.length?null:amounts.installationTotals[s.id]||0)}</td>)}<td>{clp(amounts.missingPrices.length?null:selectedTotal)}</td><td/></tr>
    </tbody></table></div>
    {displayMaterials.length===0&&<p className="simpleEmpty">No hay materiales visibles. Agrega un material del catálogo para configurar cantidades.</p>}
    <div className="simpleBottomRow">
-    <div><span>{changedRows.length} fila(s) modificadas · {sites.length} instalaciones</span><small>Editar celdas recalcula el costo al instante. Guardar se realiza por material para conservar auditoría.</small></div>
-    <button type="button" onClick={()=>exportMatrix(activeClient?.name||"",currentContract?.name||"",allMaterials,sites,quantities,amounts.monthlyBudget,months)}>Descargar matriz Excel (CSV)</button>
+    <div><span>{changedRows.length} fila(s) modificadas · {displayedSites.length} instalaciones visibles, {sites.length} totales</span><small>Editar celdas recalcula el costo al instante. Guardar se realiza por material para conservar auditoría.</small></div>
+    <button type="button" onClick={()=>exportMatrix(activeClient?.name||"",currentContract?.name||"",displayMaterials,displayedSites,quantities,amounts.monthlyBudget,months)}>Descargar matriz Excel (CSV)</button>
    </div>
-   <section className="simpleGuidePanel"><div><h3>Preparar guía desde la matriz</h3><p>Usa las cantidades guardadas de una instalación. La guía se crea como borrador y continúa en Entregas.</p></div><label>Instalación<select value={selectedSite} onChange={e=>setSelectedSite(e.target.value)}>{sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><div className="simpleGuideSummary"><strong>{siteLines.length}</strong><span>productos con cantidad</span></div><button type="button" disabled={!writable||!canPrepare||!selectedSite||siteLines.length===0||busyRow!==""||isPending||changedRows.length>0||amounts.monthly===null||amounts.balance!==null&&amounts.balance<0} onClick={()=>startTransition(()=>{void prepare()})}>Crear guía borrador</button></section>
+   <section className="simpleGuidePanel"><div><h3>Preparar guía desde la matriz</h3><p>Usa las cantidades guardadas de una instalación. La guía se crea como borrador y continúa en Entregas.</p></div><SearchTags label="Instalación para guía" multiple={false} options={displayedSites.map(s=>({id:s.id,label:s.name}))} value={selectedSite?[selectedSite]:[]} onChange={ids=>setSelectedSite(ids[0]||"")} placeholder="Buscar instalación…"/><div className="simpleGuideSummary"><strong>{siteLines.length}</strong><span>productos con cantidad</span></div><button type="button" disabled={!writable||!canPrepare||!selectedSite||siteLines.length===0||busyRow!==""||isPending||changedRows.length>0||amounts.monthly===null||amounts.balance!==null&&amounts.balance<0} onClick={()=>startTransition(()=>{void prepare()})}>Crear guía borrador</button></section>
    <div className="simpleEndLinks"><Link href="/?vista=entregas">Abrir preparación y entregas →</Link><Link href="/?vista=recepcion">Registrar factura →</Link></div>
   </section>}
-  {workspace&&tab==="planificacion"&&<SimplePlanningFlow contractId={contractId} materials={allMaterials} installations={sites} quantities={quantities} planningCampaigns={workspace.planningCampaigns||[]} confirmedSurveys={workspace.confirmedSurveys||[]} months={months} budget={amounts.monthlyBudget}/>}
-  {workspace&&tab==="historico"&&<section className="simpleHistory"><div className="simpleHistoryTop"><div><h2>Histórico documental del contrato</h2><p>{archive.length} guías consultadas · {signed.length} con entrega registrada</p></div>{signed.length>0&&signed.length<=250&&<a href={zipUrl(signed.map((g:any)=>g.id))} download>Descargar paquete ZIP</a>}</div>
+  {workspace&&tab==="planificacion"&&<SimplePlanningFlow contractId={contractId} materials={allMaterials} installations={displayedSites} quantities={quantities} planningCampaigns={workspace.planningCampaigns||[]} confirmedSurveys={workspace.confirmedSurveys||[]} months={months} budget={amounts.monthlyBudget}/>}
+  {workspace&&tab==="historico"&&<section className="simpleHistory"><div className="simpleHistoryFilters"><SearchTags label="Filtrar por instalaciones" options={sites.map(s=>({id:s.id,label:s.name}))} value={chosenSites} onChange={setChosenSites} placeholder="Buscar instalación del histórico…"/></div><div className="simpleHistoryTop"><div><h2>Histórico documental del contrato</h2><p>{archive.length} guías consultadas · {signed.length} con entrega registrada</p></div>{signed.length>0&&signed.length<=250&&<a href={zipUrl(signed.map((g:any)=>g.id))} download>Descargar paquete ZIP</a>}</div>
    {workspace.truncated&&<p className="simpleNotice">Vista limitada a las 500 guías más recientes. Para el histórico completo utiliza Entregas.</p>}
    {campaignGroups.length===0&&<p className="simpleEmpty">No hay guías registradas para las instalaciones de este contrato.</p>}
    {campaignGroups.map(g=><section className="simpleHistoryGroup" key={g.id}><div className="simpleHistoryGroupHead"><div><h3>{g.name}</h3><small>{g.rows.length} guías · {g.signed.length} entregadas</small></div>{g.signed.length>0&&g.signed.length<=250&&<a href={zipUrl(g.signed.map((d:any)=>d.id))} download>ZIP de campaña</a>}</div><div className="simpleHistoryList">{g.rows.map((d:any)=><div className="simpleHistoryItem" key={d.id}><div><b>{d.internal_number||d.guide_number||"Guía sin número"}</b><small>{sites.find(s=>s.id===d.installation_id)?.name||"Instalación"} · {new Date(d.created_at).toLocaleDateString("es-CL")}</small></div><span>{d.status}</span>{Boolean(d.delivered_at&&d.recipient_signature)?<a href={zipUrl([d.id])+"&format=pdf"} download>PDF</a>:<small>Pendiente firma</small>}</div>)}</div></section>)}
