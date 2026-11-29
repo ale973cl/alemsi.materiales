@@ -1,5 +1,6 @@
 "use server";
 import {resolveEffectiveMaterials,validSurveyLines} from "@/lib/material-profile-effective";
+import {isMonthlyPlan} from "@/lib/campaign-plan";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +21,7 @@ export async function saveSurveyWithTrace(formData:FormData){
   const justification=String(formData.get("justification")||"").trim();
   const submitted=JSON.parse(String(formData.get("lines")||"[]")) as {material_id:string;physical_remainder:number}[];
 
-  const {data:campaign,error:campaignError}=await supabase.from("campaigns").select("id,status").eq("id",campaignId).single();
+  const {data:campaign,error:campaignError}=await supabase.from("campaigns").select("id,status,label").eq("id",campaignId).single();
   if(campaignError||!campaign)throw new Error("Campaña no encontrada");
   if(campaign.status!=="Abierta")throw new Error("La campaña está cerrada. Debe ser reabierta por un perfil superior antes de modificar el conteo.");
 
@@ -32,6 +33,11 @@ export async function saveSurveyWithTrace(formData:FormData){
     if(!access)throw new Error("Esta instalación no está asignada a la supervisora");
   }
 
+  if(isMonthlyPlan(campaign.label)){
+    const {data:corrected,error}=await supabase.rpc("confirm_monthly_requirement_v1",{p_campaign:campaignId,p_installation:installationId,p_lines:submitted,p_reason:justification||null});
+    if(error)throw new Error(error.message);
+    revalidatePath("/");return {ok:true,corrected:Boolean(corrected)};
+  }
   const {data:existing}=await supabase.from("surveys").select("id,status,confirmed_at,shortage_net,supervisor_id,survey_lines(material_id,authorized_qty,physical_remainder,shortage_qty,unit_net_price,line_net)").eq("campaign_id",campaignId).eq("installation_id",installationId).maybeSingle();
   const isCorrection=existing?.status==="Confirmada";
   if(isCorrection&&!justification)throw new Error("Para modificar un conteo confirmado debes ingresar una justificación");

@@ -1,5 +1,5 @@
 import {campaignReference,deliveredState} from "./campaign-supply-balance.ts";
-export const declaredMonths=(label:string):number|null=>{try{const p=JSON.parse(label).periodicity;return ({Mensual:1,Bimensual:2,Trimestral:3,Cuatrimestral:4,Semestral:6} as Record<string,number>)[p]??null}catch{return null}};
+export const declaredMonths=(label:string):number|null=>{try{const info=JSON.parse(label);if(info.quantityBasis==="monthly")return Number.isInteger(info.months)&&info.months>=1&&info.months<=24?info.months:null;const p=info.periodicity;return ({Mensual:1,Bimensual:2,Trimestral:3,Cuatrimestral:4,Semestral:6} as Record<string,number>)[p]??null}catch{return null}};
 const val=(v:unknown)=>v===null||v===undefined||v===""?null:Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
 export function campaignFinance(label:string,campaignId:string,links:any[],guides:any[]){
  const months=declaredMonths(label),first=(x:any)=>Array.isArray(x)?x[0]:x;

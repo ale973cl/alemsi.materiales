@@ -1,5 +1,7 @@
 "use server";
 import {resolveEffectiveMaterials,validSurveyLines} from "@/lib/material-profile-effective";
+import {isMonthlyPlan} from "@/lib/campaign-plan";
+import {saveSurveyWithTrace} from "@/app/survey-actions";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -205,6 +207,9 @@ export async function saveSurvey(formData:FormData) {
   const {supabase,user}=await context(["Admin Total","Gerencia","Admin","Supervisora"]);
   const campaignId=String(formData.get("campaign_id")||""); const installationId=String(formData.get("installation_id")||"");
   const submitted=JSON.parse(String(formData.get("lines")||"[]")) as {material_id:string;physical_remainder:number}[];
+  const {data:planned,error:planError}=await supabase.from("campaigns").select("label,status").eq("id",campaignId).single();
+  if(planError||!planned||planned.status!=="Abierta")throw new Error("Campaña no disponible");
+  if(isMonthlyPlan(planned.label)){await saveSurveyWithTrace(formData);return;}
   const {data:membership,error:membershipError}=await supabase.from("campaign_installations").select("campaign_id,installation_id,installations(contract_id)").eq("campaign_id",campaignId).eq("installation_id",installationId).single();
   if(membershipError||!membership) throw new Error("La instalación no pertenece al universo de la campaña");
   const contractId=(membership.installations as any)?.contract_id;

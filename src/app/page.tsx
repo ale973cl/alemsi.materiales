@@ -148,7 +148,15 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
 
  if(view==="levantamientos"){
   const [active,surveys]=await Promise.all([loadActiveCampaigns(supabase),loadConfirmedSurveys(supabase)]);
+  if(active.error||surveys.error)throw new Error("No fue posible cargar los requerimientos");
   activeCampaigns=active.data||[];consolidatedSurveys=surveys.data||[];
+  const ids=activeCampaigns.map(c=>c.id);
+  if(ids.length){
+   const planned=await supabase.from("surveys").select("campaign_id,installation_id,survey_lines(material_id,authorized_qty,unit_net_price,materials(id,name,family,presentation,unit))",{count:"exact"}).in("campaign_id",ids);
+   if(planned.error||planned.count!==planned.data?.length)throw new Error("Programaciones incompletas; no se permiten conteos parciales");
+   const bySite=new Map((planned.data||[]).map(s=>[s.campaign_id+":"+s.installation_id,s.survey_lines]));
+   activeCampaigns=activeCampaigns.map(c=>({...c,campaign_installations:(c.campaign_installations||[]).map((r:any)=>({...r,planned_lines:bySite.get(c.id+":"+r.installation_id)||[]}))}));
+  }
  }
 
  if(view==="consolidado"||view==="compras"||view==="preparacion"){

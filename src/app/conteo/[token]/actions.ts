@@ -1,10 +1,11 @@
 "use server";
 import {resolveEffectiveMaterials,validSurveyLines} from "@/lib/material-profile-effective";
+import {isMonthlyPlan} from "@/lib/campaign-plan";
+import {createPublicTokenAdminClient} from "@/lib/supabase/public-token-admin";
 
 import {createHash} from "crypto";
-import {createClient as createAdminClient} from "@supabase/supabase-js";
 
-function db(){if(!process.env.NEXT_PUBLIC_SUPABASE_URL||!process.env.SUPABASE_SERVICE_ROLE_KEY)throw new Error("Configuración privada incompleta");return createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}})}
+function db(){return createPublicTokenAdminClient()}
 function tokenHash(token:string){return createHash("sha256").update(token).digest("hex")}
 type SubmittedLine={material_id:string;physical_remainder:number;condition?:"Bueno"|"Regular"|"Malo"|null;input_unit?:string|null;new_closed_qty?:number|null;used_qty?:number|null};
 
@@ -15,8 +16,13 @@ export async function submitSurveyToken(formData:FormData){
   if(error||!membership)throw new Error("El link no es válido o fue reemplazado");
   if(membership.survey_token_used_at||membership.status==="Completada")throw new Error("Este link ya fue utilizado");
   if(!membership.survey_token_expires_at||new Date(membership.survey_token_expires_at).getTime()<Date.now())throw new Error("El link expiró. Solicita uno nuevo.");
-  const {data:campaign}=await supabase.from("campaigns").select("status").eq("id",membership.campaign_id).single();if(!campaign||campaign.status!=="Abierta")throw new Error("La campaña ya no está abierta");
+  const {data:campaign}=await supabase.from("campaigns").select("status,label").eq("id",membership.campaign_id).single();if(!campaign||campaign.status!=="Abierta")throw new Error("La campaña ya no está abierta");
   const inst:any=Array.isArray((membership as any).installations)?(membership as any).installations[0]:(membership as any).installations;const contractId=inst?.contract_id;
+  if(isMonthlyPlan(campaign.label)){
+    const {error}=await supabase.rpc("confirm_monthly_requirement_v1",{p_campaign:membership.campaign_id,p_installation:membership.installation_id,p_lines:submitted,p_token_hash:hash,p_informed_by:informedBy});
+    if(error)throw new Error(error.message);
+    return{ok:true,installation:inst?.name||"Instalación"};
+  }
   const {data:authorized,error:materialsError}=await supabase.from("contract_materials").select("material_id,installation_id,authorized,authorized_qty,coverage_status,materials(current_net_price)").eq("contract_id",contractId).or(`installation_id.is.null,installation_id.eq.${membership.installation_id}`);
   if(materialsError)throw materialsError;const byMaterial=new Map<string,any>(resolveEffectiveMaterials(authorized||[],membership.installation_id).map(item=>[item.material_id,item]));
   if(!byMaterial.size)throw new Error("La instalación no tiene materiales autorizados");if(!validSurveyLines(submitted,byMaterial))throw new Error("El conteo no coincide con los materiales autorizados");

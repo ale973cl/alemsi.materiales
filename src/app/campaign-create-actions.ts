@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import {validMonths} from "@/lib/campaign-plan";
 
 export type CampaignCreateResult = { ok: boolean; message: string };
 
@@ -18,13 +19,12 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   if (!profile?.active || !["Admin Total", "Gerencia", "Admin", "Operaciones"].includes(profile.role)) return {ok:false,message:"No tienes permisos para crear campañas."};
 
   const name = String(formData.get("name") || "").trim();
-  const periodicity = String(formData.get("periodicity") || "");
+  const months=validMonths(formData.get("months"));
+  const mode=String(formData.get("mode")||"survey");
   const deliveryPeriod = String(formData.get("delivery_period") || "").trim();
   const deliveryTemplate = String(formData.get("delivery_template") || "Entrega {PERIODO} · {INSTALACION}").trim();
   const installationIds = [...new Set(formData.getAll("installation_ids").map(value => String(value)).filter(Boolean))];
-  const allowedPeriodicities = ["Mensual", "Bimensual", "Trimestral", "Cuatrimestral", "Semestral", "Personalizada"];
-
-  if (!name || !allowedPeriodicities.includes(periodicity) || !installationIds.length) return {ok:false,message:"Completa el nombre, la periodicidad y selecciona instalaciones."};
+  if (!name || !months || !["direct","survey"].includes(mode) || !installationIds.length) return {ok:false,message:"Completa el nombre, la periodicidad y selecciona instalaciones."};
 
   const { data: installations, error: installationError } = await supabase
     .from("installations")
@@ -43,7 +43,7 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   // Una campaña puede agrupar instalaciones de múltiples contratos.
   // En ese caso el contrato se resuelve por instalación; no se asigna
   // arbitrariamente el primero a toda la campaña.
-  const campaignContractId = contractIds.length === 1 ? contractIds[0] : null;
+  // El RPC determina el contrato único y aplica el bloqueo transaccional.
 
   // La unidad protegida es la instalación: un cliente puede tener varias campañas activas,
   // pero la misma instalación nunca puede estar simultáneamente en dos campañas abiertas.
@@ -57,31 +57,17 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
 
   const clientIds = [...new Set(installations.map((item: any) => item.contracts?.client_id).filter(Boolean))];
   const regions = [...new Set(installations.map((item: any) => String(item.region || "Sin región").trim()))];
-  const label = JSON.stringify({
-    name,
-    periodicity,
+  const label = {
+    name,months,mode,
     deliveryPeriod,
     deliveryTemplate: deliveryTemplate || "Entrega {PERIODO} · {INSTALACION}",
     clientCount: clientIds.length,
     regionCount: regions.length,
     regions,
-  });
+  };
 
-  const { data: campaign, error } = await supabase
-    .from("campaigns")
-    .insert({ contract_id: campaignContractId, label, status: "Abierta", created_by: user.id })
-    .select("id")
-    .single();
-  if (error || !campaign) return {ok:false,message:"No se pudo guardar la campaña. Inténtalo nuevamente."};
-
-  const { error: linkError } = await supabase.from("campaign_installations").insert(
-    installations.map((installation: any) => ({ campaign_id: campaign.id, installation_id: installation.id, status: "Pendiente" })),
-  );
-  if (linkError) {
-    await supabase.from("campaigns").delete().eq("id", campaign.id);
-    return {ok:false,message:"No se pudieron asociar las instalaciones. No se creó la campaña."};
-  }
-
+  const {data:campaignId,error}=await supabase.rpc("create_monthly_campaign_v1",{p_label:label,p_installations:installationIds});
+  if(error||!campaignId)return {ok:false,message:error?.message||"No se pudo crear la campaña mensual. No se guardaron registros parciales."};
   revalidatePath("/");
-  return {ok:true,message:"Campaña creada correctamente con " + installations.length + " instalaciones."};
+  return {ok:true,message:"Campaña creada correctamente con " + installations.length + " instalaciones. "+(mode==="direct"?"Requerimientos enviados al consolidado.":"Programación congelada para levantamiento.")};
 }

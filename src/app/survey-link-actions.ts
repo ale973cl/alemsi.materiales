@@ -3,6 +3,7 @@ import {createHash,randomBytes} from "crypto";
 import {headers} from "next/headers";
 import {createClient} from "@/lib/supabase/server";
 import {enqueueModuleEmail} from "@/lib/email-queue";
+import {isDirectPlan} from "@/lib/campaign-plan";
 
 async function managerContext(){
   const supabase=await createClient();
@@ -29,6 +30,7 @@ export async function createSurveyAccessLink(input:{campaign_id:string;installat
   if(membership.status==="Completada")throw new Error("El conteo ya está completado. Para corregirlo usa el flujo interno con justificación.");
   const {data:campaign}=await supabase.from("campaigns").select("id,label,status").eq("id",campaignId).single();
   if(!campaign||campaign.status!=="Abierta")throw new Error("La campaña no está abierta");
+  if(isDirectPlan(campaign.label))throw new Error("Un requerimiento directo no necesita enlace de conteo");
   let target=String(input.email||"").trim().toLowerCase();
   if(input.mode==="email"&&!target){
     const {data:access}=await supabase.from("user_installation_access").select("user_profiles(email,active,role)").eq("installation_id",installationId).eq("active",true).eq("can_survey",true);
