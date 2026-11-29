@@ -2,6 +2,7 @@
 import {createClient} from "@/lib/supabase/server";
 import {loadContractMaterialMatrix,saveContractMatrixQuantities} from "@/app/material-profile-actions";
 import {createDispatchV1} from "@/app/actions";
+import {createCampaignDispatch} from "@/app/dispatch-actions";
 import {calculateSimpleMatrix} from "@/lib/simple-matrix-calculations";
 import {revalidatePath} from "next/cache";
 
@@ -59,7 +60,7 @@ export async function saveSimpleMaterialRow(input:{contractId:string;materialId:
  if(input.changes.some(c=>c.quantity!==null&&(!Number.isFinite(c.quantity)||c.quantity<0)))throw new Error("Cantidades inválidas");
  return saveContractMatrixQuantities({contract_id:input.contractId,material_id:input.materialId,changes:input.changes,reason:"Ajuste autorizado desde matriz simple"});
 }
-export async function prepareSimpleGuide(input:{contractId:string;installationId:string;period:string}){
+export async function prepareSimpleGuide(input:{contractId:string;installationId:string;period:string;campaignId?:string}){
  if(!writable())throw new Error("Vista de evaluación: la emisión de guías necesita una base de pruebas independiente.");
  const {supabase,role}=await permitted();
  if(!["Admin Total","Admin","Bodega"].includes(role))throw new Error("Tu perfil no puede emitir guías");
@@ -72,11 +73,46 @@ export async function prepareSimpleGuide(input:{contractId:string;installationId
  if(checked.balance!==null&&checked.balance<0)throw new Error("La configuración excede el presupuesto mensual. Falta autorización gerencial; no se emitió ninguna guía.");
  const lines=materials.map(m=>({material_id:m.id,quantity:Number(matrix.quantitiesByMaterial[m.id]?.[input.installationId]||0)})).filter(x=>x.quantity>0);
  if(!lines.length)throw new Error("Instalación sin cantidades configuradas");
- const marker="MATRIZ:"+input.contractId+":PERIODO:"+input.period;
+ if(input.campaignId){
+  const linked=await supabase.from("campaign_installations").select("campaign_id,installation_id,campaigns(status)").eq("campaign_id",input.campaignId).eq("installation_id",input.installationId).maybeSingle();
+  if(linked.error||!linked.data)throw new Error("Esta instalación no pertenece a la campaña seleccionada");
+  const related:any=linked.data.campaigns;const campaign:any=Array.isArray(related)?related[0]:related;
+  if(campaign?.status!=="Abierta")throw new Error("La campaña no está abierta");
+ }
+ const marker=(input.campaignId?"CAMPAÑA:"+input.campaignId+" · ":"")+"MATRIZ:"+input.contractId+":PERIODO:"+input.period;
  const prev=await supabase.from("dispatches").select("id").eq("installation_id",input.installationId).neq("status","Anulado").ilike("observations","%"+marker+"%").limit(1);
  if(prev.error)throw new Error("No se pudo comprobar duplicidad de guías");
  if(prev.data?.length)throw new Error("Ya existe una guía de matriz para esta instalación y mes; revisa Entregas");
  const id=await createDispatchV1({installationId:input.installationId,observations:marker+" · Origen matriz simple; verificar preparación",lines});
  revalidatePath("/simple");
  return{id};
+}
+
+export async function prepareSimplePlanningGuide(input:{contractId:string;installationId:string;period:string;campaignId:string|null;withSurvey:boolean}){
+ if(!writable())throw new Error("Solo se permiten guías en un proyecto Supabase aislado de pruebas.");
+ const {supabase,role}=await permitted();
+ if(!["Admin Total","Admin","Bodega"].includes(role))throw new Error("Perfil sin permiso para emitir guías");
+ const matrix=await loadContractMaterialMatrix(input.contractId);
+ if(!(matrix.installations||[]).some((i:{id:string})=>i.id===input.installationId))throw new Error("La instalación no corresponde al contrato");
+ if(input.withSurvey&&!input.campaignId)throw new Error("Una guía con levantamiento requiere campaña");
+ if(input.campaignId){
+  const linked=await supabase.from("campaign_installations").select("campaign_id,installation_id,campaigns(status)").eq("campaign_id",input.campaignId).eq("installation_id",input.installationId).maybeSingle();
+  if(linked.error||!linked.data)throw new Error("La campaña no incluye esta instalación");
+  const rel:any=linked.data.campaigns,c:any=Array.isArray(rel)?rel[0]:rel;
+  if(c?.status!=="Abierta")throw new Error("La campaña debe estar abierta");
+ }
+ if(input.withSurvey){
+  const data=await supabase.from("surveys").select("id").eq("campaign_id",input.campaignId!).eq("installation_id",input.installationId).eq("status","Confirmada").order("confirmed_at",{ascending:false}).limit(1);
+  if(data.error)throw new Error("No fue posible consultar levantamientos");
+  const surveyId=data.data?.[0]?.id;
+  if(!surveyId)throw new Error("Falta levantamiento confirmado para esta instalación");
+  const materials=(matrix.catalogMaterials||[]).map((m:{id:string;name:string;unit?:string|null;current_net_price?:number|null})=>({id:m.id,name:m.name,unit:m.unit||null,current_net_price:m.current_net_price===null?null:Number(m.current_net_price)}));
+  const checked=calculateSimpleMatrix(materials,matrix.installations,matrix.quantitiesByMaterial,matrix.contract.net_budget===null?null:Number(matrix.contract.net_budget),1);
+  if(checked.missingPrices.length)throw new Error("Existen materiales sin valor neto. Regulariza antes de emitir.");
+  if(checked.balance!==null&&checked.balance<0)throw new Error("La asignación mensual supera el presupuesto. Se necesita autorización gerencial.");
+  const result=await createCampaignDispatch({surveyId:String(surveyId)});
+  revalidatePath("/simple");return {id:result.id,partial:result.partial};
+ }
+ const result=await prepareSimpleGuide({contractId:input.contractId,installationId:input.installationId,period:input.period,campaignId:input.campaignId||undefined});
+ return{id:result.id,partial:false};
 }
