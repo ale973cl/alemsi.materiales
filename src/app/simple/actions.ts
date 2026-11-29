@@ -21,7 +21,7 @@ export async function loadSimpleWorkspace(contractId:string){
  let guides:any[]=[];
  let truncated=false;
  if(siteIds.length){
-  const result=await supabase.from("dispatches").select("id,installation_id,guide_number,internal_number,status,observations,created_at,delivered_at").in("installation_id",siteIds).order("created_at",{ascending:false}).limit(501);
+  const result=await supabase.from("dispatches").select("id,installation_id,guide_number,internal_number,status,observations,created_at,delivered_at,recipient_signature").in("installation_id",siteIds).order("created_at",{ascending:false}).limit(501);
   if(result.error)throw new Error("No se pudo consultar el histórico: "+result.error.message);
   truncated=(result.data||[]).length>500;
   guides=(result.data||[]).slice(0,500);

@@ -2,12 +2,12 @@
 import {createClient} from "@/lib/supabase/server";
 import {revalidatePath} from "next/cache";
 
-async function allowedContext(){
+async function allowedContext(includeBodega=false){
   const supabase=await createClient();
   const {data:{user}}=await supabase.auth.getUser();
   if(!user)throw new Error("Sesión no válida");
   const {data:profile}=await supabase.from("user_profiles").select("role,active,full_name,email").eq("id",user.id).single();
-  if(!profile?.active||!["Admin Total","Gerencia","Admin"].includes(profile.role))throw new Error("No autorizado para configurar materiales");
+  if(!profile?.active||!([...["Admin Total","Gerencia","Admin"],...(includeBodega?["Bodega"]:[])].includes(profile.role)))throw new Error("No autorizado para configurar materiales");
   return{supabase,user,profile};
 }
 
@@ -78,7 +78,7 @@ export async function loadMaterialProfile(contractId:string,installationId:strin
 }
 
 export async function loadContractMaterialMatrix(contractId:string){
-  const {supabase}=await allowedContext();
+  const {supabase}=await allowedContext(true);
   if(!contractId)throw new Error("Contrato obligatorio");
   const {data:contract,error:ce}=await supabase.from("contracts").select("id,name,active,client_id,net_budget").eq("id",contractId).eq("active",true).single();
   if(ce||!contract)throw new Error("Contrato no válido o inactivo");

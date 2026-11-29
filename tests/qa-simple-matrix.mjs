@@ -30,3 +30,17 @@ test("rechaza cantidades negativas, NaN y periodos fuera de rango",()=>{
 test("cero es un dato válido y no requiere precio",()=>{
  const c=calculateSimpleMatrix([{id:"a",name:"Bolsas",unit:null,current_net_price:null}],sites,{a:{"1":"0"}},30000,1);assert.equal(c.monthly,0);
 });
+
+test("el respaldo PDF exige firma, y lectura de matriz permite bodega sin permisos de escritura",async()=>{
+ const {readFileSync}=await import("node:fs");
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const ui=read("src/components/SimpleMaterialWorkspace.tsx");
+ const actions=read("src/app/simple/actions.ts");
+ const matrix=read("src/app/material-profile-actions.ts");
+ assert.match(ui,/certified\.includes\(g\.status\)&&g\.delivered_at&&g\.recipient_signature/);
+ assert.match(ui,/MATRIZ:\[a-f0-9-\]\+:PERIODO:/);
+ assert.match(actions,/ALEMSI_SIMPLE_TEST_DB/);
+ assert.match(actions,/VERCEL_ENV!=="production"/);
+ assert.match(matrix,/allowedContext\(true\)/);
+ assert.match(matrix,/allowedContext\(\)/);
+});

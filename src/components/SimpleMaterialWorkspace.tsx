@@ -65,12 +65,12 @@ export default function SimpleMaterialWorkspace({groups,role,writable}:{groups:G
  const changedRows=useMemo(()=>allMaterials.filter(m=>sites.some(s=>(quantities[m.id]?.[s.id]??"")!==(baseline[m.id]?.[s.id]??""))),[allMaterials,sites,quantities,baseline]);
  const siteLines=useMemo(()=>allMaterials.filter(m=>Number(quantities[m.id]?.[selectedSite]||0)>0),[allMaterials,quantities,selectedSite]);
  const archive=workspace?.guides||[];
- const signed=archive.filter((g:any)=>certified.includes(g.status)&&g.delivered_at);
+ const signed=archive.filter((g:any)=>certified.includes(g.status)&&g.delivered_at&&g.recipient_signature);
  const campaigns=workspace?.campaigns||[];
  const campaignGroups=useMemo(()=>{
   const groups=new Map<string,any[]>();
-  for(const g of archive){const id=String(g.observations||"").match(/CAMPAÑA:([a-f0-9-]{36})/i)?.[1]||"manual";if(!groups.has(id))groups.set(id,[]);groups.get(id)!.push(g)}
-  return [...groups.entries()].map(([id,rows])=>({id,name:id==="manual"?"Guías manuales":unquote(String(campaigns.find((c:any)=>c.id===id)?.label||"Campaña "+id.slice(0,8))),rows,signed:rows.filter((g:any)=>certified.includes(g.status)&&g.delivered_at)}));
+  for(const g of archive){const obs=String(g.observations||"");const id=obs.match(/CAMPAÑA:([a-f0-9-]{36})/i)?.[1]||obs.match(/MATRIZ:[a-f0-9-]+:PERIODO:(\d{4}-\d{2})/i)?.[1]||"manual";if(!groups.has(id))groups.set(id,[]);groups.get(id)!.push(g)}
+  return [...groups.entries()].map(([id,rows])=>({id,name:id==="manual"?"Otras guías manuales":/^\d{4}-\d{2}$/.test(id)?"Matriz · "+id:unquote(String(campaigns.find((c:any)=>c.id===id)?.label||"Campaña "+id.slice(0,8))),rows,signed:rows.filter((g:any)=>certified.includes(g.status)&&g.delivered_at&&g.recipient_signature)}));
  },[archive,campaigns]);
  const zipUrl=(ids:string[])=>"/api/reports/deliveries-zip?dispatch_ids="+encodeURIComponent(ids.join(","));
  const updateQty=(materialId:string,siteId:string,value:string)=>{
@@ -142,7 +142,7 @@ export default function SimpleMaterialWorkspace({groups,role,writable}:{groups:G
   {workspace&&tab==="historico"&&<section className="simpleHistory"><div className="simpleHistoryTop"><div><h2>Histórico documental del contrato</h2><p>{archive.length} guías consultadas · {signed.length} con entrega registrada</p></div>{signed.length>0&&signed.length<=250&&<a href={zipUrl(signed.map((g:any)=>g.id))} download>Descargar paquete ZIP</a>}</div>
    {workspace.truncated&&<p className="simpleNotice">Vista limitada a las 500 guías más recientes. Para el histórico completo utiliza Entregas.</p>}
    {campaignGroups.length===0&&<p className="simpleEmpty">No hay guías registradas para las instalaciones de este contrato.</p>}
-   {campaignGroups.map(g=><section className="simpleHistoryGroup" key={g.id}><div className="simpleHistoryGroupHead"><div><h3>{g.name}</h3><small>{g.rows.length} guías · {g.signed.length} entregadas</small></div>{g.signed.length>0&&g.signed.length<=250&&<a href={zipUrl(g.signed.map((d:any)=>d.id))} download>ZIP de campaña</a>}</div><div className="simpleHistoryList">{g.rows.map((d:any)=><div className="simpleHistoryItem" key={d.id}><div><b>{d.internal_number||d.guide_number||"Guía sin número"}</b><small>{sites.find(s=>s.id===d.installation_id)?.name||"Instalación"} · {new Date(d.created_at).toLocaleDateString("es-CL")}</small></div><span>{d.status}</span>{certified.includes(d.status)&&d.delivered_at?<a href={zipUrl([d.id])+"&format=pdf"} download>PDF</a>:<small>Pendiente firma</small>}</div>)}</div></section>)}
+   {campaignGroups.map(g=><section className="simpleHistoryGroup" key={g.id}><div className="simpleHistoryGroupHead"><div><h3>{g.name}</h3><small>{g.rows.length} guías · {g.signed.length} entregadas</small></div>{g.signed.length>0&&g.signed.length<=250&&<a href={zipUrl(g.signed.map((d:any)=>d.id))} download>ZIP de campaña</a>}</div><div className="simpleHistoryList">{g.rows.map((d:any)=><div className="simpleHistoryItem" key={d.id}><div><b>{d.internal_number||d.guide_number||"Guía sin número"}</b><small>{sites.find(s=>s.id===d.installation_id)?.name||"Instalación"} · {new Date(d.created_at).toLocaleDateString("es-CL")}</small></div><span>{d.status}</span>{certified.includes(d.status)&&d.delivered_at&&d.recipient_signature?<a href={zipUrl([d.id])+"&format=pdf"} download>PDF</a>:<small>Pendiente firma</small>}</div>)}</div></section>)}
    <div className="simpleEndLinks"><Link href="/?vista=entregas">Gestionar entregas →</Link><Link href="/?vista=clientes">Configuración de clientes →</Link></div>
   </section>}
  </main>;
