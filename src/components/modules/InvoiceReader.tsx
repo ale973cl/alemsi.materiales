@@ -25,6 +25,7 @@ export default function InvoiceReader({onExtract,onFile,compact=false}:{onExtrac
  const analyze=async(target?:File|null,recognized?:ReceiptMime)=>{
   const current=target||file;if(!current)return;
   const request=++selection.current;
+  onFile(current);
   setAnalyzing(true);setError("");
   try{
    const actualMime=recognized||await inspectReceiptFile(current);
