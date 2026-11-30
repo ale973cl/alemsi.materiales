@@ -1,4 +1,5 @@
 import {supplyBalance,guideCoverage,preOutput,campaignReference,type SupplyBalance} from "./campaign-supply-balance";
+import {legacyUnverifiedCredits} from "./campaign-dispatch-balance";
 import {isCancelledPurchaseOrder,isClosedPurchaseOrder} from "./purchase-order-balance";
 const n=(v:unknown)=>Number(v)||0;
 const check=(r:any,label:string)=>{if(r.error||r.count!==null&&r.count!==undefined&&r.count!==(r.data||[]).length)throw Error("Consulta incompleta de "+label);return r.data||[];};
@@ -8,13 +9,15 @@ export async function loadCampaignSupplyBalance(db:any,campaignId:string):Promis
  for(const s of surveys)for(const l of s.survey_lines||[]){const id=String(l.material_id),q=Math.max(0,n(l.shortage_qty));required.set(id,(required.get(id)||0)+q);const key=s.installation_id+"|"+id;bySite.set(key,(bySite.get(key)||0)+q);}
  const ids=[...required.keys()];if(!ids.length)return {};
  const [movementResult,dispatchResult,runResult]=await Promise.all([
-  db.from("inventory_movements").select("material_id,signed_quantity",{count:"exact"}).in("material_id",ids),
-  db.from("dispatches").select("id,installation_id,campaign_id,observations,status,dispatch_lines(material_id,required_qty,delivered_qty)",{count:"exact"}).neq("status","Anulado"),
+  db.from("inventory_movements").select("material_id,signed_quantity,movement_type,dispatch_line_id",{count:"exact"}).in("material_id",ids),
+  db.from("dispatches").select("id,installation_id,campaign_id,observations,status,dispatch_lines(id,material_id,required_qty,delivered_qty,pending_qty)",{count:"exact"}).neq("status","Anulado"),
   db.from("supply_runs").select("id",{count:"exact"}).eq("campaign_id",campaignId)
  ]);
  const stock=new Map<string,number>(),reserved=new Map<string,number>(),covered=new Map<string,number>(),incoming=new Map<string,number>();
  for(const m of check(movementResult,"movimientos de bodega"))stock.set(m.material_id,(stock.get(m.material_id)||0)+n(m.signed_quantity));
- for(const d of check(dispatchResult,"guías"))for(const l of d.dispatch_lines||[]){
+ const dispatchRows=check(dispatchResult,"guías");
+ const unverified=legacyUnverifiedCredits(check(movementResult,"movimientos"),new Set<string>(dispatchRows.filter((d:any)=>d.status==="Entrega parcial").flatMap((d:any)=>(d.dispatch_lines||[]).filter((l:any)=>Number(l.pending_qty)>0).map((l:any)=>String(l.id)))));for(const [id,q] of unverified)stock.set(id,(stock.get(id)||0)-q);
+ for(const d of dispatchRows)for(const l of d.dispatch_lines||[]){
   if(!required.has(l.material_id))continue;
   if(preOutput(d.status))reserved.set(l.material_id,(reserved.get(l.material_id)||0)+Math.max(0,n(l.required_qty)));
   if(campaignReference(d,campaignId)){const key=d.installation_id+"|"+l.material_id;covered.set(key,(covered.get(key)||0)+guideCoverage(d.status,l.required_qty,l.delivered_qty));}

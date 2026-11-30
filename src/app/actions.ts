@@ -189,17 +189,19 @@ export async function setUserInstallationAccess(formData:FormData) {
 
 export async function createDispatchV1(input:{installationId:string;observations?:string;lines:{material_id:string;quantity:number}[]}){
   const {supabase}=await context(["Admin Total","Admin","Bodega"]);
-  const {data,error}=await supabase.rpc("create_dispatch_v1",{p_installation_id:input.installationId,p_lines:input.lines,p_observations:input.observations||null});
+  const {data,error}=await supabase.rpc("create_dispatch_reserved_v1",{p_installation_id:input.installationId,p_lines:input.lines,p_observations:input.observations||null});
   if(error)throw new Error(error.message);revalidatePath("/");return data as string;
 }
 export async function transitionDispatchV1(dispatchId:string,status:string,reason?:string){
   const {supabase}=await context(["Admin Total","Admin","Bodega"]);
+  if(!["En preparación","Listo para despacho","Anulado"].includes(status))throw new Error("La salida y entrega deben registrarse desde una ruta.");
+  if(status==="Anulado"){const {data:d,error}=await supabase.from("dispatches").select("status,delivery_route_dispatches(delivery_routes(status))").eq("id",dispatchId).single();if(error||!d||!["Borrador","Pendiente","En preparación","Listo para despacho"].includes(d.status)||((d as any).delivery_route_dispatches||[]).some((x:any)=>x.delivery_routes?.status!=="Anulada"))throw new Error("No se puede anular una guía asignada o que ya salió.");}
   const {data,error}=await supabase.rpc("transition_dispatch_v1",{p_dispatch_id:dispatchId,p_status:status,p_reason:reason||null});
   if(error)throw new Error(error.message);revalidatePath("/");return data as string;
 }
 export async function registerDispatchDeliveryV1(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;observations?:string;signature?:string;lines:{line_id:string;delivered_qty:number}[]}){
   const {supabase}=await context(["Admin Total","Admin","Bodega","Supervisora"]);
-  const {data,error}=await supabase.rpc("register_dispatch_delivery_v1",{p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null});
+  const {data,error}=await supabase.rpc("register_dispatch_delivery_v2",{p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null});
   if(error)throw new Error(error.message);revalidatePath("/");return data as string;
 }
 
