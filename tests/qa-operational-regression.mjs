@@ -5,9 +5,46 @@ import {operationalTitles,operationalView} from "../src/lib/operational-view.ts"
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const app=read("src/components/OperationalApp.tsx"),page=read("src/app/page.tsx"),dispatch=read("src/components/modules/DispatchDeliveryModule.tsx"),supply=read("src/components/modules/ConsolidatedSupplyModule.tsx");
 const views=Object.keys(operationalTitles);
-for(const from of views)for(const to of views)test("transición "+from+" → "+to+" usa la vista del paquete servidor",()=>{assert.equal(operationalView(from),from);assert.equal(operationalView(to),to);assert.match(app,/const tab=operationalView\(initialTab\)/);assert.doesNotMatch(app,/\[tab,setTab\]/);assert.match(page,/OperationalApp key=\{view\} initialTab=\{view\}/);assert.ok(app.includes('tab==="'+to+'"'));});
+test("navegación sincroniza vista y datos del servidor",()=>{assert.match(app,/const tab=operationalView\(initialTab\)/);assert.doesNotMatch(app,/\[tab,setTab\]/);assert.match(page,/OperationalApp key=\{view\} initialTab=\{view\}/);for(const v of views)assert.ok(app.includes('tab==="'+v+'"'));});
 for(const invalid of [undefined,null,"","constructor","__proto__","otra",[],{},15])test("vista inválida "+String(invalid)+" cae en Inicio",()=>assert.equal(operationalView(invalid),"inicio"));
 test("límite de error de vista no destruye navegación",()=>{assert.match(app,/<OperationalBoundary key=\{tab\}/);assert.match(read("src/components/OperationalBoundary.tsx"),/getDerivedStateFromError/);assert.match(read("src/app/error.tsx"),/Reintentar consulta/);});
 test("entregas tolera contratos sin instalaciones",()=>assert.match(dispatch,/\(k.installations\|\|\[\]\).map/));
 test("levantamiento no se reenvía simultáneamente ni muestra error como éxito",()=>{assert.match(app,/if\(inFlight.current\|\|saved\)return/);assert.match(app,/inFlight.current=false/);});
 test("compra solo muestra saldos verificados y recupera lote parcial",()=>{assert.match(supply,/balanceReady&&r.pending>0/);assert.match(supply,/No se completó el lote/);assert.match(supply,/clearNeedSelection\(\);setBalance\(null\);setBalanceVersion/);});
+
+import React from "react";
+import {renderToStaticMarkup} from "react-dom/server";
+import ts from "typescript";
+import {createRequire} from "node:module";
+import {resolve,dirname} from "node:path";
+import {existsSync} from "node:fs";
+import {fileURLToPath} from "node:url";
+const root=fileURLToPath(new URL("..",import.meta.url)),req=createRequire(import.meta.url),cache=new Map();
+const noop=()=>{throw Error("La prueba de render no permite ejecutar acciones ni escribir datos")};
+const router={push:noop,replace:noop,refresh:noop,back:noop,prefetch:noop};
+const link=({href,children,...props})=>React.createElement("a",{...props,href:typeof href==="string"?href:"#"},children);
+const img=({priority,...props})=>React.createElement("img",props);
+function load(path){
+ if(cache.has(path))return cache.get(path).exports;
+ const mod={exports:{}};cache.set(path,mod);
+ const code=ts.transpileModule(readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;
+ const local=(name)=>{
+  if(name==="next/navigation")return {useRouter:()=>router,useSearchParams:()=>new URLSearchParams(),usePathname:()=>"/"};
+  if(name==="next/link")return {__esModule:true,default:link};
+  if(name==="next/image")return {__esModule:true,default:img};
+  if(name.startsWith("@/app/"))return new Proxy({__esModule:true},{get:(o,k)=>k in o?o[k]:noop});
+  if(name.startsWith("@/")||name.startsWith(".")){
+   const base=name.startsWith("@/")?resolve(root,"src",name.slice(2)):resolve(dirname(path),name);
+   const file=[base,base+".ts",base+".tsx",base+".js",resolve(base,"index.ts"),resolve(base,"index.tsx")].find(p=>existsSync(p)&&/\.(tsx?|js)$/.test(p));
+   if(!file)throw Error("Importación local no encontrada: "+name+" en "+path);
+   return load(file);
+  }
+  return req(name);
+ };
+ new Function("require","module","exports",code)(local,mod,mod.exports);return mod.exports;
+}
+const App=load(resolve(root,"src/components/OperationalApp.tsx")).default;
+const fixture=(role,variant)=>({profile:{id:"qa",role,full_name:"QA"},summary:Object.fromEntries(["clients","installations","materials","openCampaigns","pendingSurveys","openPOs","partialReceipts","openDispatches","financePending","emailPending"].map(k=>[k,variant===1?null:0])),homeInsights:{deliveries:null,budgets:null},budgetReport:null,campaigns:[],activeCampaigns:[],consolidatedSurveys:[],orders:[],dispatches:[],audit:[],materialCatalog:[],materialCatalogSourceCount:0,materialCatalogError:null,masterMaterialCatalog:[],clientInstallations:[],masterClientInstallations:[],users:[]});
+for(const role of ["Admin Total","Admin","Gerencia","Bodega","Finanzas","Supervisora"])for(const view of views)for(const variant of [0,1])test("render real "+view+" · "+role+" · "+(variant?"indicadores no disponibles":"sin registros"),()=>{const html=renderToStaticMarkup(React.createElement(App,{...fixture(role,variant),initialTab:view}));assert.ok(html.includes("<h1>"+operationalTitles[view]+"</h1>"));assert.ok(html.includes('id="alemsi-workspace"'));assert.ok(!html.includes("No fue posible mostrar "));});
+test("render Finanzas con cliente y contratos sin instalaciones",()=>{const f=fixture("Admin Total",0);f.clientInstallations=[{id:"c",legal_name:"Cliente QA",contracts:[{id:"k",name:"Contrato",active:true,net_budget:50000}]}];const html=renderToStaticMarkup(React.createElement(App,{...f,initialTab:"finanzas"}));assert.match(html,/Cliente QA/);assert.match(html,/50[.\s]000/);});
+test("render Entregas con contrato sin instalaciones no derriba la vista",()=>{const f=fixture("Admin Total",0);f.clientInstallations=[{id:"c",legal_name:"Cliente QA",contracts:[{id:"k",name:"Contrato"}]}];const html=renderToStaticMarkup(React.createElement(App,{...f,initialTab:"entregas"}));assert.match(html,/Despachos y entregas/);});
