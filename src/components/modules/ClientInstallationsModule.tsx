@@ -3,7 +3,7 @@ import {useMemo,useState} from "react";
 import {renameContract} from "@/app/actions";
 import {createClientContract,createContractInstallation,updateContractBudget} from "@/app/client-structure-actions";
 import {saveInstallationDetails} from "@/app/installation-actions";
-import {loadContractMaterialMatrix,loadMaterialProfile,saveContractMatrixQuantities,saveMaterialProfileConfig} from "@/app/material-profile-actions";
+import {loadContractMaterialMatrix,loadMaterialProfile,saveContractMatrixQuantities,saveMaterialProfileConfig,syncOpenCampaignMaterials} from "@/app/material-profile-actions";
 import SuppliersModule from "@/components/modules/SuppliersModule";
 import AcContractConfig from "@/components/AcContractConfig";
 
@@ -87,7 +87,8 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
     setMatrixOriginal(current=>({...current,[material.id]:{...matrixQuantities[material.id]}}));
     completed++;
    }
-   setProfileMessage(completed+" materiales guardados correctamente.");
+   const sync=await syncOpenCampaignMaterials({contractId:profileTarget.contract.id});
+   setProfileMessage(completed+" materiales guardados correctamente. "+sync.message);
   }catch(e:any){setMatrixNeedsReload(true);setProfileMessage(completed+" de "+pending.length+" materiales confirmados. El último guardado puede ser parcial. Recarga la matriz y verifica antes de repetir. "+(e?.message||"Error de guardado"));}finally{setMatrixSaving(null)}
  }
  async function saveMatrixRow(material:ProfileMaterial){await saveMatrixRows([material]);}
@@ -106,8 +107,9 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
     }
     await saveMaterialProfileConfig({contract_id:profileTarget.contract.id,installation_id:profileTarget.installation?.id||null,material_id:m.id,assigned:r.assigned,authorized_qty:r.assigned?Number(r.authorized_qty||0):0,historical_reference_qty:r.historical_reference_qty,period_type:r.period_type||null,notes:r.notes||null,override_reason:reason});
    }
-   setProfileMessage("Cambios guardados y auditados.");
+   const sync=await syncOpenCampaignMaterials({contractId:profileTarget.contract.id});
    await reloadProfile();
+   setProfileMessage("Cambios guardados y auditados. "+sync.message);
    return true;
   }catch(e:any){setProfileMessage(e?.message||"Error al guardar");return false;}
  }

@@ -275,3 +275,12 @@ export async function saveContractMatrixQuantities(input:{contract_id:string;mat
  revalidatePath("/");
  return{ok:true};
 }
+
+export async function syncOpenCampaignMaterials(input:{contractId?:string;campaignId?:string}){
+ const {supabase}=await allowedContext();
+ const {data,error}=await supabase.rpc("sync_monthly_campaign_plan_v1",{p_contract:input.contractId||null,p_campaign:input.campaignId||null});
+ if(error)return {ok:false,message:"No se pudo actualizar la campaña: "+error.message};
+ const r=data as {updated:number;blocked:number;legacy:number;unchanged:number};
+ revalidatePath("/");
+ return {ok:true,message:[r.updated+" instalaciones actualizadas",r.unchanged+" sin cambios",r.blocked?r.blocked+" protegidas (conteo confirmado, documentos asociados o configuración vacía); requieren revisión":"",r.legacy?r.legacy+" de campañas anteriores conservadas":""].filter(Boolean).join(" · ")};
+}

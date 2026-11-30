@@ -22,11 +22,13 @@ test("motor PostgreSQL único: plan congelado, directo, conteo, exclusión y dup
  create table public.surveys(id uuid primary key default gen_random_uuid(),campaign_id uuid,installation_id uuid,supervisor_id uuid,status text,logistics_note text,confirmed_at timestamptz,shortage_net numeric default 0,unique(campaign_id,installation_id));
  create table public.survey_lines(id uuid primary key default gen_random_uuid(),survey_id uuid references surveys(id),material_id uuid,authorized_qty numeric,physical_remainder numeric,shortage_qty numeric,unit_net_price numeric not null,line_net numeric,observation text);
  create table public.supply_allocations(survey_line_id uuid);
+ create table public.local_purchase_requests(survey_id uuid);
  create table public.dispatches(installation_id uuid,campaign_id uuid,observations text,status text);
  create table public.user_installation_access(user_id uuid,installation_id uuid,active boolean,can_survey boolean);
  create table public.activity_log(actor_id uuid,actor_name text,module text,action text,entity_table text,entity_id uuid,old_data jsonb,new_data jsonb,observation text);
  `);
  await db.exec(await readFile(new URL("../supabase/migrations/20261129023000_integrated_monthly_campaign.sql",import.meta.url),"utf8"));
+ await db.exec(await readFile(new URL("../supabase/migrations/20261130120000_sync_monthly_campaign_plan.sql",import.meta.url),"utf8"));
  const q=(sql,p=[])=>db.query(sql,p);
  await q("insert into user_profiles values ($1,'Admin',true),($2,'Supervisora',true)",[id(1),id(9)]);
  await q("select set_config('test.uid',$1,false)",[id(1)]);
@@ -48,7 +50,24 @@ test("motor PostgreSQL único: plan congelado, directo, conteo, exclusión y dup
  const cr=(await q("select l.material_id,l.authorized_qty,l.shortage_qty,l.unit_net_price from survey_lines l join surveys s on s.id=l.survey_id where s.campaign_id=$1 order by l.material_id",[counted])).rows;
  assert.equal(Number(cr[0].authorized_qty),12);assert.equal(Number(cr[0].shortage_qty),10);assert.equal(Number(cr[0].unit_net_price),100);assert.equal(Number(cr[1].shortage_qty),0);
  await assert.rejects(q("select confirm_monthly_requirement_v1($1,$2,$3::jsonb)",[direct,id(3),JSON.stringify([])]),/no habilitada/);
+
+ // A third material authorized after creation must reach the open direct campaign.
+ await q("insert into materials values ($1,30,true)",[id(7)]);
+ await q("insert into contract_materials(contract_id,installation_id,material_id,authorized_qty,authorized,coverage_status) values ($1,$2,$3,2,true,'included')",[id(2),id(3),id(7)]);
+ const sync=async(c)=>(await q("select sync_monthly_campaign_plan_v1(null,$1) r",[c])).rows[0].r;
+ assert.equal((await sync(direct)).updated,1);
+ const newLine=(await q("select l.authorized_qty,l.shortage_qty,l.unit_net_price from survey_lines l join surveys s on s.id=l.survey_id where s.campaign_id=$1 and l.material_id=$2",[direct,id(7)])).rows[0];
+ assert.equal(Number(newLine.authorized_qty),8);assert.equal(Number(newLine.shortage_qty),8);assert.equal(Number(newLine.unit_net_price),30);
+ assert.equal((await sync(direct)).unchanged,1);
+ assert.equal(Number((await q("select l.unit_net_price from survey_lines l join surveys s on s.id=l.survey_id where s.campaign_id=$1 and l.material_id=$2",[direct,id(5)])).rows[0].unit_net_price),100);
+ await q("insert into contract_materials(contract_id,installation_id,material_id,authorized_qty,authorized,coverage_status) values ($1,$2,$3,2,true,'included')",[id(2),id(4),id(7)]);
+ assert.equal((await sync(counted)).blocked,1);
+ await q("insert into supply_allocations select l.id from survey_lines l join surveys s on s.id=l.survey_id where s.campaign_id=$1 limit 1",[direct]);
+ await q("update contract_materials set authorized_qty=3 where material_id=$1 and installation_id=$2",[id(7),id(3)]);
+ assert.equal((await sync(direct)).blocked,1);
  await q("update campaigns set status='Cerrada' where id=$1",[direct]);
+ assert.equal((await sync(direct)).updated,0);
+
  await make("direct",[id(3)]);
  await assert.rejects(q("update campaigns set status='Abierta' where id=$1",[direct]),/No se puede reabrir/);
  await q("update contract_materials set authorized=false where installation_id is null");
