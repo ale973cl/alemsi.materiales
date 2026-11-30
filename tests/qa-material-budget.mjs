@@ -10,7 +10,8 @@ test("gasto documental solo de facturas recepcionadas con enlace a contrato",()=
  assert.match(engine,/contractIds\.has\(contractId\)/);
 });
 test("no se inventa gasto ni periodicidad",()=>{
- assert.match(module,/no se calcula un saldo presupuestario mensual/);
+ assert.match(module,/Presupuesto configurado \(período sin verificar\)/);
+ assert.doesNotMatch(module,/materialBudgetClarification|report\.errors\.join/);
  assert.match(module,/Compras sin atribución contractual/);
  assert.match(engine,/unattributedNet/);
  assert.doesNotMatch(engine,/current_net_price/);
@@ -23,3 +24,5 @@ test("filtros y accesos autorizados, sin cifras incompletas",()=>{
 });
 
 test("Finanzas se separa de Abastecimiento y conserva compras documentadas",()=>{assert.match(ui,/\["finanzas","Finanzas"\]/);assert.match(ui,/\["finanzas","Consumo por campaña"\]/);assert.match(ui,/\["compraDirecta","Compra directa"\]/);assert.match(ui,/tab==="vencimientos"/);});
+
+test("finanzas muestra etiquetas operativas sin mensajes técnicos extensos",()=>{const finance=read("src/components/modules/CampaignFinanceModule.tsx"),credits=read("src/components/AcSupplierCredits.tsx");assert.doesNotMatch(finance,/className="financeNotice"/);assert.match(finance,/Entregado \(precio vigente\)/);assert.match(finance,/Saldo referencial/);assert.match(credits,/Registro de pagos no disponible/);assert.doesNotMatch(credits,/setMessage\(data\.reason/);});
