@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import {registerInventoryCount} from "@/app/inventory-actions";
 
 const norm=(v:any)=>String(v||"").toLocaleLowerCase("es-CL");
@@ -13,7 +13,9 @@ export default function InventoryModule({role,onOpenMaterials}:{role:string;onOp
  const [search,setSearch]=useState("");
  const [selectedId,setSelectedId]=useState<string|null>(null);
  const [countMode,setCountMode]=useState(false);
- const [physical,setPhysical]=useState(0);
+ const [physicalInput,setPhysicalInput]=useState("");
+ const physical=physicalInput.trim()===""?NaN:Number(physicalInput);
+ const countInFlight=useRef(false);
  const [reason,setReason]=useState("");
  const [message,setMessage]=useState("");
  const [loading,setLoading]=useState(true);
@@ -53,25 +55,29 @@ export default function InventoryModule({role,onOpenMaterials}:{role:string;onOp
  const last=movements[0]?.created_at;
 
  const adjust=async()=>{
-  if(!selected)return;
-  if(!reason.trim()){setMessage("Indica el motivo del conteo o ajuste.");return}
-  const form=new FormData();form.set("material_id",selected.id);form.set("physical_qty",String(physical));form.set("reason",reason);
+  if(!selected||countInFlight.current)return;
+  if(!Number.isFinite(physical)||physical<0){setMessage("Ingresa un conteo físico válido.");return}
+  if(reason.trim().length<5){setMessage("El motivo del ajuste debe tener al menos 5 caracteres.");return}
+  countInFlight.current=true;
+  const form=new FormData();form.set("material_id",selected.id);form.set("physical_qty",String(physical));form.set("reason",reason.trim());
   setSaving(true);setMessage("");
   try{
-   const r=await registerInventoryCount(form),difference=Number(r.difference);
+   const r=await registerInventoryCount(form);
+   if(!r.ok){setMessage(r.error);return}
+   const difference=Number(r.difference);
    setMessage(difference===0?"Conteo confirmado: no existen diferencias.":"Ajuste registrado: "+(difference>0?"+":"")+qty(difference)+".");
    setCountMode(false);setReason("");await Promise.all([load(),loadKardex(selected.id)]);
-  }catch(e:any){setMessage(e.message||"No se pudo registrar el conteo")}
-  finally{setSaving(false)}
+  }catch{setMessage("No se pudo confirmar el ajuste. Revisa el Kardex antes de reintentar.")}
+  finally{countInFlight.current=false;setSaving(false)}
  };
 
  if(selected){
   return <section className="panel inventory inventoryDetailPage">
    <div className="inventoryDetailHead"><div><button type="button" className="simpleBack" onClick={()=>{setSelectedId(null);setCountMode(false);setMessage("")}}>← Inventario</button><h2>{selected.name}</h2><p>{selected.supplier_code||"Sin código"} · {selected.presentation||selected.unit||"Sin presentación"}</p></div><span className={selected.available<0?"catalogCount negative":"catalogCount"}>Disponible {qty(selected.available)}</span></div>
-   {message&&<p className="note"><b>{message}</b></p>}
+   {message&&<p className="note" role="status"><b>{message}</b></p>}
    <div className="inventorySummary"><span><small>Entradas</small><b>{loadingKardex?"…":qty(entries)}</b></span><span><small>Salidas</small><b>{loadingKardex?"…":qty(outputs)}</b></span><span><small>Stock físico</small><b>{qty(selected.stock)}</b></span><span><small>Reservado</small><b>{qty(selected.reserved)}</b></span><span><small>Disponible</small><b>{qty(selected.available)}</b></span></div>
-   {!countMode&&<div className="inventoryDetailActions"><span>Último movimiento: <b>{loadingKardex?"Cargando…":dt(last)}</b></span>{canAdjust&&<button type="button" onClick={()=>{setCountMode(true);setPhysical(Math.max(0,selected.stock));setReason("");setMessage("")}}>Conteo físico / ajuste →</button>}</div>}
-   {countMode?<div className="inventoryCountPage"><div><h3>Conteo físico</h3><p>Registra el conteo real. El ajuste quedará trazado como movimiento.</p></div><div className="inventoryCountGrid"><label>Stock sistema<input value={qty(selected.stock)} disabled/></label><label>Conteo físico<input type="number" min="0" step="any" value={physical} onChange={e=>setPhysical(Number(e.target.value))}/></label><label>Diferencia<input value={qty(physical-selected.stock)} disabled/></label><label className="wide">Motivo / observación<input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Ej.: conteo general de bodega"/></label></div><div className="inventoryCountActions"><button type="button" className="secondary" disabled={saving} onClick={()=>{setCountMode(false);setReason("")}}>Cancelar</button><button type="button" disabled={saving} onClick={()=>void adjust()}>{saving?"Guardando…":"Registrar conteo"}</button></div></div>:loadingKardex?<div className="empty"><b>Cargando Kardex…</b><span>Solo se solicita el historial de este material.</span></div>:<div className="kardex"><div className="krow kh"><span>Fecha</span><span>Movimiento</span><span>Cantidad</span><span>Saldo movimiento</span><span>Observación</span></div>{movements.length?movements.map((x:any)=><div className="krow" key={x.id}><span>{dt(x.created_at)}</span><span>{x.movement_type==="receipt"?"Recepción":x.movement_type==="dispatch"?"Despacho":"Ajuste"}</span><span>{qty(Number(x.quantity||0))}</span><span className={Number(x.signed_quantity)<0?"negative":""}>{Number(x.signed_quantity)>0?"+":""}{qty(Number(x.signed_quantity||0))}</span><span>{x.observation||"—"}</span></div>):<div className="empty"><b>Sin movimientos</b></div>}</div>}
+   {!countMode&&<div className="inventoryDetailActions"><span>Último movimiento: <b>{loadingKardex?"Cargando…":dt(last)}</b></span>{canAdjust&&<button type="button" onClick={()=>{setCountMode(true);setPhysicalInput(String(Math.max(0,selected.stock)));setReason("");setMessage("")}}>Conteo físico / ajuste →</button>}</div>}
+   {countMode?<div className="inventoryCountPage"><div><h3>Conteo físico</h3><p>Registra el conteo real. El ajuste quedará trazado como movimiento.</p></div><div className="inventoryCountGrid"><label>Stock sistema<input value={qty(selected.stock)} disabled/></label><label>Conteo físico<input type="number" min="0" step="any" value={physicalInput} disabled={saving} onChange={e=>setPhysicalInput(e.target.value)}/></label><label>Diferencia<input value={Number.isFinite(physical)?qty(physical-selected.stock):"—"} disabled/></label><label className="wide">Motivo / observación<input value={reason} minLength={5} required disabled={saving} onChange={e=>setReason(e.target.value)} placeholder="Mínimo 5 caracteres"/></label></div><div className="inventoryCountActions"><button type="button" className="secondary" disabled={saving} onClick={()=>{setCountMode(false);setReason("")}}>Cancelar</button><button type="button" disabled={saving} onClick={()=>void adjust()}>{saving?"Guardando…":"Registrar conteo"}</button></div></div>:loadingKardex?<div className="empty"><b>Cargando Kardex…</b><span>Solo se solicita el historial de este material.</span></div>:<div className="kardex"><div className="krow kh"><span>Fecha</span><span>Movimiento</span><span>Cantidad</span><span>Saldo movimiento</span><span>Observación</span></div>{movements.length?movements.map((x:any)=><div className="krow" key={x.id}><span>{dt(x.created_at)}</span><span>{x.movement_type==="receipt"?"Recepción":x.movement_type==="dispatch"?"Despacho":"Ajuste"}</span><span>{qty(Number(x.quantity||0))}</span><span className={Number(x.signed_quantity)<0?"negative":""}>{Number(x.signed_quantity)>0?"+":""}{qty(Number(x.signed_quantity||0))}</span><span>{x.observation||"—"}</span></div>):<div className="empty"><b>Sin movimientos</b></div>}</div>}
   </section>;
  }
 

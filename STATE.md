@@ -1,5 +1,9 @@
 # STATE — ALEMSI Materiales
 
+## Conteo físico — 2026-11-30
+- Log de Preview: `Indica el motivo del ajuste` cuando el motivo tiene menos de cinco caracteres; la interfaz solo comprobaba que no estuviera vacío. Se alinea validación y se retorna un resultado de error en español en vez de lanzar errores esperados al cliente.
+- Se conserva cálculo de diferencia, movimiento y auditoría; entrada vacía no equivale a cero y se evita doble envío simultáneo desde la pantalla. Pruebas de regresión con Supabase simulado en `qa-inventory-master.mjs`; sin escrituras remotas ni cambios en Production. Validación autenticada y concurrencia entre sesiones no certificadas.
+
 ## Inicio escritorio compacto — 2026-11-28
 - UI desktop (>=761 px): KPI con jerarquía compacta, sin CTA textual redundante; todas las tarjetas siguen siendo botones y mantienen aria-label de navegación.
 - Accesos de trabajo en una línea con flecha discreta, altura mínima de 44 px y dos columnas; texto auxiliar disponible en el código pero no duplicado visualmente en escritorio.
