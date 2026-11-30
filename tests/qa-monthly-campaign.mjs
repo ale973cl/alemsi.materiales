@@ -23,7 +23,7 @@ test("motor PostgreSQL único: plan congelado, directo, conteo, exclusión y dup
  create table public.survey_lines(id uuid primary key default gen_random_uuid(),survey_id uuid references surveys(id),material_id uuid,authorized_qty numeric,physical_remainder numeric,shortage_qty numeric,unit_net_price numeric not null,line_net numeric,observation text);
  create table public.supply_allocations(survey_line_id uuid);
  create table public.supply_runs(campaign_id uuid);
- create function public.delete_campaign_admin(uuid,text) returns void language plpgsql as $begin raise exception 'fixture protegida';end$;
+ create function public.delete_campaign_admin(uuid,text) returns void language plpgsql as $qa$begin raise exception 'fixture protegida';end;$qa$;
  create table public.local_purchase_requests(survey_id uuid);
  create table public.dispatches(installation_id uuid,campaign_id uuid,observations text,status text);
  create table public.user_installation_access(user_id uuid,installation_id uuid,active boolean,can_survey boolean);
