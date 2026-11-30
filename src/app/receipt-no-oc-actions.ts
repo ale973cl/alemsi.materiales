@@ -2,6 +2,7 @@
 import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
 import {receiptConfirmationStatus} from "@/lib/receipt-transactions";
+import {validateReceiptPayment} from "@/lib/receipt-method";
 import {validateReceiptDraft} from "@/lib/receipt-validation";
 
 type MaterialLine={material_id:string;received_qty:number;actual_unit_net:number};
@@ -26,6 +27,7 @@ export async function registerReceiptWithoutOrder(formData:FormData){
  const paymentCondition=String(formData.get("payment_condition")||"Sin confirmar");
  const paymentDays=number(formData.get("payment_days")||0);
  const paymentDue=String(formData.get("payment_due")||"");
+ const paymentData=validateReceiptPayment(date,paymentCondition,paymentDays,paymentDue);
  const notes=String(formData.get("observation")||"").trim();
  let lines:MaterialLine[];
  try{lines=JSON.parse(String(formData.get("lines")||"[]"));}catch{throw new Error("Productos recibidos inválidos");}
@@ -57,7 +59,7 @@ export async function registerReceiptWithoutOrder(formData:FormData){
  const invoiceRut=String(formData.get("supplier_rut")||"").trim();
  const cleanRut=(x:string)=>x.toUpperCase().replace(/[^0-9K]/g,"");
  if(!invoiceRut||cleanRut(invoiceRut)!==cleanRut(supplier.rut||""))throw new Error("RUT del emisor de factura distinto del proveedor seleccionado.");
- const {data:result,error}=await supabase.rpc("confirm_receipt_once_v3",{p_document:{supplier_id:supplierId,supplier_rut:invoiceRut,document_type:documentType,document_folio:folio,document_date:date,document_net:net,vat_amount:vat,document_total:total,no_oc_reason:reason,shipping_condition:shipping,freight_net:shipping==="Por pagar"?freight:0,observation:notes,payment_condition:paymentCondition,payment_days:paymentDays,payment_due:paymentDue||null},p_lines:lines});
+ const {data:result,error}=await supabase.rpc("confirm_receipt_once_v3",{p_document:{supplier_id:supplierId,supplier_rut:invoiceRut,document_type:documentType,document_folio:folio,document_date:date,document_net:net,vat_amount:vat,document_total:total,no_oc_reason:reason,shipping_condition:shipping,freight_net:shipping==="Por pagar"?freight:0,observation:notes,...paymentData},p_lines:lines});
  if(error||!result?.id)throw new Error(error?.message||"No se pudo confirmar compra sin OC ni ingresar inventario.");
  revalidatePath("/");return{ok:true as const,id:String(result.id),inventory_updated:true,status:String(result.status||"Confirmada sin OC")};
  }catch(error){

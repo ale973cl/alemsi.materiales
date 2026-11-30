@@ -195,3 +195,7 @@ test('V3 se habilita solo en Preview con identidad de Supabase de pruebas',()=>{
  assert.equal(receiptConfirmationStatus({...match,ALEMSI_RECEIPT_V3:'0'}).enabled,false);
  assert.equal(receiptConfirmationStatus({...match,NEXT_PUBLIC_SUPABASE_URL:'invalid'}).enabled,false);
 });
+
+import {paymentDueDate,validateReceiptPayment} from "../src/lib/receipt-method.ts";
+test("condición de pago y vencimiento comercial se conservan sin inventar fecha SII",()=>{assert.equal(paymentDueDate("2026-11-30","Crédito",30),"2026-12-30");assert.equal(paymentDueDate("2026-11-30","Contado",30),"2026-11-30");assert.equal(validateReceiptPayment("2026-11-30","Crédito",30,"2027-01-15").payment_due,"2027-01-15");assert.equal(validateReceiptPayment("2026-11-30","Sin confirmar",0,"").payment_due,null);assert.throws(()=>validateReceiptPayment("2026-11-30","Crédito",-1,""));});
+test("recepción manual y Gemini son excluyentes y comparten confirmación",async()=>{for(const name of ["ConnectedReceiptModule","ReceiptNoOcPanel"]){const s=await readFile(new URL("../src/components/modules/"+name+".tsx",import.meta.url),"utf8");assert.match(s,/method==="gemini"&&<InvoiceReader compact/);assert.match(s,/method&&\(method==="manual"\|\|readReady\)/);assert.match(s,/ReceiptPaymentFields/);}});

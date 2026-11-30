@@ -9,10 +9,11 @@ export type ExtractedInvoice={
  lines?:{description:string;supplier_code?:string|null;quantity?:number|null;unit?:string|null;unit_net?:number|null;line_net?:number|null}[];
  warnings?:string[];
 };
-export default function InvoiceReader({onExtract,onFile}:{onExtract:(value:ExtractedInvoice)=>void;onFile:(file:File|null)=>void}){
+export default function InvoiceReader({onExtract,onFile,compact=false}:{onExtract:(value:ExtractedInvoice)=>void;onFile:(file:File|null)=>void;compact?:boolean}){
  const [file,setFile]=useState<File|null>(null),[mime,setMime]=useState<ReceiptMime|null>(null),[url,setUrl]=useState("");
  const [analyzing,setAnalyzing]=useState(false),[error,setError]=useState(""),[extracted,setExtracted]=useState<ExtractedInvoice|null>(null);
  const selection=useRef(0);
+ useEffect(()=>()=>{selection.current++},[]);
  useEffect(()=>{
   if(!file||!mime){setUrl("");return}
   // The File.type supplied by some browsers is empty/octet-stream for real PDFs.
@@ -23,6 +24,7 @@ export default function InvoiceReader({onExtract,onFile}:{onExtract:(value:Extra
  },[file,mime]);
  const analyze=async(target?:File|null,recognized?:ReceiptMime)=>{
   const current=target||file;if(!current)return;
+  const request=++selection.current;
   setAnalyzing(true);setError("");
   try{
    const actualMime=recognized||await inspectReceiptFile(current);
@@ -31,10 +33,11 @@ export default function InvoiceReader({onExtract,onFile}:{onExtract:(value:Extra
    const response=await fetch("/api/receipts/analyze",{method:"POST",body:form});
    const body=await response.json();
    if(!response.ok)throw new Error(body.error||"No se pudo analizar");
+   if(request!==selection.current)return;
    setExtracted(body.extracted);
    onExtract(body.extracted);
-  }catch(e:any){setError(e?.message||"Error de lectura de la factura")}
-  finally{setAnalyzing(false)}
+  }catch(e:any){if(request===selection.current)setError(e?.message||"Error de lectura de la factura")}
+  finally{if(request===selection.current)setAnalyzing(false)}
  };
  const chooseFile=async(next:File|null)=>{
   const currentSelection=++selection.current;
@@ -63,9 +66,9 @@ export default function InvoiceReader({onExtract,onFile}:{onExtract:(value:Extra
   {extracted&&<div style={{marginTop:12}}>
    <b>Lectura propuesta · Revisión humana obligatoria</b>
    <p style={{fontSize:12}}>Proveedor: {extracted.supplier_name||"Sin identificar"} · RUT: {extracted.supplier_rut||"Sin identificar"} · Folio: {extracted.folio||"—"}</p>
-   <div style={{overflowX:"auto"}}><table style={{minWidth:580,width:"100%",fontSize:12}}><thead><tr><th>Producto leído en la factura</th><th>Cantidad</th><th>Neto línea</th><th>Neto unitario calculado</th></tr></thead><tbody>
+   {!compact&&<div style={{overflowX:"auto"}}><table style={{minWidth:580,width:"100%",fontSize:12}}><thead><tr><th>Producto leído en la factura</th><th>Cantidad</th><th>Neto línea</th><th>Neto unitario calculado</th></tr></thead><tbody>
     {(extracted.lines||[]).map((line,i)=><tr key={i}><td>{line.description}</td><td>{line.quantity??"—"}</td><td>{line.line_net??"—"}</td><td>{invoiceUnitNet(line)||"—"}</td></tr>)}
-   </tbody></table></div>
+   </tbody></table></div>}
    {!!extracted.warnings?.length&&<p className="warning">{extracted.warnings.join(" · ")}</p>}
   </div>}
  </section>;

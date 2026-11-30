@@ -1,0 +1,3 @@
+"use client";
+import type {ReceiptMethod} from "@/lib/receipt-method";
+export default function ReceiptMethodChoice({method,onChange,disabled}:{method:ReceiptMethod;onChange:(m:ReceiptMethod)=>void;disabled:boolean}){return <div className="receiptModeActions" role="group" aria-label="Modalidad de ingreso"><button type="button" disabled={disabled} aria-pressed={method==="manual"} className={method==="manual"?"active":""} onClick={()=>{if(method!=="manual")onChange("manual")}}>Ingreso manual</button><button type="button" disabled={disabled} aria-pressed={method==="gemini"} className={method==="gemini"?"active":""} onClick={()=>{if(method!=="gemini")onChange("gemini")}}>Leer factura con Gemini</button></div>}
