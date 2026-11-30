@@ -1,5 +1,5 @@
 /* Mobile cockpit only; no backend or desktop behavior modified. */
-.operationsMobileStart,.operationsMobileDock{display:none}
+.operationsMobileExpand,.operationsMobileDock{display:none}
 @media(max-width:760px){
  .simpleApp{padding-bottom:calc(69px + env(safe-area-inset-bottom,0px))}
  .simpleApp .simpleTop{min-height:60px!important;height:auto!important;padding:7px 10px!important;gap:7px!important;flex-wrap:nowrap!important}
@@ -23,48 +23,42 @@
  .simpleApp .operationsMobileDock button.active{background:#e7f5f2;color:#086a66;border-radius:9px}
  .operationsMobileDock .mobileDockSymbol{font-size:21px;line-height:1}
  .operationsMobileDock button:focus-visible{outline:3px solid #087a73;outline-offset:-3px}
- .operationsMobileStart{display:block}
- .operationsDashboardIntro{align-items:start;gap:6px}
- .operationsDashboardIntro h2{font-size:19px;margin:0 0 3px}
- .operationsDashboardIntro p{font-size:12px;line-height:1.3}
- .operationsDashboardIntro .operationsRefresh{font-size:12px!important;min-height:44px}
- .operationsMobileHeading{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin:7px 0}
- .operationsMobileHeading h3,.operationsMobileTaskTitle{font-size:16px;margin:0}
- .operationsMobileHeading span{font-size:12px;color:#526578}
- .operationsMobileMetrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
- .operationsMobileMetrics button{display:grid;gap:3px;justify-items:start;text-align:left;padding:10px 11px!important;background:#fff;border:1px solid #c8dce8;border-radius:10px;min-height:98px!important;min-width:0!important;color:#173650}
- .operationsMobileMetrics button>span:first-child{font-size:12px}
- .operationsMobileMetrics strong{font-size:26px;line-height:1;font-variant-numeric:tabular-nums}
- .operationsMobileMetrics .mobileMetricGo{font-size:11px;color:#086a66;font-weight:700}
- .operationsMobileProgress{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px}
- .operationsMobileProgress>div{display:flex;flex-direction:column;gap:4px;padding:10px 11px;border:1px solid #d7e6e9;background:#f2f8f9;border-radius:9px;min-width:0}
- .operationsMobileProgress>div:last-child{grid-column:1/-1;background:#eef7f4}
- .operationsMobileProgress span{font-size:12px;color:#395768;line-height:1.2}
- .operationsMobileProgress strong{font-size:19px;color:#173650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
- .operationsMobileTaskTitle{margin:15px 0 8px}
- .operationsMobileTasks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
- .operationsMobileTasks button{display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:55px!important;border:1px solid #c8dce8;border-radius:10px;padding:9px!important;background:#fff;text-align:left;font-weight:650;color:#173650;font-size:13px!important}
- .operationsMobileTasks button span:last-child{font-size:19px;flex-shrink:0;color:#087a73}
- .operationsMobileTasks button:last-child{grid-column:1/-1}
- .operationsMobileExpand{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px!important;padding:10px 12px!important;border:1px solid #9bcac5;background:#eaf7f4;border-radius:9px;color:#075f59;text-align:left;font-weight:700;font-size:12px!important;margin-top:12px}
- .operationsMobileExpand>span{font-size:22px}
- .operationsHomeDetail{display:none}
- .operationsHomeDetail.mobileAnalysisExpanded{display:grid;gap:12px;min-width:0}
- .operationsHomeDetail .operationsKpiGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .operationsHomeDetail .operationsKpi{min-height:94px}
- .operationsHomeDetail .operationsKpi strong{font-size:24px}
- .operationsHomeDetail .operationsMasterGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .operationsHomeDetail .operationsTracking,.operationsHomeDetail .operationsChart{min-width:0}
- .operationsHomeDetail .operationsGroupControl select{min-width:130px}
- .operationsDashboard{gap:10px}
+ .simpleApp .operationsDashboard{gap:8px;min-width:0}
+ .simpleApp .operationsDashboardIntro{gap:6px}
+ .simpleApp .operationsDashboardIntro h2{font-size:17px;margin:0}
+ .simpleApp .operationsDashboardIntro .operationsRefresh{font-size:12px!important;min-height:44px}
+ .simpleApp .operationsDashboardColumns{display:contents}
+ .simpleApp .operationsKpiGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .simpleApp .operationsKpi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 5px;padding:7px 8px!important;min-height:66px!important;border-radius:7px}
+ .simpleApp .operationsKpiLabel{font-size:12px;line-height:1.2}
+ .simpleApp .operationsKpi strong{grid-column:1;font-size:23px;line-height:1.1}
+ .simpleApp .operationsKpiAction{grid-column:2;grid-row:1;margin:0}
+ .simpleApp .operationsActions{order:1;padding:8px}
+ .simpleApp .operationsActionsGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .simpleApp .operationsActionsGrid button{min-height:44px!important;padding:6px!important;grid-template-rows:1fr;align-items:center;gap:4px}
+ .simpleApp .operationsActionsGrid b{font-size:12px;line-height:1.2}
+ .simpleApp .operationsActionsGrid span{grid-row:1;font-size:16px}
+ .simpleApp .operationsTracking,.simpleApp .operationsChart,.simpleApp .operationsMasterSection{padding:8px;min-width:0}
+ .simpleApp .operationsSectionHeading h3,.simpleApp .operationsMasterSection h3{font-size:15px}
+ .simpleApp .operationsSectionHeading{margin-bottom:5px}
+ .simpleApp .operationsBudgetSummary{margin:5px 0;padding:8px;gap:4px}
+ .simpleApp .operationsBudgetRow{padding:6px 0;gap:5px}
+ .simpleApp .operationsBudgetRow b,.simpleApp .operationsBudgetRow small{font-size:12px}
+ .simpleApp .operationsMasterGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:5px}
+ .simpleApp .operationsMasterGrid button{grid-column:auto;padding:6px!important;gap:3px;min-height:60px!important;font-size:11px;overflow-wrap:anywhere}
+ .simpleApp .operationsMasterGrid strong{font-size:20px}
+ .simpleApp .operationsMasterGrid small{display:none}
+ .simpleApp .operationsMobileExpand{order:2;display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px!important;padding:6px 9px!important;border:1px solid #9bcac5;background:#eaf7f4;border-radius:7px;color:#075f59;text-align:left;font-weight:700;font-size:12px!important}
+ .simpleApp .operationsGraph{display:none}
+ .simpleApp .operationsGraph.mobileGraphExpanded{display:block;order:3}
+ .simpleApp .operationsTracking:not(.operationsGraph),.simpleApp .operationsMasterSection{order:4}
+ .simpleApp .operationsGroupControl select{min-width:130px}
+
 }
 @media(max-width:350px){
  .simpleApp .simpleTopRight>a{display:none}
- .operationsMobileTasks{grid-template-columns:1fr}
- .operationsMobileTasks button:last-child{grid-column:auto}
  .operationsMobileDock .mobileDockSymbol{font-size:19px}
 }
 @media(min-width:761px){
- .operationsMobileDock,.operationsMobileStart{display:none!important}
- .operationsHomeDetail{display:contents}
+ .operationsMobileDock,.operationsMobileExpand{display:none!important}
 }

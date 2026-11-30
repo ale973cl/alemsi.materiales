@@ -12,12 +12,13 @@ test("barra móvil conserva rutas y navegación principal",()=>{
 test("nueve acciones móviles usan la misma navegación que escritorio",()=>{
  for(const key of ['campañas','levantamientos','consolidado','compras','recepcion','inventario','preparacion','entregas','clientes'])
   assert.match(home,new RegExp('"'+key+'","'));
- assert.match(home,/operationsMobileTasks/);
+ assert.match(home,/operationsActionsGrid/);
+ assert.doesNotMatch(home,/operationsMobileTasks|operationsMobileMetrics|operationsHomeDetail/);
 });
 test("análisis y presupuesto siguen accesibles",()=>{
  assert.match(home,/showMobileAnalysis/);
  assert.match(home,/aria-expanded=\{showMobileAnalysis\}/);
- assert.match(home,/operations-complete-analysis/);
+ assert.match(home,/aria-controls="operations-workload-chart operations-delivery-chart"/);
  assert.match(home,/operationsBudgetRows/);
  assert.match(home,/operationsGroupControl/);
 });
@@ -26,7 +27,9 @@ test("CSS móvil separado conserva escritorio y foco",()=>{
  assert.match(css,/@media\(max-width:760px\)/);
  assert.match(css,/min-height:54px!important/);
  assert.match(css,/@media\(min-width:761px\)/);
- assert.match(css,/operationsHomeDetail\{display:contents\}/);
+ assert.match(css,/operationsGraph\{display:none\}/);
+ assert.match(css,/operationsGraph\.mobileGraphExpanded\{display:block/);
+ assert.match(css,/operationsDashboardColumns\{display:contents\}/);
  assert.match(css,/:focus-visible/);
 });
 

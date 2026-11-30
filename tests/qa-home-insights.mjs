@@ -7,7 +7,7 @@ test("presupuesto financiero proviene solo de net_budget de contratos de materia
  assert.match(page,/from\("contracts"\)\.select\("id,name,net_budget,clients/);
  assert.match(ui,/Presupuesto neto de materiales por contrato/);
  assert.doesNotMatch(ui,/multiplicad[oa] por (?:12|mes)/i);
- assert.match(ui,/No corresponde al valor del servicio/);
+ assert.match(ui,/Configurado · período sin verificar/);
 });
 test("entregas agrupadas por cliente campaña y mes, con estados",()=>{
  assert.match(ui,/Agrupar por/);
