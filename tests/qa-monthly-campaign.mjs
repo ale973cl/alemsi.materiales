@@ -17,11 +17,13 @@ test("motor PostgreSQL único: plan congelado, directo, conteo, exclusión y dup
  create table public.installations(id uuid primary key,contract_id uuid references contracts(id),active boolean);
  create table public.materials(id uuid primary key,current_net_price numeric not null,active boolean);
  create table public.contract_materials(id uuid primary key default gen_random_uuid(),contract_id uuid,installation_id uuid,material_id uuid,authorized_qty numeric,authorized boolean,coverage_status text,updated_at timestamptz default now());
- create table public.campaigns(id uuid primary key default gen_random_uuid(),contract_id uuid,label text,status text,created_by uuid);
+ create table public.campaigns(id uuid primary key default gen_random_uuid(),contract_id uuid,label text,status text,created_by uuid,closed_at timestamptz);
  create table public.campaign_installations(campaign_id uuid references campaigns(id),installation_id uuid,status text,completed_at timestamptz,supervisor_id uuid,survey_token_hash text,survey_token_used_at timestamptz,survey_token_expires_at timestamptz,primary key(campaign_id,installation_id));
  create table public.surveys(id uuid primary key default gen_random_uuid(),campaign_id uuid,installation_id uuid,supervisor_id uuid,status text,logistics_note text,confirmed_at timestamptz,shortage_net numeric default 0,unique(campaign_id,installation_id));
  create table public.survey_lines(id uuid primary key default gen_random_uuid(),survey_id uuid references surveys(id),material_id uuid,authorized_qty numeric,physical_remainder numeric,shortage_qty numeric,unit_net_price numeric not null,line_net numeric,observation text);
  create table public.supply_allocations(survey_line_id uuid);
+ create table public.supply_runs(campaign_id uuid);
+ create function public.delete_campaign_admin(uuid,text) returns void language plpgsql as $begin raise exception 'fixture protegida';end$;
  create table public.local_purchase_requests(survey_id uuid);
  create table public.dispatches(installation_id uuid,campaign_id uuid,observations text,status text);
  create table public.user_installation_access(user_id uuid,installation_id uuid,active boolean,can_survey boolean);
@@ -29,6 +31,7 @@ test("motor PostgreSQL único: plan congelado, directo, conteo, exclusión y dup
  `);
  await db.exec(await readFile(new URL("../supabase/migrations/20261129023000_integrated_monthly_campaign.sql",import.meta.url),"utf8"));
  await db.exec(await readFile(new URL("../supabase/migrations/20261130120000_sync_monthly_campaign_plan.sql",import.meta.url),"utf8"));
+ await db.exec(await readFile(new URL("../supabase/migrations/20261130121000_campaign_admin_safe.sql",import.meta.url),"utf8"));
  const q=(sql,p=[])=>db.query(sql,p);
  await q("insert into user_profiles values ($1,'Admin',true),($2,'Supervisora',true)",[id(1),id(9)]);
  await q("select set_config('test.uid',$1,false)",[id(1)]);
@@ -62,6 +65,14 @@ test("motor PostgreSQL único: plan congelado, directo, conteo, exclusión y dup
  assert.equal(Number((await q("select l.unit_net_price from survey_lines l join surveys s on s.id=l.survey_id where s.campaign_id=$1 and l.material_id=$2",[direct,id(5)])).rows[0].unit_net_price),100);
  await q("insert into contract_materials(contract_id,installation_id,material_id,authorized_qty,authorized,coverage_status) values ($1,$2,$3,2,true,'included')",[id(2),id(4),id(7)]);
  assert.equal((await sync(counted)).blocked,1);
+ await q("update campaigns set status='Cerrada',closed_at=now() where id=$1",[direct]);
+ await q("select edit_uncommitted_campaign_v1($1,'Demo editado',3,true,'QA')",[direct]);
+ assert.equal((await q("select status from campaigns where id=$1",[direct])).rows[0].status,"Abierta");
+ assert.equal(Number((await q("select l.authorized_qty from survey_lines l join surveys s on s.id=l.survey_id where s.campaign_id=$1 and l.material_id=$2",[direct,id(7)])).rows[0].authorized_qty),6);
+ await assert.rejects(q("select edit_uncommitted_campaign_v1($1)",[counted]),/levantamiento confirmado/);
+ await q("insert into supply_runs values ($1)",[direct]);
+ await assert.rejects(q("select edit_uncommitted_campaign_v1($1)",[direct]),/abastecimiento/);
+ await q("delete from supply_runs where campaign_id=$1",[direct]);
  await q("insert into supply_allocations select l.id from survey_lines l join surveys s on s.id=l.survey_id where s.campaign_id=$1 limit 1",[direct]);
  await q("update contract_materials set authorized_qty=3 where material_id=$1 and installation_id=$2",[id(7),id(3)]);
  assert.equal((await sync(direct)).blocked,1);

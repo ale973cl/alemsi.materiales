@@ -139,3 +139,13 @@ export async function deleteCampaign(formData:FormData) {
 
   revalidatePath("/");
 }
+
+export async function editCampaignPlan(input:{id:string;name?:string;months?:number;reopen?:boolean;reason:string}){
+ try{
+  const {supabase}=await campaignContext(["Admin Total","Gerencia","Admin"]);
+  const {data,error}=await supabase.rpc("edit_uncommitted_campaign_v1",{p_campaign:input.id,p_name:input.name??null,p_months:input.months??null,p_reopen:!!input.reopen,p_reason:input.reason});
+  if(error)return {ok:false,message:error.message};
+  revalidatePath("/");
+  return {ok:true,message:"Campaña actualizada: "+data.updated+" instalaciones recalculadas · "+data.unchanged+" sin cambios."};
+ }catch{return {ok:false,message:"No se pudo confirmar el cambio. Recarga la campaña antes de reintentar."}}
+}
