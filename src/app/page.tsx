@@ -1,3 +1,4 @@
+import {operationalView} from "@/lib/operational-view";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import OperationalApp from "@/components/OperationalApp";
@@ -85,7 +86,7 @@ const loadDispatches=(supabase:any)=>supabase.from("dispatches")
 
 export default async function Page({searchParams}:{searchParams:Promise<{vista?:string}>}){
  const {vista}=await searchParams;
- const view=vista||"inicio";
+ const view=operationalView(vista);
  const supabase=await createClient();
  const {data:{user}}=await supabase.auth.getUser();
  if(!user)redirect("/login");
@@ -230,7 +231,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   else budgetReport=buildBudgetReport({contracts:contracts.data||[],receipts:receipts.data||[],lines:lines.data||[],purchaseLines:purchaseLines.data||[],supplyLines:supplyLines.data||[],runs:runs.data||[]});
  }
 
- return <OperationalApp initialTab={view} profile={profile} summary={summary} homeInsights={homeInsights} budgetReport={budgetReport}
+ return <OperationalApp key={view} initialTab={view} profile={profile} summary={summary} homeInsights={homeInsights} budgetReport={budgetReport}
   campaigns={campaigns} activeCampaigns={activeCampaigns} consolidatedSurveys={consolidatedSurveys}
   orders={[]} dispatches={dispatches} audit={[]}
   materialCatalog={materialCatalog} materialCatalogSourceCount={materialCatalogSourceCount} materialCatalogError={materialCatalogError}

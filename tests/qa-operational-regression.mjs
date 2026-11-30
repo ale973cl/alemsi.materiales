@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {operationalTitles,operationalView} from "../src/lib/operational-view.ts";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+const app=read("src/components/OperationalApp.tsx"),page=read("src/app/page.tsx"),dispatch=read("src/components/modules/DispatchDeliveryModule.tsx"),supply=read("src/components/modules/ConsolidatedSupplyModule.tsx");
+const views=Object.keys(operationalTitles);
+for(const from of views)for(const to of views)test("transición "+from+" → "+to+" usa la vista del paquete servidor",()=>{assert.equal(operationalView(from),from);assert.equal(operationalView(to),to);assert.match(app,/const tab=operationalView\(initialTab\)/);assert.doesNotMatch(app,/\[tab,setTab\]/);assert.match(page,/OperationalApp key=\{view\} initialTab=\{view\}/);assert.ok(app.includes('tab==="'+to+'"'));});
+for(const invalid of [undefined,null,"","constructor","__proto__","otra",[],{},15])test("vista inválida "+String(invalid)+" cae en Inicio",()=>assert.equal(operationalView(invalid),"inicio"));
+test("límite de error de vista no destruye navegación",()=>{assert.match(app,/<OperationalBoundary key=\{tab\}/);assert.match(read("src/components/OperationalBoundary.tsx"),/getDerivedStateFromError/);assert.match(read("src/app/error.tsx"),/Reintentar consulta/);});
+test("entregas tolera contratos sin instalaciones",()=>assert.match(dispatch,/\(k.installations\|\|\[\]\).map/));
+test("levantamiento no se reenvía simultáneamente ni muestra error como éxito",()=>{assert.match(app,/if\(inFlight.current\|\|saved\)return/);assert.match(app,/inFlight.current=false/);});
+test("compra solo muestra saldos verificados y recupera lote parcial",()=>{assert.match(supply,/balanceReady&&r.pending>0/);assert.match(supply,/No se completó el lote/);assert.match(supply,/clearNeedSelection\(\);setBalance\(null\);setBalanceVersion/);});

@@ -9,7 +9,7 @@
     "test:circuits": "node --experimental-strip-types --test tests/qa-material-circuits.mjs",
     "test:import": "node --experimental-strip-types --test tests/qa-unified-import.mjs",
     "test:calendar": "node --experimental-strip-types --test tests/qa-central-calendar.mjs",
-    "prebuild": "npm run test:circuits && npm run test:import && npm run test:calendar && npm run test:receipts && npm run test:ux && npm run test:home && npm run test:mobile && npm run test:dispatch-copy && npm run test:inventory-master && npm run test:budget && npm run test:ac-engine && npm run test:dispatch-mobile && npm run test:dispatch-search && npm run test:home-density && npm run test:monthly-campaign",
+    "prebuild": "npm run test:circuits && npm run test:import && npm run test:calendar && npm run test:receipts && npm run test:ux && npm run test:home && npm run test:mobile && npm run test:dispatch-copy && npm run test:inventory-master && npm run test:budget && npm run test:ac-engine && npm run test:dispatch-mobile && npm run test:dispatch-search && npm run test:home-density && npm run test:monthly-campaign && npm run test:regression",
     "test:receipts": "node --experimental-strip-types --test tests/qa-receipt-integrity.mjs",
     "test:ux": "node --test tests/qa-ux-contract.mjs",
     "test:home": "node --test tests/qa-home-insights.mjs",
@@ -21,7 +21,8 @@
     "test:dispatch-mobile": "node --test tests/qa-dispatch-mobile.mjs",
     "test:dispatch-search": "node --experimental-strip-types --test tests/qa-dispatch-search.mjs",
     "test:home-density": "node --test tests/qa-home-density.mjs",
-    "test:monthly-campaign": "node --experimental-strip-types --test tests/qa-monthly-campaign.mjs"
+    "test:monthly-campaign": "node --experimental-strip-types --test tests/qa-monthly-campaign.mjs",
+    "test:regression": "node --experimental-strip-types --test tests/qa-operational-regression.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.7.0",

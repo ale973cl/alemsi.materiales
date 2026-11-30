@@ -1,0 +1,2 @@
+"use client";
+export default function ErrorPage({error,reset}:{error:Error&{digest?:string};reset:()=>void}){return <main className="panel"><h1>No fue posible cargar esta pantalla</h1><p>Verifica la operación antes de volver a guardar. El error no confirma que un registro haya fallado.</p>{error.digest&&<p>Referencia: {error.digest}</p>}<button type="button" onClick={reset}>Reintentar consulta</button> <a href="/">Volver a Inicio</a></main>}

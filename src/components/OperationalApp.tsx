@@ -1,4 +1,6 @@
 "use client";
+import {operationalTitles,operationalView} from "@/lib/operational-view";
+import OperationalBoundary from "@/components/OperationalBoundary";
 import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
 import {isMonthlyPlan,isDirectPlan,campaignPlan} from "@/lib/campaign-plan";
 
@@ -10,7 +12,7 @@ import MaterialBudgetModule from "@/components/modules/MaterialBudgetModule";
 import CampaignFinanceModule from "@/components/modules/CampaignFinanceModule";
 import AcSupplierCredits from "@/components/AcSupplierCredits";
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "@/app/actions";
 import { saveSurveyWithTrace } from "@/app/survey-actions";
@@ -28,7 +30,7 @@ import InventoryModule from "@/components/modules/InventoryModule";
 import MaterialsCatalogModule from "@/components/modules/MaterialsCatalogModule";
 type MasterMaterialRow=MaterialCatalogRow&{active?:boolean};type MasterClientGroup=ClientInstallationGroup&{active?:boolean};
 type Props={initialTab?:string;profile:any;homeInsights:HomeInsights;budgetReport:BudgetReport|null;summary:Record<"clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"financePending"|"emailPending",number|null>;campaigns:any[];activeCampaigns:any[];consolidatedSurveys:any[];orders:any[];dispatches:any[];audit:any[];materialCatalog:MaterialCatalogRow[];materialCatalogSourceCount:number;materialCatalogError?:string|null;masterMaterialCatalog:MasterMaterialRow[];clientInstallations:ClientInstallationGroup[];masterClientInstallations:MasterClientGroup[];users:UserProfileRow[]};
-const titles:Record<string,string>={inicio:"Inicio",clientes:"Administración",campañas:"Planificación",matriz:"Matriz de materiales",levantamientos:"Levantamientos",consolidado:"Consolidado de necesidades",compraDirecta:"Compra directa",finanzas:"Finanzas",vencimientos:"Vencimientos de proveedores",preparacion:"Preparación",inventario:"Bodega e inventario",presupuesto:"Control presupuestario",maestro:"Maestro de materiales",compras:"Documentos de compra",recepcion:"Recepción de mercadería",entregas:"Despachos y entregas"};
+const titles=operationalTitles;
 const mainNav=[["campañas","Planificación"],["consolidado","Abastecimiento"],["inventario","Bodega"],["entregas","Entregas"],["finanzas","Finanzas"],["clientes","Administración"]] as const;
 const quickLinks:Record<string,[string,string][]>={
  campañas:[["campañas","Campañas"],["matriz","Matriz de materiales"],["levantamientos","Levantamientos"]],
@@ -43,11 +45,11 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
  const router=useRouter();
  const [isNavigating,startTransition]=useTransition();
  const allowed=Object.keys(titles);
- const [tab,setTab]=useState(initialTab&&allowed.includes(initialTab)?initialTab:"inicio");
+ const tab=operationalView(initialTab);
  const [mobileMenuOpen,setMobileMenuOpen]=useState(false);
  const [selectedCampaignId,setSelectedCampaignId]=useState("");
  const [selectedSurveyInstallationId,setSelectedSurveyInstallationId]=useState("");
- useEffect(()=>{const sync=()=>{const params=new URLSearchParams(window.location.search),target=initialTab&&allowed.includes(initialTab)?initialTab:(params.get("vista")||"inicio");setTab(allowed.includes(target)?target:"inicio");setSelectedCampaignId(params.get("campana")||"");setSelectedSurveyInstallationId(params.get("instalacion")||"")};sync();window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync)},[initialTab]);
+ useEffect(()=>{const sync=()=>{const params=new URLSearchParams(window.location.search);setSelectedCampaignId(params.get("campana")||"");setSelectedSurveyInstallationId(params.get("instalacion")||"")};sync();window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync)},[initialTab]);
  const navigate=(next:string)=>{setMobileMenuOpen(false);if(!allowed.includes(next)||next===tab)return;const url=next==="inicio"?"/":`/?vista=${encodeURIComponent(next)}`;startTransition(()=>router.push(url,{scroll:true}))};
  const openSurveyScreen=(campaignId:string,installationId="")=>{const q=new URLSearchParams({vista:"levantamientos"});if(campaignId)q.set("campana",campaignId);if(installationId)q.set("instalacion",installationId);if(tab==="levantamientos"){setSelectedCampaignId(campaignId);setSelectedSurveyInstallationId(installationId);window.history.pushState({view:"levantamientos",campaignId,installationId},"",`/?${q.toString()}`);window.scrollTo({top:0,behavior:"instant"});return}startTransition(()=>router.push(`/?${q.toString()}`,{scroll:true}))};
  const parent=parentOf(tab);
@@ -62,6 +64,7 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
    {isNavigating&&<div className="navigationProgress" role="status" aria-live="polite"><span className="navigationProgressDot"/>Cargando vista…</div>}
    <div className="simplePageHead"><div><p className="eyebrow">OPERACIÓN</p><h1>{navTitle}</h1></div>{tab!=="inicio"&&<button type="button" className="simpleBack" onClick={()=>navigate("inicio")}>← Inicio</button>}</div>
    {currentLinks.length>0&&<nav className="simpleSubnav" aria-label="Vistas de trabajo">{currentLinks.map(([id,name])=><button key={id} type="button" className={tab===id?"active":""} onClick={()=>navigate(id)}>{name}</button>)}</nav>}
+   <OperationalBoundary key={tab} view={navTitle}>
    {tab==="inicio"&&<OperationsHome summary={summary} insights={homeInsights} navigate={navigate}/>}
    {tab==="clientes"&&<MastersModule role={profile.role} materials={masterMaterialCatalog} materialSourceCount={materialCatalogSourceCount} materialError={materialCatalogError} clients={masterClientInstallations} campaigns={campaigns} users={users} currentUserId={profile.id}/>}
    {tab==="campañas"&&<CampaignsModule campaigns={campaigns} clients={clientInstallations} onOpenSurveys={(campaignId,installationId)=>openSurveyScreen(campaignId,installationId||"")}/>}
@@ -78,6 +81,7 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
    {tab==="presupuesto"&&(canViewFinance?<MaterialBudgetModule report={budgetReport} standalone/>:<section className="panel"><h2>Acceso restringido</h2><p>El control presupuestario requiere un perfil autorizado.</p></section>)}
    {tab==="preparacion"&&<CampaignPendingModule surveys={consolidatedSurveys} dispatches={dispatches}/>}
    {tab==="entregas"&&<DispatchDeliveryModule dispatches={dispatches} campaigns={campaigns} clients={clientInstallations} materials={materialCatalog} role={profile.role} users={users} currentUser={{id:profile.id,full_name:profile.full_name}}/>}
+   </OperationalBoundary>
   </main></div>
 <nav className="operationsMobileDock" aria-label="Accesos rápidos móviles">
 {([["inicio","Inicio","⌂"],["consolidado","Necesidades","▤"],["recepcion","Recepción","✓"],["entregas","Entregas","⇢"]] as const).map(([id,label,symbol])=><button key={id} type="button" className={tab===id?"active":""} onClick={()=>navigate(id)} aria-current={tab===id?"page":undefined} aria-label={label}><span aria-hidden="true" className="mobileDockSymbol">{symbol}</span><span>{label}</span></button>)}
@@ -115,7 +119,8 @@ function SurveyInstallationForm({campaignId,campaignLabel,row,savedSurvey,onClos
  const initial=useMemo(()=>{const v:Record<string,number>={};for(const l of savedSurvey?.survey_lines||[])v[l.material_id]=Number(l.physical_remainder||0);return v},[savedSurvey]);
  const [remainders,setRemainders]=useState<Record<string,number>>(initial),[justification,setJustification]=useState(""),[saving,setSaving]=useState(false),[message,setMessage]=useState(""),[saved,setSaved]=useState(false);
  const direct=isDirectPlan(campaignLabel),correction=Boolean(savedSurvey),lines=materials.map((x:any)=>({material_id:x.material_id,physical_remainder:Number(remainders[x.material_id]||0)}));
- const submit=async(fd:FormData)=>{setSaving(true);setMessage("");try{const r=await saveSurveyWithTrace(fd);setMessage(r.corrected?"Conteo corregido. Carencia y consolidado actualizados.":"Levantamiento confirmado y enviado al consolidado.");setSaved(true);window.scrollTo({top:0,behavior:"smooth"})}catch(e:any){setMessage(e?.message||"No se pudo guardar")}finally{setSaving(false)}};
+ const inFlight=useRef(false);
+ const submit=async(fd:FormData)=>{if(inFlight.current||saved)return;inFlight.current=true;setSaving(true);setMessage("");try{const r=await saveSurveyWithTrace(fd);setMessage(r.corrected?"Conteo corregido. Carencia y consolidado actualizados.":"Levantamiento confirmado y enviado al consolidado.");setSaved(true);window.scrollTo({top:0,behavior:"smooth"})}catch(e:any){setMessage("No se pudo confirmar el guardado. Vuelve a instalaciones y verifica el estado antes de reintentar.");}finally{inFlight.current=false;setSaving(false)}};
  if(direct)return <section className="surveyEditor"><h3>Requerimiento directo · {campaignPlan(campaignLabel).months} meses</h3><p>Sin conteo físico. Las cantidades de la programación ya alimentan el consolidado.</p><div className="surveyMaterialList">{materials.map((x:any)=><article key={x.material_id}><span><b>{x.materials?.name||"Material"}</b><small>{x.materials?.presentation||x.materials?.unit||""}</small></span><b>{x.authorized_qty}</b></article>)}</div><button type="button" onClick={onNextNeed}>Ver necesidades →</button></section>;
  if(saved)return <div className="surveySavedNext"><span><small>Levantamiento guardado</small><b>{message}</b></span><button type="button" onClick={onClose}>Volver a instalaciones</button><button type="button" onClick={onNextNeed}>Ver necesidades →</button></div>;
  return <div className="surveyEditor surveyEditorStandalone"><div className="surveyEditorTitle"><h3>{correction?"Editar conteo":"Registrar conteo"}</h3><p>Ingresa únicamente el remanente físico existente en esta instalación.</p></div>{materials.length?<form action={submit}><input type="hidden" name="campaign_id" value={campaignId}/><input type="hidden" name="installation_id" value={row.installation_id}/><input type="hidden" name="lines" value={JSON.stringify(lines)}/><div className="surveyMaterialList">{materials.map((x:any)=>{const rem=Number(remainders[x.material_id]||0);return <article key={x.material_id}><span><b>{x.materials?.name||"Material"}</b><small>{x.materials?.presentation||x.materials?.unit||""} · Máximo del período: {x.authorized_qty}</small></span><label>Remanente físico<input type="number" min="0" step="any" value={rem} onChange={e=>setRemainders(c=>({...c,[x.material_id]:Number(e.target.value)}))}/></label></article>})}</div>{correction&&<label className="surveyCorrectionReason"><b>Justificación de la corrección</b><textarea name="justification" required value={justification} onChange={e=>setJustification(e.target.value)} rows={3}/></label>}{message&&<p className="note"><b>{message}</b></p>}<div className="surveyEditorActions"><button type="button" className="secondary" onClick={onClose} disabled={saving}>Cancelar</button><button disabled={saving}>{saving?"Guardando…":correction?"Guardar corrección":"Confirmar levantamiento"}</button></div></form>:<Empty/>}</div>;
