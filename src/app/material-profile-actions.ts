@@ -1,6 +1,7 @@
 "use server";
 import {createClient} from "@/lib/supabase/server";
 import {revalidatePath} from "next/cache";
+import {isIncludedAssignment,nonnegativeConfiguration} from "@/lib/material-profile-effective";
 
 async function allowedContext(){
   const supabase=await createClient();
@@ -47,11 +48,11 @@ export async function loadMaterialProfile(contractId:string,installationId:strin
   let materials:any[]=[];
   if(installationId){
     const effectiveIds=new Set<string>();
-    for(const [materialId,row] of general as any){if(row.authorized)effectiveIds.add(materialId);}
-    for(const [materialId,row] of specific as any){if(row.authorized)effectiveIds.add(materialId);else effectiveIds.delete(materialId);}
+    for(const [materialId,row] of general as any){if(isIncludedAssignment(row))effectiveIds.add(materialId);}
+    for(const [materialId,row] of specific as any){if(isIncludedAssignment(row))effectiveIds.add(materialId);else effectiveIds.delete(materialId);}
     materials=catalogMaterials.filter((x:any)=>effectiveIds.has(x.id));
   }else{
-    const configuredIds=new Set(assignments.filter((x:any)=>x.authorized).map((x:any)=>x.material_id));
+    const configuredIds=new Set(assignments.filter((x:any)=>isIncludedAssignment(x)).map((x:any)=>x.material_id));
     materials=catalogMaterials.filter((x:any)=>configuredIds.has(x.id));
   }
 
@@ -107,7 +108,7 @@ export async function loadContractMaterialMatrix(contractId:string){
     const g:any=general.get(material.id),spec=specifics.get(material.id),selected:string[]=[];
     for(const installation of i.data||[]){
       const s=spec?.get(installation.id);
-      const active=s?Boolean(s.authorized):Boolean(g?.authorized);
+      const active=isIncludedAssignment(s||g);
       if(active)selected.push(installation.id);
       (quantitiesByMaterial[material.id]??={})[installation.id]=active?String((s||g)?.authorized_qty??0):"";
     }
@@ -190,22 +191,26 @@ type SaveInput={contract_id:string;installation_id:string|null;material_id:strin
 
 export async function saveMaterialProfileConfig(input:SaveInput){
   const {supabase,user,profile}=await allowedContext();
-  const {data:contract}=await supabase.from("contracts").select("client_id").eq("id",input.contract_id).single();
-  if(!contract)throw new Error("Contrato no válido");
-  const {data:catalog}=await supabase.from("client_materials").select("material_id,authorized").eq("client_id",contract.client_id);
+  const {data:contract,error:contractError}=await supabase.from("contracts").select("client_id").eq("id",input.contract_id).eq("active",true).single();
+  if(contractError||!contract)throw new Error("Contrato no válido");
+  if(input.installation_id){const site=await supabase.from("installations").select("id").eq("id",input.installation_id).eq("contract_id",input.contract_id).eq("active",true).single();if(site.error||!site.data)throw Error("Instalación ajena o inactiva");}
+  const material=await supabase.from("materials").select("id").eq("id",input.material_id).eq("active",true).single();if(material.error||!material.data)throw Error("Material no válido o inactivo");
+  const {data:catalog,error:catalogError}=await supabase.from("client_materials").select("material_id,authorized").eq("client_id",contract.client_id);
+  if(catalogError)throw Error("No se pudo verificar el catálogo autorizado");
   if((catalog||[]).length>0&&!catalog?.some((x:any)=>x.material_id===input.material_id&&x.authorized))throw new Error("Este material no está autorizado en el catálogo del cliente");
 
   let q=supabase.from("contract_materials").select("id,authorized,authorized_qty,source_quantity,source_reference,notes,manually_overridden").eq("contract_id",input.contract_id).eq("material_id",input.material_id);
   q=input.installation_id?q.eq("installation_id",input.installation_id):q.is("installation_id",null);
-  const {data:existing}=await q.maybeSingle();
-  const nextQty=input.assigned?Number(input.authorized_qty||0):0;
-  const nextHistorical=input.historical_reference_qty==null?null:Math.max(Number(input.historical_reference_qty||0),0);
+  const {data:existing,error:existingError}=await q.maybeSingle();if(existingError)throw Error("No se pudo verificar el máximo vigente");
+  const nextQty=input.assigned?nonnegativeConfiguration(input.authorized_qty,"Máximo mensual"):0;
+  const nextHistorical=input.historical_reference_qty==null?null:nonnegativeConfiguration(input.historical_reference_qty,"Referencia histórica");
   const changedQty=Boolean(existing&&Number(existing.authorized_qty||0)!==nextQty);
   const changedHistorical=Boolean((existing?.source_quantity==null?null:Number(existing.source_quantity))!==nextHistorical);
   if(changedHistorical&&!["Admin Total","Gerencia"].includes(profile.role))throw new Error("Solo Gerencia o Admin Total puede modificar la referencia histórica");
   if((changedQty||changedHistorical)&&!String(input.override_reason||"").trim())throw new Error("Indica el motivo del ajuste");
 
   const pv=({Mensual:1,Bimensual:2,Trimestral:3,Cuatrimestral:4,Semestral:6} as Record<string,number>)[input.period_type||""]||null;
+  if(input.period_type&&!pv)throw Error("Periodicidad inválida");
   const {data,error}=await supabase.rpc("save_client_profile_material_config",{
     p_contract_id:input.contract_id,
     p_installation_id:input.installation_id,

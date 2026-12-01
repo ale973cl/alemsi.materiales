@@ -36,11 +36,11 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
   const materialIds=[...new Set(lines.filter((l:any)=>Number(l.shortage_qty)>0).map((l:any)=>String(l.material_id)))];
   if(!materialIds.length)throw new Error("Esta instalación no tiene materiales pendientes de entrega");
 
-  const [{data:movements,error:movementError,count:movementCount},{data:dispatches,error:dispatchError,count:dispatchCount}]=await Promise.all([
+  const [{data:movements,error:movementError,count:movementCount},{data:dispatches,error:dispatchReadError,count:dispatchCount}]=await Promise.all([
     supabase.from("inventory_movements").select("material_id,signed_quantity,movement_type,dispatch_line_id",{count:"exact"}).in("material_id",materialIds),
     supabase.from("dispatches").select("id,campaign_id,installation_id,status,observations,dispatch_lines(id,material_id,required_qty,delivered_qty,pending_qty)",{count:"exact"}).neq("status","Anulado"),
   ]);
-  if(movementError||dispatchError||movementCount!==movements?.length||dispatchCount!==dispatches?.length)throw Error("Consulta de inventario incompleta");
+  if(movementError||dispatchReadError||movementCount!==movements?.length||dispatchCount!==dispatches?.length)throw Error("Consulta de inventario incompleta");
   const {stock,reserved:committed}=inventoryBalance(movements||[],dispatches||[]);
   for(const d of dispatches||[]){if(!PRE_OUTPUT.includes((d as any).status))continue;for(const l of (d as any).dispatch_lines||[]){const id=String(l.material_id);committed.set(id,(committed.get(id)||0)+Number(l.required_qty||0));}}
   const already=new Map<string,number>();const marker=`CAMPAÑA:${survey.campaign_id}`;
