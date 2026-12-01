@@ -1,0 +1,56 @@
+/* Last layer: shared mobile sizing, no document-wide clipping as a substitute for layout. */
+.simpleApp .dispatchContextSearch{width:100%;max-width:100%;min-width:0;flex:1 1 240px}
+.simpleApp .dispatchContextInput,.simpleApp .dispatchContextTags,.simpleApp .dispatchContextOptions{box-sizing:border-box;max-width:100%;min-width:0}
+.simpleApp .prepMetricGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0}
+.simpleApp .prepMetricGrid button{display:grid;gap:3px;justify-content:start;text-align:left;min-width:0;max-width:100%;white-space:normal;background:#f1f6f7!important;color:#173b50!important;border:1px solid #d2e3e7;padding:7px!important;border-radius:7px;overflow-wrap:anywhere}
+.simpleApp .prepMetricGrid button[aria-pressed=true]{background:#dff1ed!important;border-color:#218b82}
+.simpleApp .prepMetricGrid b{font-size:18px}
+.simpleApp .prepMobileList{display:none}
+.simpleApp .campaignModeField{display:grid;gap:5px;min-width:0;align-content:start}
+.simpleApp .campaignClientPicker fieldset{min-inline-size:0;max-width:100%;box-sizing:border-box}
+.simpleApp .campaignSelectionSummary,.simpleApp .campaignUniverseHead{display:flex;flex-wrap:wrap;gap:5px 12px;min-width:0;overflow-wrap:anywhere}
+.simpleApp .campaignClientPicker label{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.simpleApp .campaignClientPicker label>span{min-width:0;overflow-wrap:anywhere}
+.simpleApp .campaignClientPicker input[type=checkbox]{flex:none;width:18px;height:18px}
+@media(max-width:760px){
+ .simpleApp,.simpleApp .workspace,.simpleApp .workspace>*,.simpleApp .panel,.simpleApp .card,.simpleApp .adminForm,.simpleApp form,.simpleApp fieldset{box-sizing:border-box;min-width:0;max-width:100%}
+ .simpleApp .workspace{width:100%!important;min-width:0!important;padding:8px!important}
+ .simpleApp .panel{padding:9px!important}
+ .simpleApp .panel h2{font-size:19px;line-height:1.25;overflow-wrap:anywhere}
+ .simpleApp .panel h3{font-size:16px;overflow-wrap:anywhere}
+ .simpleApp .panel p{font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+ .simpleApp .panel label{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .simpleApp input:not([type=checkbox]):not([type=radio]):not([type=hidden]),.simpleApp select,.simpleApp textarea{box-sizing:border-box;min-width:0!important;max-width:100%;font-size:16px!important}
+ .simpleApp button,.simpleApp .btn,.simpleApp .statePill{box-sizing:border-box;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .simpleApp .campaignFields,.simpleApp .campaignClientPicker,.simpleApp .campaignFilters,.simpleApp .receiptDocument,.simpleApp .receiptShipping,.simpleApp .receiptPayment,.simpleApp .dispatchHierarchy,.simpleApp .acConfigGrid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:7px!important;width:100%;min-width:0;max-width:100%}
+ .simpleApp .campaignFields>label,.simpleApp .campaignFields>div,.simpleApp .receiptDocument>label,.simpleApp .receiptShipping>label,.simpleApp .receiptPayment>label{grid-column:auto!important;display:grid;gap:4px;min-width:0}
+ .simpleApp .campaignFields input:not([type=hidden]),.simpleApp .campaignFields select,.simpleApp .receiptDocument input,.simpleApp .receiptDocument select,.simpleApp .receiptShipping input,.simpleApp .receiptShipping select,.simpleApp .receiptPayment input,.simpleApp .receiptPayment select{width:100%!important;min-height:44px}
+ .simpleApp .campaignFilterActions,.simpleApp .dedicatedActions,.simpleApp .coreToolbar,.simpleApp .clientIndexToolbar,.simpleApp .supplyToolbar,.simpleApp .profileToolbarStandard,.simpleApp .profileToolbarActions,.simpleApp .campaignDetailAdminToggle{display:flex!important;flex-wrap:wrap!important;align-items:stretch;gap:6px!important;min-width:0;max-width:100%}
+ .simpleApp .campaignFilterActions>*,.simpleApp .dedicatedActions>*,.simpleApp .coreToolbar>*,.simpleApp .clientIndexToolbar>*,.simpleApp .supplyToolbar>*,.simpleApp .profileToolbarStandard>*{min-width:0!important;max-width:100%;flex:1 1 140px}
+ .simpleApp .campaignClientPicker{padding:5px!important;max-height:none!important;overflow:visible!important}
+ .simpleApp .campaignClientPicker fieldset{padding:4px;margin:0 0 5px!important}
+ .simpleApp .campaignClientPicker label{display:grid!important;grid-template-columns:22px minmax(0,1fr)!important;align-items:start;padding:6px!important}
+ .simpleApp .campaignClientPicker label>.statePill{grid-column:2;justify-self:start;font-size:11px;white-space:normal}
+ .simpleApp .campaignInstallationPicker{padding:3px!important;min-width:0}
+ .simpleApp .campaignUniverseList{max-height:none!important;overflow:visible!important}
+ .simpleApp .campaignUniverseList article{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:3px;overflow-wrap:anywhere}
+ .simpleApp .campaignPagination{flex-wrap:wrap;gap:5px;min-width:0}
+ .simpleApp .campaignPagination button,.simpleApp .campaignFilterActions button,.simpleApp .dedicatedActions button{min-height:44px}
+ .simpleApp .prepDesktopMatrix{display:none!important}
+ .simpleApp .prepMobileList{display:grid;gap:6px;min-width:0}
+ .simpleApp .prepMetricGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .simpleApp .prepMetricGrid small{font-size:11px;line-height:1.2}
+ .simpleApp .prepMetricGrid b{font-size:16px}
+ .simpleApp .prepMaterialCard{border:1px solid #d3e3e9;border-radius:7px;min-width:0}
+ .simpleApp .prepMaterialCard summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px;min-height:44px;cursor:pointer;overflow-wrap:anywhere}
+ .simpleApp .prepMaterialCard summary small{display:block;font-size:12px}
+ .simpleApp .prepSiteQuantity{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;padding:6px 8px;border-top:1px solid #e1ebee;overflow-wrap:anywhere}
+ .simpleApp .dispatchContextSearch{flex-basis:100%}
+ .simpleApp .dispatchContextInput{width:100%;padding:4px;gap:4px}
+ .simpleApp .dispatchContextInput input{flex:1 1 120px;max-width:100%!important}
+ .simpleApp .dispatchContextTags button{min-width:0;max-width:100%;text-align:left}
+ .simpleApp .dispatchContextOptions button{max-width:100%;min-width:0}
+ .simpleApp .modal{box-sizing:border-box;width:calc(100vw - 20px)!important;max-width:100%!important;min-width:0!important}
+ .simpleApp .modalHead{flex-wrap:wrap;min-width:0}
+ .simpleApp .modalHead>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+}

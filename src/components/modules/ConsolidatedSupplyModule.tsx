@@ -1,5 +1,7 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
+import DispatchContextSearch from "./DispatchContextSearch";
+import {contextTag,materialSearchContext,matchesDispatchContext,type DispatchTag,type DispatchContextRecord} from "@/lib/dispatch-search";
 import type {SupplyBalance} from "@/lib/campaign-supply-balance";
 import {normalizedSearch} from "@/lib/campaign-plan";
 import {useRouter} from "next/navigation";
@@ -26,7 +28,7 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
  const [view,setView]=useState<View>(initialView);
  const [suppliers,setSuppliers]=useState<Supplier[]>([]),[orders,setOrders]=useState<Order[]>([]),[materials,setMaterials]=useState<Material[]>([]);
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState("");
- const [campaignQuery,setCampaignQuery]=useState(""),[campaignPage,setCampaignPage]=useState(0),[materialQuery,setMaterialQuery]=useState(""),[materialPage,setMaterialPage]=useState(0),[expanded,setExpanded]=useState(""),[clientTags,setClientTags]=useState<string[]>([]);
+ const [campaignQuery,setCampaignQuery]=useState(""),[campaignPage,setCampaignPage]=useState(0),[materialQuery,setMaterialQuery]=useState(""),[materialPage,setMaterialPage]=useState(0),[expanded,setExpanded]=useState(""),[clientTags,setClientTags]=useState<DispatchTag[]>([]),[materialTags,setMaterialTags]=useState<DispatchTag[]>([]);
  const [campaignId,setCampaignId]=useState(""),[supplierId,setSupplierId]=useState(""),[documentKind,setDocumentKind]=useState<"Cotización"|"Orden de compra">("Orden de compra");
  const [balance,setBalance]=useState<{campaignId:string;rows:Record<string,SupplyBalance>}|null>(null),[balanceLoading,setBalanceLoading]=useState(false),[balanceError,setBalanceError]=useState(""),[balanceVersion,setBalanceVersion]=useState(0);
  const [primarySuppliers,setPrimarySuppliers]=useState<Record<string,string>>({});
@@ -140,15 +142,15 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
  };
 
  const currentCampaign=campaignOptions.find(c=>c.id===campaignId);
- const campaignMatches=campaignOptions.filter(c=>(!clientTags.length||clientTags.some(t=>c.clients.has(t)))&&normalizedSearch(c.name+" "+c.client).includes(normalizedSearch(campaignQuery)));
- const clientSuggestions=[...new Set(campaignOptions.flatMap(c=>[...c.clients]))].filter(t=>!clientTags.includes(t)&&normalizedSearch(t).includes(normalizedSearch(campaignQuery))).slice(0,6);
+ const campaignContexts=(c:typeof campaignOptions[number]):DispatchContextRecord[]=>[...c.clients].map(client=>({text:c.name+" "+client,tags:[...contextTag("campaign",c.id,c.name),...contextTag("client",client,client)]}));
+ const campaignMatches=campaignOptions.filter(c=>campaignContexts(c).some(r=>matchesDispatchContext(r,clientTags,campaignQuery)));
  const balanceReady=!!campaignId&&balance?.campaignId===campaignId&&!balanceLoading&&!balanceError;
  const pendingRows=needRows.filter(r=>r.pending>0),selectedRows=needRows.filter(r=>Number(selectedQty[r.material_id]||0)>0);
  const selectedNet=selectedRows.reduce((sum,r)=>sum+Number(selectedQty[r.material_id])*(selectedPrice[r.material_id]??r.price),0);
  const pendingNet=pendingRows.reduce((sum,r)=>sum+r.pending*r.price,0);
- const visibleMaterials=needRows.filter(r=>balanceReady&&r.pending>0&&normalizedSearch([r.name,r.family,r.presentation,r.unit].join(" ")).includes(normalizedSearch(materialQuery)));
+ const visibleMaterials=needRows.filter(r=>balanceReady&&r.pending>0&&matchesDispatchContext(materialSearchContext(r),materialTags,materialQuery));
  const campaignPages=Math.max(1,Math.ceil(campaignMatches.length/10)),cp=Math.min(campaignPage,campaignPages-1),materialPages=Math.max(1,Math.ceil(visibleMaterials.length/10)),mp=Math.min(materialPage,materialPages-1);
- const openCampaign=(id:string)=>{setCampaignId(id);clearNeedSelection();setBalance(null);setBalanceError("");setMaterialQuery("");setMaterialPage(0);setExpanded("")};
+ const openCampaign=(id:string)=>{setCampaignId(id);clearNeedSelection();setBalance(null);setBalanceError("");setMaterialQuery("");setMaterialTags([]);setMaterialPage(0);setExpanded("")};
  const selectedSupplier=suppliers.find(x=>x.id===supplierId);
  const freeNet=freeLines.reduce((sum,l)=>sum+(Number(l.qty)||0)*(Number(l.unit_net_price)||0),0);
  const quotes=orders.filter(isQuote),purchaseOrders=orders.filter(o=>!isQuote(o));
@@ -173,14 +175,14 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
   {view==="need"&&<div className="supplyWorkspace">
    {!campaignId?<>
     <div className="supplyMetrics"><div><small>Campañas con requerimientos</small><b>{campaignOptions.length}</b></div><div><small>Cotizaciones abiertas</small><b>{loading?"—":quotes.filter(o=>!isClosed(o)).length}</b></div><div><small>OC pendientes</small><b>{loading?"—":purchaseOrders.filter(o=>!isClosed(o)).length}</b></div></div>
-    <div className="supplyToolbar"><div className="campaignTagSearch"><div className="campaignTags">{clientTags.map(t=><button type="button" key={t} onClick={()=>{setClientTags(x=>x.filter(v=>v!==t));setCampaignPage(0)}} aria-label={"Quitar cliente "+t}>{t} ×</button>)}</div><label>Buscar campaña o cliente<input value={campaignQuery} onChange={e=>{setCampaignQuery(e.target.value);setCampaignPage(0)}} placeholder="Nombre de campaña o cliente"/></label>{campaignQuery&&clientSuggestions.length>0&&<div className="campaignTagSuggestions">{clientSuggestions.map(t=><button type="button" key={t} onClick={()=>{setClientTags(x=>[...x,t]);setCampaignQuery("");setCampaignPage(0)}}>{t} +</button>)}</div>}</div></div>
+    <DispatchContextSearch records={campaignOptions.flatMap(campaignContexts)} tags={clientTags} query={campaignQuery} onTags={v=>{setClientTags(v);setCampaignPage(0)}} onQuery={v=>{setCampaignQuery(v);setCampaignPage(0)}} placeholder="Campaña o cliente"/>
     <div className="supplyList">{campaignMatches.slice(cp*10,(cp+1)*10).map(c=><button type="button" className="supplyCampaignRow" key={c.id} onClick={()=>openCampaign(c.id)}><span><b>{c.name}</b><small>{c.client} · {c.sites.size} instalaciones confirmadas</small></span><span><small>Necesidad proyectada</small><b>{money(c.net)}</b></span><span>Abrir →</span></button>)}{!campaignMatches.length&&<p className="supplyEmpty">{campaignOptions.length?"Sin campañas coincidentes.":"Sin necesidades confirmadas. Genera un requerimiento desde Planificación."}</p>}</div>
     <div className="supplyPager"><small>{campaignMatches.length} campañas · {cp+1}/{campaignPages}</small><button type="button" disabled={cp===0} onClick={()=>setCampaignPage(cp-1)}>Anterior</button><button type="button" disabled={cp+1>=campaignPages} onClick={()=>setCampaignPage(cp+1)}>Siguiente</button></div>
    </>:<>
     <header className="supplySelection"><div><h2>{currentCampaign?.name||"Campaña seleccionada"}</h2><small>{currentCampaign?.client||"Sin requerimientos confirmados"}{currentCampaign?" · "+currentCampaign.sites.size+" instalaciones":""}</small></div><button type="button" className="supplySecondary" disabled={saving} onClick={()=>openCampaign("")}>← Campañas</button></header>
     <div className="supplyMetrics"><div><small>Productos requeridos</small><b>{needRows.length}</b></div><div><small>Productos por comprar</small><b>{balanceReady?pendingRows.length:"—"}</b></div><div><small>Compra neta estimada</small><b>{balanceReady?money(pendingNet):"—"}</b></div></div>
     <div className="supplyStatus" role="status"><span>{balanceLoading?"Consultando stock y compromisos…":balanceError?balanceError:balanceReady?"Stock libre verificado · OC pendientes separadas de la existencia.":"Preparando consulta de existencias…"}</span><button type="button" className="supplySecondary" disabled={balanceLoading||saving} onClick={()=>{clearNeedSelection();setBalanceVersion(v=>v+1)}}>Actualizar</button></div>
-    <div className="supplyToolbar"><label>Buscar material<input value={materialQuery} onChange={e=>{setMaterialQuery(e.target.value);setMaterialPage(0)}} placeholder="Producto, familia o presentación"/></label><button type="button" className="supplySecondary" disabled={saving||!balanceReady||!pendingRows.length} onClick={usePending}>Seleccionar todos los pendientes</button></div>
+    <div className="supplyToolbar"><DispatchContextSearch records={pendingRows.map(materialSearchContext)} tags={materialTags} query={materialQuery} onTags={v=>{setMaterialTags(v);setMaterialPage(0)}} onQuery={v=>{setMaterialQuery(v);setMaterialPage(0)}} placeholder="Producto, familia o presentación"/><button type="button" className="supplySecondary" disabled={saving||!balanceReady||!pendingRows.length} onClick={usePending}>Seleccionar todos los pendientes</button></div>
     <div className="supplyList" aria-label="Necesidades de abastecimiento">
      <div className="supplyNeedHead"><span>Producto</span><span>Necesidad</span><span>Guías / stock / OC</span><span>Comprar</span><span>Acción</span></div>
      {visibleMaterials.slice(mp*10,(mp+1)*10).map(r=>{const chosen=Number(selectedQty[r.material_id]||0)>0,open=expanded===r.material_id;return <article key={r.material_id} className="supplyNeedItem"><div className="supplyNeedRow"><span className="supplyProduct"><b>{r.name}</b><small>{[r.family,r.presentation,r.unit].filter(Boolean).join(" · ")}</small>{<small>{chosen?`${selectedQty[r.material_id]} solicitadas · `:""}{suppliers.find(s=>s.id===supplierFor(r.material_id))?.legal_name||"Sin proveedor primario"}</small>}</span><span><small className="supplyMobileLabel">Necesidad</small><b>{r.required}</b></span><span className="supplyCoverage"><small>Guías: {r.covered??"—"} · Stock: {r.available??"—"} · OC: {r.incoming??"—"}</small></span><span><small className="supplyMobileLabel">Comprar</small><b>{balanceReady?r.pending:"—"}</b></span><div className="supplyRowActions"><label className="supplyCheck"><input type="checkbox" aria-label={"Seleccionar "+r.name} disabled={saving||!balanceReady||r.pending<=0} checked={chosen} onChange={e=>{setSelectedQty(x=>({...x,[r.material_id]:e.target.checked?r.pending:0}));if(e.target.checked){setSelectedPrice(x=>({...x,[r.material_id]:x[r.material_id]??r.price}));setExpanded(r.material_id)}}}/> <span>Elegir</span></label><button type="button" className="supplySecondary" aria-expanded={open} disabled={saving||!balanceReady||r.pending<=0} onClick={()=>setExpanded(open?"":r.material_id)}>{open?"Cerrar":"Editar"}</button></div></div>

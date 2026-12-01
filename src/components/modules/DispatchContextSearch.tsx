@@ -1,7 +1,7 @@
 "use client";
 import {useId,useState} from "react";
 import {dispatchContextOptions,sameDispatchTag,type DispatchContextRecord,type DispatchTag} from "@/lib/dispatch-search";
-const names={campaign:"Campaña",client:"Cliente",contract:"Contrato",installation:"Instalación",region:"Región",guide:"Guía",route:"Ruta",material:"Producto",family:"Familia",supplier:"Proveedor"};
+const names={campaign:"Campaña",client:"Cliente",contract:"Contrato",installation:"Instalación",region:"Región",guide:"Guía",route:"Ruta",material:"Producto",family:"Familia",supplier:"Proveedor",city:"Ciudad",status:"Estado",order:"OC",invoice:"Factura"};
 export default function DispatchContextSearch({records,tags,query,onTags,onQuery,placeholder="Campaña, cliente, instalación o guía",scopeLabel="Buscar registros de esta etapa"}:{records:DispatchContextRecord[];tags:DispatchTag[];query:string;onTags:(v:DispatchTag[])=>void;onQuery:(v:string)=>void;placeholder?:string;scopeLabel?:string}){
  const uid=useId(),[focused,setFocused]=useState(false),[cursor,setCursor]=useState(-1);
  const options=dispatchContextOptions(records,tags,query),open=focused&&options.length>0;

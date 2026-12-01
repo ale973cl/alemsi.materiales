@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {registerInventoryCount} from "@/app/inventory-actions";
+import DispatchContextSearch from "./DispatchContextSearch";
+import {materialSearchContext,matchesDispatchContext,type DispatchTag} from "@/lib/dispatch-search";
 
 const norm=(v:any)=>String(v||"").toLocaleLowerCase("es-CL");
 const qty=(n:number)=>new Intl.NumberFormat("es-CL",{maximumFractionDigits:2}).format(n||0);
@@ -10,7 +12,7 @@ export default function InventoryModule({role,onOpenMaterials}:{role:string;onOp
  const [materials,setMaterials]=useState<any[]>([]);
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [movements,setMovements]=useState<any[]>([]);
- const [search,setSearch]=useState("");
+ const [search,setSearch]=useState(""),[tags,setTags]=useState<DispatchTag[]>([]);
  const [selectedId,setSelectedId]=useState<string|null>(null);
  const [countMode,setCountMode]=useState(false);
  const [physicalInput,setPhysicalInput]=useState("");
@@ -48,7 +50,7 @@ export default function InventoryModule({role,onOpenMaterials}:{role:string;onOp
   const stock=Number(m.stock||0),res=Math.max(0,Number(reserved[m.id]||0));
   return {...m,stock,reserved:res,available:Number(m.available??(stock-res))};
  }),[materials,reserved]);
- const rows=useMemo(()=>allRows.filter(m=>!search||norm(String(m.name||"")+" "+String(m.family||"")+" "+String(m.presentation||"")+" "+String(m.supplier_code||"")).includes(norm(search))),[allRows,search]);
+ const rows=useMemo(()=>allRows.filter(m=>matchesDispatchContext(materialSearchContext(m),tags,search)),[allRows,search,tags]);
  const selected=allRows.find(m=>m.id===selectedId)||null;
  const entries=useMemo(()=>movements.filter(x=>Number(x.signed_quantity)>0).reduce((a,x)=>a+Number(x.signed_quantity),0),[movements]);
  const outputs=useMemo(()=>Math.abs(movements.filter(x=>Number(x.signed_quantity)<0).reduce((a,x)=>a+Number(x.signed_quantity),0)),[movements]);
@@ -84,7 +86,7 @@ export default function InventoryModule({role,onOpenMaterials}:{role:string;onOp
  return <section className="panel inventory">
   <div className="inventoryHead"><div><h2>Inventario de bodega</h2><p>Existencias, reservas y movimientos por material.</p>{onOpenMaterials&&<button type="button" className="inventoryMasterAccess" onClick={onOpenMaterials}>Administrar maestro de materiales →</button>}</div><span className="catalogCount">{rows.filter(x=>x.stock>0).length} materiales con stock</span></div>
   <div className="inventorySummary"><span><small>Saldo Kardex</small><b>{qty(rows.reduce((a,x)=>a+x.stock,0))}</b></span><span><small>Reservado</small><b>{qty(rows.reduce((a,x)=>a+x.reserved,0))}</b></span><span><small>Disponible</small><b>{qty(rows.reduce((a,x)=>a+x.available,0))}</b></span></div>
-  <input className="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar material, código, familia o presentación"/>
+  <DispatchContextSearch records={allRows.map(materialSearchContext)} tags={tags} query={search} onTags={setTags} onQuery={setSearch} placeholder="Material, código, familia o presentación"/>
   {message&&<p className="note"><b>{message}</b></p>}
   {loading?<div className="empty"><b>Cargando inventario…</b></div>:<div className="stockList">{rows.map(m=><article key={m.id} className="stock"><button type="button" className="stockHead inventoryStockCompact" onClick={()=>{setSelectedId(m.id);setCountMode(false);setMessage("")}}><span><b>{m.name}</b><small>{m.supplier_code||"Sin código"} · {m.presentation||m.unit||"Sin presentación"}</small></span><span><small>Stock</small><b>{qty(m.stock)}</b></span><span><small>Reservado</small><b>{qty(m.reserved)}</b></span><span className={m.available<0?"negative":""}><small>Disponible</small><b>{qty(m.available)}</b></span><strong>Kardex →</strong></button></article>)}</div>}
  </section>;
