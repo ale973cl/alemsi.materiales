@@ -244,3 +244,5 @@
 - Pendiente: persistencia transaccional, migración conciliada de stock/precios, integración de conversiones con cada RPC y finanzas reales, guardado de máximos y prueba autenticada. Base activa sin tablas AC mensuales; segundo proyecto inactivo. No se aplica ninguna migración.
 
 - Añadida consulta de entregas efectivas por instalación y período en Control económico existente, solo lectura, precios vigentes referenciales y confirmación explícita del período de la asignación. No activa el motor AC ni bloquea entregas por presupuesto; no guarda presupuestos nuevos.
+
+- Guardado masivo piloto: RPC transaccional en supabase/setup/guide-batch-profile-pilot.sql (no aplicada), reutiliza perfil existente, evidencia de folios, idempotencia, rollback y configuración QA en base_data. Acción bloqueada salvo Preview con ref aislado explícito distinto del proyecto activo; las cantidades se conservan en la unidad comercial antigua y los ajustes de rollos son metadata QA no operativa. Prueba PGlite con doble de la RPC de perfiles. Sin migración ni escrituras reales.
