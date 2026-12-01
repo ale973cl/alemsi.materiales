@@ -230,3 +230,7 @@
 7. **Roles y navegación:** 7 roles oficiales; cada uno ve solo sus módulos autorizados.
 8. **Login:** correo funciona siempre; alias de rol se resuelve dinámicamente solo con exactamente un usuario activo y nunca sustituye Supabase Auth.
 9. **Enlaces compartidos:** metadata público identifica el sistema como `ALEMSI Materiales`, ERP de gestión de materiales y abastecimiento; no debe presentarse como demo.
+
+## Simulación de configuración desde guía — 2026-11-30
+- Integrada en la matriz por instalación, con OCR Gemini explícitamente desactivado (`GUIDE_OCR_ENABLED=false`). JSON de salida OCR simulado o fixture basado en catálogo, sin llamadas de red ni escrituras. Reconoce meses inclusivos, bloquea rangos ambiguos y coincidencias no exactas, conserva cantidades originales y calcula promedios y netos con precios vigentes.
+- No guarda máximos ni histórico ni modifica inventario. La futura conexión OCR real y persistencia aprobada requieren pruebas autenticadas en base aislada y control de folios. No se aplica ninguna migración.
