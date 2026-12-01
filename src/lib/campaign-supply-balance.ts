@@ -10,3 +10,13 @@ export const deliveredState=(status:string)=>DELIVERY_FINAL.has(status);
 export function campaignReference(row:{campaign_id?:string|null;observations?:string|null},campaignId:string){
  return row.campaign_id?row.campaign_id===campaignId:String(row.observations||"").includes("CAMPAÑA:"+campaignId);
 }
+
+/** Primary vendor is the existing master association, never an arbitrary supplier. */
+export function primarySupplierIds(links:{material_id:string;supplier_id:string;priority:number|null}[],activeIds:ReadonlySet<string>):Record<string,string>{
+ const candidates=new Map<string,Set<string>>();
+ for(const row of links){if(row.priority!==1||!activeIds.has(row.supplier_id))continue;const ids=candidates.get(row.material_id)||new Set<string>();ids.add(row.supplier_id);candidates.set(row.material_id,ids);}
+ return Object.fromEntries([...candidates].filter(([,ids])=>ids.size===1).map(([id,ids])=>[id,[...ids][0]]));
+}
+export function selectedSupplierForMaterial(materialId:string,overrides:Record<string,string>,defaults:Record<string,string>):string{
+ return overrides[materialId]??defaults[materialId]??"";
+}

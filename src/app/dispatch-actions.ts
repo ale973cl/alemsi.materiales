@@ -42,7 +42,6 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
   ]);
   if(movementError||dispatchReadError||movementCount!==movements?.length||dispatchCount!==dispatches?.length)throw Error("Consulta de inventario incompleta");
   const {stock,reserved:committed}=inventoryBalance(movements||[],dispatches||[]);
-  for(const d of dispatches||[]){if(!PRE_OUTPUT.includes((d as any).status))continue;for(const l of (d as any).dispatch_lines||[]){const id=String(l.material_id);committed.set(id,(committed.get(id)||0)+Number(l.required_qty||0));}}
   const already=new Map<string,number>();const marker=`CAMPAÑA:${survey.campaign_id}`;
   for(const d of dispatches||[]){if(String((d as any).installation_id)!==String(survey.installation_id)||((d as any).campaign_id?String((d as any).campaign_id)!==String(survey.campaign_id):!String((d as any).observations||"").includes(marker)))continue;for(const l of (d as any).dispatch_lines||[]){const id=String(l.material_id);already.set(id,(already.get(id)||0)+coveredCampaignQuantity(String((d as any).status),l.required_qty,l.delivered_qty));}}
 
