@@ -238,3 +238,7 @@
 ## Unidades comerciales cerradas — 2026-12-01
 - Regla conservadora: productos se compran, cuentan, reciben y despachan en unidades comerciales enteras; servicios y promedios de planificación mantienen su lógica. No se reescala stock ni se deduce automáticamente el contenido de envases. La preparación limita a unidades completas y mantiene necesidades fraccionarias pendientes de revisión. Se bloquea ajuste ordinario de Kardex con saldo histórico fraccionario.
 - Validaciones de aplicación; faltan restricciones SQL para RPC directas, auditoría de unidades de fichas existentes, conversiones documentales y distribución discreta de períodos. No aplicar migraciones o modificar datos reales sin autorización.
+
+## Circuito de prueba de papelería y guías masivas — 2026-12-01
+- Motor puro de conversión de papelería, con factor explícito, unidad por instalación, distribución física entera, stock y comparación económica. No cambia unidades existentes ni las RPC operativas. Simulador de matriz acepta hasta 100 guías JSON, detecta conflictos, permite elegir equivalencias y presupuestos de prueba y descargar propuesta conciliada. No consume Gemini ni guarda en base real.
+- Pendiente: persistencia transaccional, migración conciliada de stock/precios, integración de conversiones con cada RPC y finanzas reales, guardado de máximos y prueba autenticada. Base activa sin tablas AC mensuales; segundo proyecto inactivo. No se aplica ninguna migración.
