@@ -242,3 +242,5 @@
 ## Circuito de prueba de papelería y guías masivas — 2026-12-01
 - Motor puro de conversión de papelería, con factor explícito, unidad por instalación, distribución física entera, stock y comparación económica. No cambia unidades existentes ni las RPC operativas. Simulador de matriz acepta hasta 100 guías JSON, detecta conflictos, permite elegir equivalencias y presupuestos de prueba y descargar propuesta conciliada. No consume Gemini ni guarda en base real.
 - Pendiente: persistencia transaccional, migración conciliada de stock/precios, integración de conversiones con cada RPC y finanzas reales, guardado de máximos y prueba autenticada. Base activa sin tablas AC mensuales; segundo proyecto inactivo. No se aplica ninguna migración.
+
+- Añadida consulta de entregas efectivas por instalación y período en Control económico existente, solo lectura, precios vigentes referenciales y confirmación explícita del período de la asignación. No activa el motor AC ni bloquea entregas por presupuesto; no guarda presupuestos nuevos.

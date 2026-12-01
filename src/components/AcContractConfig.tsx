@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {monthRange,buildBudgetCurve,pasteExcelCurve} from "@/lib/ac-economic-engine";
+import InstallationDeliveryReconciliation from "@/components/InstallationDeliveryReconciliation";
 type Month={mes:string;techo_neto_clp:number};
 type Template={id:string;nombre:string;tipo:string;montos_neto_clp:number[]};
 export default function AcContractConfig({contractId}:{contractId:string}){
@@ -21,6 +22,7 @@ export default function AcContractConfig({contractId}:{contractId:string}){
  }catch(e:any){return e.message}};
  return <div className="acContractConfig">
   <p>Configuración independiente por contrato. Sin presupuesto, los procesos de materiales siguen disponibles.</p>
+  <InstallationDeliveryReconciliation key={contractId} contractId={contractId}/>
   {loading?<p role="status">Cargando configuración…</p>:!available?<p role="status">{message||"Sin control presupuestario"}</p>:<>
    <strong>{active?"Control económico activo":"Sin control presupuestario"}</strong>
    <div className="acExistingMonths">{existing.map(m=><span key={m.mes}>{m.mes}: {new Intl.NumberFormat("es-CL").format(m.techo_neto_clp)}</span>)}</div>

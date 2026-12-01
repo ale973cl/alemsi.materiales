@@ -1,0 +1,13 @@
+"use client";
+import {useState} from "react";
+import {loadInstallationDeliveryReport} from "@/app/installation-delivery-report-actions";
+import {compareInstallationBudget} from "@/lib/paper-unit-circuit";
+type Result=Awaited<ReturnType<typeof loadInstallationDeliveryReport>>;
+const money=(v:number|null)=>v===null?"Sin dato":new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(v);
+export default function InstallationDeliveryReconciliation({contractId}:{contractId:string}){
+ const [from,setFrom]=useState(""),[to,setTo]=useState(""),[result,setResult]=useState<Result|null>(null),[busy,setBusy]=useState(false),[confirmed,setConfirmed]=useState(false);
+ async function load(){setBusy(true);setConfirmed(false);setResult(null);try{setResult(await loadInstallationDeliveryReport(contractId,from,to));}catch{setResult({ok:false,error:"No se pudo consultar el informe."});}finally{setBusy(false);}}
+ return <section className="acContractConfig"><h3>Entregas por instalación</h3><div className="acConfigGrid"><label>Desde<input type="month" value={from} onChange={e=>{setFrom(e.target.value);setResult(null);setConfirmed(false)}}/></label><label>Hasta<input type="month" value={to} onChange={e=>{setTo(e.target.value);setResult(null);setConfirmed(false)}}/></label><button type="button" disabled={busy||!from||!to||from>to} onClick={()=>void load()}>{busy?"Consultando…":"Consultar entregas"}</button></div>
+ {result&&!result.ok&&<p role="alert">{result.error}</p>}{result?.ok&&<><p>Valores netos referenciales al precio vigente del maestro; no equivalen al costo histórico. La distribución presupuestaria existente no especifica su período.</p><label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Confirmo que la asignación presupuestaria registrada corresponde exactamente al período consultado.</label><div className="materialBudgetRows">{result.rows.map(r=>{const b=compareInstallationBudget(confirmed?r.allocation:null,r.deliveredReferenceNet,null);return <article className="materialBudgetRow" key={r.installationId}><div><b>{r.installationName}</b><small>{r.guideCount} guías · {r.lines} líneas entregadas{r.undated?" · Guías sin fecha: "+r.undated:""}{r.missingPrices?" · Líneas sin valor válido: "+r.missingPrices:""}</small></div><div><small>Asignación neta registrada</small><strong>{money(r.allocation)}</strong></div><div><small>Entregado neto referencial</small><strong>{money(r.deliveredReferenceNet)}</strong></div><div><small>Saldo del período</small><strong>{money(b.balance)}</strong>{b.overBudget&&<b role="alert">Exceso</b>}</div></article>})}</div></>}
+ </section>;
+}

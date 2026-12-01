@@ -53,6 +53,7 @@ export type GuideBatchSite={id:string;name:string};
 export type SitePaperProfile=PaperProfile&{siteId:string};
 export function reconcileGuideBatch(raw:unknown,sites:GuideBatchSite[],catalog:GuideMaterial[],profiles:SitePaperProfile[],budgets:Record<string,number|null>={}){
  if(!Array.isArray(raw)||!raw.length||raw.length>100)throw Error("Selecciona entre 1 y 100 guías");
+ const factors=new Map<string,number>();for(const p of profiles){if(factors.has(p.materialId)&&factors.get(p.materialId)!==p.rollsPerPack)throw Error("Un material no puede tener diferentes cantidades de rollos por pack según instalación");factors.set(p.materialId,p.rollsPerPack);}
  const errors:string[]=[],seen=new Set<string>(),groups=new Map<string,{siteId:string;siteName:string;material:GuideMaterial;quantity:number;months:number;period:string;folios:string[];profile?:PaperProfile;price:number|null}>();
  for(const item of raw){
   const d=parseGuideFixture(item),siteMatches=sites.filter(s=>fold(s.name)===fold(d.instalacion));
