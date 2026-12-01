@@ -29,7 +29,7 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
 
   const { data: installations, error: installationError } = await supabase
     .from("installations")
-    .select("id,contract_id,region,contracts!inner(id,client_id,active)")
+    .select("id,name,contract_id,region,contracts!inner(id,client_id,active)")
     .in("id", installationIds)
     .eq("active", true)
     .eq("contracts.active", true);
@@ -68,7 +68,7 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   };
 
   const {data:campaignId,error}=await supabase.rpc("create_monthly_campaign_v1",{p_label:label,p_installations:installationIds});
-  if(error||!campaignId)return {ok:false,message:error?.message||"No se pudo crear la campaña mensual. No se guardaron registros parciales."};
+  if(error||!campaignId){let message=error?.message||"No se pudo crear la campaña mensual. No se guardaron registros parciales.";for(const site of installations)message=message.replaceAll(site.id,site.name||"Instalación seleccionada");return {ok:false,message};}
   revalidatePath("/");
   return {ok:true,message:"Campaña creada correctamente con " + installations.length + " instalaciones. "+(mode==="direct"?"Requerimientos enviados al consolidado.":"Programación congelada para levantamiento.")};
 }

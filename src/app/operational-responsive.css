@@ -54,3 +54,19 @@
  .simpleApp .modalHead{flex-wrap:wrap;min-width:0}
  .simpleApp .modalHead>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
 }
+
+.simpleApp .matrixSiteSearch{flex-basis:100%;min-width:0;max-width:100%}
+@media(max-width:760px){
+ .simpleApp .surveyCampaignQuickList,.simpleApp .surveyInstallationCompactList,.simpleApp .campaignInstallationRows{max-height:none!important;overflow:visible!important;min-width:0}
+ .simpleApp .contractIndexRow,.simpleApp .contractInstallationRow,.simpleApp .campaignAdminLine,.simpleApp .receiptMatches button,.simpleApp .receivedInvoiceRow{display:grid!important;grid-template-columns:minmax(0,1fr)!important;min-width:0;gap:5px!important}
+ .simpleApp .contractIndexRow.head{display:none!important}
+ .simpleApp .contractIndexRow>*,.simpleApp .contractInstallationRow>*,.simpleApp .campaignAdminLine>*,.simpleApp .receivedInvoiceRow>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .simpleApp .contractDedicatedActions,.simpleApp .receiptModeActions,.simpleApp .receiptActions{display:flex!important;flex-wrap:wrap!important;gap:6px!important;min-width:0}
+ .simpleApp .contractDedicatedActions>*,.simpleApp .receiptModeActions>*,.simpleApp .receiptActions>*{flex:1 1 130px;min-width:0;max-width:100%}
+ .simpleApp .financeMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .simpleApp .financeClientRow{grid-template-columns:minmax(0,1fr) minmax(0,100px)!important}
+ .simpleApp .financeClientRow>span:last-child{grid-column:1/-1;text-align:right}
+ .simpleApp .matrixSiteNav select{width:100%!important;max-width:100%;min-width:0}
+ .simpleApp .receiptExtracted label{display:grid!important;gap:4px;flex:1 1 140px;min-width:0}
+ .simpleApp .receiptExtracted input,.simpleApp .receiptExtracted select{width:100%!important;min-width:0}
+}

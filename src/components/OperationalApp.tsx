@@ -27,6 +27,8 @@ import CampaignPendingModule from "@/components/modules/CampaignPendingModule";
 import ConnectedReceiptModule from "@/components/modules/ConnectedReceiptModule";
 import SurveyLinkControl from "@/components/modules/SurveyLinkControl";
 import InventoryModule from "@/components/modules/InventoryModule";
+import DispatchContextSearch from "@/components/modules/DispatchContextSearch";
+import {contextTag,installationSearchContext,matchesDispatchContext,type DispatchTag,type DispatchContextRecord} from "@/lib/dispatch-search";
 import MaterialsCatalogModule from "@/components/modules/MaterialsCatalogModule";
 type MasterMaterialRow=MaterialCatalogRow&{active?:boolean};type MasterClientGroup=ClientInstallationGroup&{active?:boolean};
 type Props={initialTab?:string;profile:any;homeInsights:HomeInsights;budgetReport:BudgetReport|null;summary:Record<"clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"financePending"|"emailPending",number|null>;campaigns:any[];activeCampaigns:any[];consolidatedSurveys:any[];orders:any[];dispatches:any[];audit:any[];materialCatalog:MaterialCatalogRow[];materialCatalogSourceCount:number;materialCatalogError?:string|null;masterMaterialCatalog:MasterMaterialRow[];clientInstallations:ClientInstallationGroup[];masterClientInstallations:MasterClientGroup[];users:UserProfileRow[]};
@@ -89,10 +91,12 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
 }
 function Empty(){return <div className="empty"><b>Sin registros disponibles</b><span>El módulo está conectado y respetará los permisos RLS del usuario.</span></div>}
 function SurveyCampaignSelector({campaigns,surveys,selectedCampaignId,selectedInstallationId,onOpen,onBack,onNextNeed}:{campaigns:any[];surveys:any[];selectedCampaignId:string;selectedInstallationId:string;onOpen:(campaignId:string,installationId?:string)=>void;onBack:()=>void;onNextNeed:()=>void}){
- const [region,setRegion]=useState("");
+ const [tags,setTags]=useState<DispatchTag[]>([]),[query,setQuery]=useState("");
+ const context=(c:any,item?:any):DispatchContextRecord=>{const i=item?.installations||{},k=i.contracts||{},cl=k.clients||{},r=installationSearchContext({...i,id:item?.installation_id||i.id},k,cl);return{text:parseCampaignLabel(c.label).name+" "+r.text,tags:[...contextTag("campaign",c.id,parseCampaignLabel(c.label).name),...r.tags]}};
+ const records=(c:any):DispatchContextRecord[]=>(c.campaign_installations||[]).length?c.campaign_installations.map((i:any)=>context(c,i)):[context(c)];
  const selected=campaigns.find(c=>c.id===selectedCampaignId)||null;
  if(!selected){
-  return <section className="panel surveyCampaignSelector"><div className="catalogIntro"><div><h2>Levantamientos</h2><p>Abre una campaña para ver sus instalaciones. El conteo se realiza en una pantalla independiente.</p></div></div><div className="surveyCampaignQuickList" role="region" aria-label="Campañas disponibles" tabIndex={0} style={{maxHeight:"min(60dvh,620px)",overflowY:"auto",overscrollBehavior:"contain"}}>{campaigns.map(c=>{const rows=c.campaign_installations||[],done=rows.filter((x:any)=>x.status==="Completada"||surveys.some((s:any)=>s.campaign_id===c.id&&s.installation_id===x.installation_id)).length;return <button type="button" key={c.id} onClick={()=>onOpen(c.id)}><span><b>{parseCampaignLabel(c.label).name}</b><small>{done}/{rows.length} instalaciones completadas</small></span><strong>Abrir →</strong></button>})}{!campaigns.length&&<Empty/>}</div></section>;
+  return <section className="panel surveyCampaignSelector"><div className="catalogIntro"><div><h2>Levantamientos</h2><p>Abre una campaña para ver sus instalaciones. El conteo se realiza en una pantalla independiente.</p></div></div><DispatchContextSearch records={campaigns.flatMap(records)} tags={tags} query={query} onTags={setTags} onQuery={setQuery} placeholder="Campaña, cliente o instalación"/><div className="surveyCampaignQuickList" role="region" aria-label="Campañas disponibles" tabIndex={0} style={{maxHeight:"min(60dvh,620px)",overflowY:"auto",overscrollBehavior:"contain"}}>{campaigns.filter(c=>records(c).some(r=>matchesDispatchContext(r,tags,query))).map(c=>{const rows=c.campaign_installations||[],done=rows.filter((x:any)=>x.status==="Completada"||surveys.some((s:any)=>s.campaign_id===c.id&&s.installation_id===x.installation_id)).length;return <button type="button" key={c.id} onClick={()=>{setTags([]);setQuery("");onOpen(c.id)}}><span><b>{parseCampaignLabel(c.label).name}</b><small>{done}/{rows.length} instalaciones completadas</small></span><strong>Abrir →</strong></button>})}{!campaigns.length&&<Empty/>}</div></section>;
  }
  const installations=selected.campaign_installations||[];
  const selectedRow=installations.find((x:any)=>x.installation_id===selectedInstallationId)||null;
@@ -106,10 +110,10 @@ function SurveyCampaignSelector({campaigns,surveys,selectedCampaignId,selectedIn
   </section>;
  }
  const regions=[...new Set(installations.map((x:any)=>x.installations?.region).filter(Boolean))].sort() as string[];
- const visible=region?installations.filter((x:any)=>x.installations?.region===region):installations;
+ const visible=installations.filter((x:any)=>matchesDispatchContext(context(selected,x),tags,query));
  return <section className="panel surveyCampaignSelector">
   <div className="catalogIntro"><div><button type="button" className="simpleBack" onClick={()=>onOpen("")}>← Campañas</button><h2>{parseCampaignLabel(selected.label).name}</h2><p>Selecciona una instalación. El conteo se abrirá en una pantalla independiente.</p></div></div>
-  <div className="surveyCampaignFilters"><label>Región<select value={region} onChange={e=>setRegion(e.target.value)}><option value="">Todas</option>{regions.map(x=><option key={x}>{x}</option>)}</select></label></div>
+  <DispatchContextSearch records={records(selected)} tags={tags} query={query} onTags={setTags} onQuery={setQuery} placeholder="Cliente, instalación, ciudad o región"/>
   <div className="surveyInstallationCompactList" role="region" aria-label="Instalaciones de la campaña" tabIndex={0} style={{maxHeight:"min(60dvh,620px)",overflowY:"auto",overscrollBehavior:"contain"}}>{visible.map((item:any)=>{const saved=surveys.find((s:any)=>s.campaign_id===selected.id&&s.installation_id===item.installation_id),completed=item.status==="Completada"||Boolean(saved);return <div className="surveyInstallationCompactRow" key={item.installation_id}><span><b>{item.installations?.name||"Instalación"}</b><small>{item.installations?.contracts?.clients?.legal_name||"Cliente"} · {item.installations?.contracts?.name||"Contrato"}</small></span><span><small>{[item.installations?.commune,item.installations?.city,item.installations?.region].filter(Boolean).join(" · ")}</small></span><span className={"statePill "+(completed?"st-done":"st-available")}>{completed?"Completada":"Pendiente"}</span><button type="button" onClick={()=>onOpen(selected.id,item.installation_id)}>{completed?"Ver / editar →":"Abrir levantamiento →"}</button></div>})}{!visible.length&&<Empty/>}</div>
  </section>;
 }

@@ -260,3 +260,5 @@
 
 ## Consistencia visual transversal — 2026-12-01
 - Reutilizado DispatchContextSearch en creación/listado de campañas, consolidado de preparación, abastecimiento, inventario, proveedores y clientes. Búsqueda por etiquetas y texto sobre registros existentes. Preparación muestra lista paginada y detalle desplegable por material en móvil, matriz en escritorio. Capa responsive final compartida corrige anchos de formularios, controles y acciones; se conserva navegación, datos y circuitos. Pendiente validación visual autenticada real y homogeneizar restantes buscadores específicos de recepción/finanzas/matriz contractual.
+
+- Extendido buscador compartido a recepción por OC, historial de documentos, expedientes financieros, configuración contractual y levantamientos. Búsqueda específica de instalación dentro de la matriz se mantiene como control de navegación plegable, no como segundo filtro visible. Mensajes de campaña sustituyen UUID por nombre de instalación. CSS común para formularios y listas adicionales. No se modifica lógica financiera/operativa ni datos.

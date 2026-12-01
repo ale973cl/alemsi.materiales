@@ -1,4 +1,6 @@
 "use client";
+import DispatchContextSearch from "./DispatchContextSearch";
+import {contextTag,matchesDispatchContext,type DispatchTag,type DispatchContextRecord} from "@/lib/dispatch-search";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {closePurchaseOrderReceipt,registerPurchaseOrderReceipt} from "@/app/receipt-actions";
 import {reconcilePurchaseDocument} from "@/app/finance-purchase-actions";
@@ -19,7 +21,7 @@ const norm=(v?:string|null)=>(v||"").toLocaleLowerCase("es-CL").trim();
 const rut=(v?:string|null)=>(v||"").toUpperCase().replace(/[^0-9K]/g,"");
 export default function ConnectedReceiptModule({role}:{role:string}){
  const [receiptMode,setReceiptMode]=useState<"oc"|"sin-oc"|"recibidas">("oc"),[suppliers,setSuppliers]=useState<{id:string;legal_name:string;rut?:string|null}[]>([]),[materials,setMaterials]=useState<{id:string;name:string;unit?:string|null;presentation?:string|null}[]>([]),[invoiceFile,setInvoiceFile]=useState<File|null>(null);
- const [orders,setOrders]=useState<Order[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]),[selectedId,setSelectedId]=useState(""),[orderSearch,setOrderSearch]=useState(""),[historySearch,setHistorySearch]=useState("");
+ const [orders,setOrders]=useState<Order[]>([]),[receipts,setReceipts]=useState<Receipt[]>([]),[selectedId,setSelectedId]=useState(""),[orderSearch,setOrderSearch]=useState(""),[historySearch,setHistorySearch]=useState(""),[orderTags,setOrderTags]=useState<DispatchTag[]>([]),[historyTags,setHistoryTags]=useState<DispatchTag[]>([]);
  const [qty,setQty]=useState<Record<string,number>>({}),[prices,setPrices]=useState<Record<string,number>>({});
  const [documentType,setDocumentType]=useState("Factura"),[documentFolio,setDocumentFolio]=useState(""),[documentDate,setDocumentDate]=useState(""),[documentNet,setDocumentNet]=useState(0),[documentVat,setDocumentVat]=useState(0),[documentTotal,setDocumentTotal]=useState(0);
  const [shipping,setShipping]=useState("Incluido"),[freight,setFreight]=useState(0),[observation,setObservation]=useState(""),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[message,setMessage]=useState("");
@@ -34,7 +36,8 @@ export default function ConnectedReceiptModule({role}:{role:string}){
  const load=async()=>{setLoading(true);try{const response=await fetch("/api/receipts/context",{cache:"no-store"});const body=await response.json();if(!response.ok)throw new Error(body.error||"No se pudo cargar Recepción");setOrders(body.orders||[]);setReceipts(body.receipts||[]);setSuppliers(body.suppliers||[]);setMaterials(body.materials||[]);setReceiptConfirmation(body.receipt_confirmation||{enabled:false,reason:"No se pudo comprobar que la base de pruebas sea segura para confirmar inventario."})}catch(error:any){setMessage(error?.message||"No se pudo cargar Recepción")}finally{setLoading(false)}};
  useEffect(()=>{void load()},[]);
  const receivable=useMemo(()=>orders.filter(order=>order.order_type!=="Cotización"&&!isClosedPurchaseOrder(order.status)&&!isCancelledPurchaseOrder(order.status)&&(order.purchase_order_lines||[]).some(line=>line.line_type!=="Servicio"&&Number(line.pending_qty)>0)),[orders]);
- const matches=useMemo(()=>{const q=norm(orderSearch);if(!q)return receivable.slice(0,6);return receivable.filter(o=>norm(`${o.order_number} ${o.suppliers?.legal_name} ${o.status}`).includes(q)).slice(0,30)},[receivable,orderSearch]);
+ const orderContext=(o:Order):DispatchContextRecord=>({text:[o.order_number,o.suppliers?.legal_name,o.suppliers?.rut,o.status].join(" "),tags:[...contextTag("order",o.id,o.order_number||"OC sin folio"),...contextTag("supplier",o.suppliers?.rut||o.suppliers?.legal_name,o.suppliers?.legal_name,o.suppliers?.rut),...contextTag("status",o.status,o.status)]});
+ const matches=receivable.filter(o=>matchesDispatchContext(orderContext(o),orderTags,orderSearch)).slice(0,orderSearch||orderTags.length?30:6);
  const initialOrderHandled=useRef(false);
  useEffect(()=>{
   if(initialOrderHandled.current||loading||orders.length===0)return;
@@ -47,7 +50,8 @@ export default function ConnectedReceiptModule({role}:{role:string}){
  },[loading,orders.length,receivable]);
  const selected=receivable.find(order=>order.id===selectedId)||null;const materialLines=(selected?.purchase_order_lines||[]).filter(line=>line.material_id&&Number(line.pending_qty)>0);
  const receivedForLine=(id:string)=>Number(qty[id]||0)+extraLines.filter(e=>e.target==="oc:"+id).reduce((n,e)=>n+Number(e.received_qty||0),0);
- const history=useMemo(()=>{const q=norm(historySearch);return receipts.filter(r=>{const o=orders.find(x=>x.id===r.purchase_order_id);return !q||norm(`${r.document_type} ${r.document_folio} ${o?.order_number} ${o?.suppliers?.legal_name}`).includes(q)}).slice(0,100)},[receipts,orders,historySearch]);
+ const receiptContext=(r:Receipt):DispatchContextRecord=>{const o=orders.find(x=>x.id===r.purchase_order_id),supplier=suppliers.find(x=>x.id===r.supplier_id),label=supplier?.legal_name||o?.suppliers?.legal_name;return {text:[r.document_type,r.document_folio,o?.order_number,label,r.reconciliation_status||r.status].join(" "),tags:[...contextTag("invoice",r.id,r.document_folio,r.document_type),...contextTag("order",o?.id,o?.order_number),...contextTag("supplier",supplier?.id||o?.suppliers?.rut||label,label),...contextTag("status",r.reconciliation_status||r.status,r.reconciliation_status||r.status)]}};
+ const history=receipts.filter(r=>matchesDispatchContext(receiptContext(r),historyTags,historySearch)).slice(0,100);
  useEffect(()=>{if(!selected){setQty({});setPrices({});return}const q:Record<string,number>={},p:Record<string,number>={};for(const line of materialLines){q[line.id]=0;p[line.id]=Number(line.unit_net_price||0)}setQty(q);setPrices(p);setDocumentType("Factura");setDocumentFolio("");setDocumentDate(new Date().toISOString().slice(0,10));const remainingNet=materialLines.reduce((sum,line)=>sum+Number(line.pending_qty||0)*Number(line.unit_net_price||0),0);setDocumentNet(Math.round(remainingNet));setDocumentVat(Math.round(remainingNet*.19));setDocumentTotal(Math.round(remainingNet*1.19));setInvoiceFile(null);setGeminiLines([]);setInvoiceRut(selected.suppliers?.rut||"");setMethod("");setReadReady(false);setPayment("Sin confirmar");setDays(0);setDue("");setExtraLines([]);setPendingDecision({});setShipping("Incluido");setFreight(0);setObservation("");setMessage("")},[selectedId]);
  const applyGemini=(data:ExtractedInvoice)=>{
   const invoiceLines=data.lines||[];
@@ -184,7 +188,7 @@ export default function ConnectedReceiptModule({role}:{role:string}){
   return <section className="panel receiptModule receiptDedicatedPage">
    <div className="receiptDedicatedHead"><div><button type="button" className="simpleBack" onClick={()=>setReceiptMode("oc")}>← Recepción</button><h2>Facturas y compras recepcionadas</h2><p>Documentos asociados a OC y compras excepcionales sin OC, con estado de cotejo e inventario.</p></div><span className="catalogCount">{receipts.length} documentos</span></div>
    {message&&<p className="note"><b>{message}</b></p>}
-   <div className="receiptHistoryHead"><input value={historySearch} onChange={e=>setHistorySearch(e.target.value)} placeholder="Buscar factura, OC o proveedor"/></div>
+   <DispatchContextSearch records={receipts.map(receiptContext)} tags={historyTags} query={historySearch} onTags={setHistoryTags} onQuery={setHistorySearch} placeholder="Factura, OC o proveedor"/>
    <div className="receivedInvoiceList">{history.length?history.map(receipt=>{const order=orders.find(o=>o.id===receipt.purchase_order_id),supplierName=order?.suppliers?.legal_name||suppliers.find(x=>x.id===receipt.supplier_id)?.legal_name||"Proveedor";return <article className="receivedInvoiceRow" key={receipt.id}><span><b>{receipt.document_type||"Documento"} {receipt.document_folio||"sin folio"}</b><small>{supplierName}</small></span><span><small>Orden asociada</small><b>{order?.order_number||"Sin OC"}</b></span><span><small>Fecha</small><b>{receipt.document_date||"—"}</b></span><span><small>Neto</small><b>{money(Number(receipt.document_net||0))}</b></span><span><small>Estado</small><b>{receipt.reconciliation_status||receipt.status}</b></span><div className="receiptActions">{!receipt.inventory_posted&&canReconcile&&<button type="button" onClick={()=>{setReconcileId(receipt.id);setReconcileText("")}}>Cotejar →</button>}{receipt.has_document&&<a className="btn" href={"/api/receipts/document?receipt_id="+receipt.id} target="_blank" rel="noopener noreferrer">Original</a>}<button type="button" onClick={()=>setExpandedReceipt(receipt.id)}>Detalle →</button></div></article>}):<div className="empty"><b>{historySearch?"Sin coincidencias":"Aún no hay documentos recepcionados"}</b></div>}</div>
   </section>;
  }
@@ -197,9 +201,9 @@ export default function ConnectedReceiptModule({role}:{role:string}){
   {message&&<p className="note"><b>{message}</b></p>}
   {loading?<div className="empty"><b>Cargando recepción…</b></div>:<>
    <div className="receiptSelector">
-    <label>Buscar orden de compra<input value={orderSearch} onChange={e=>setOrderSearch(e.target.value)} placeholder="N° de OC, proveedor o estado" disabled={!canReceive}/></label>
+    {canReceive&&<DispatchContextSearch records={receivable.map(orderContext)} tags={orderTags} query={orderSearch} onTags={setOrderTags} onQuery={setOrderSearch} placeholder="N° de OC, proveedor o estado"/>}
     {canReceive&&<div className="receiptMatches">{matches.length?matches.map(order=><button type="button" key={order.id} onClick={()=>{setSelectedId(order.id);setOrderSearch(order.order_number||"");setMessage("")}}><b>{order.order_number||"OC sin folio"}</b><span>{order.suppliers?.legal_name||"Proveedor"}</span><small>{order.status} · {money(Number(order.total_net||0))}</small><strong>Abrir →</strong></button>):<span className="receiptNoMatch">No existen OC abiertas con materiales pendientes para esa búsqueda.</span>}</div>}
-    {!orderSearch.trim()&&canReceive&&<small className="receiptHelp">Selecciona una OC disponible arriba o busca por número y proveedor. Las órdenes cerradas son solo de consulta.</small>}
+    {!orderSearch.trim()&&!orderTags.length&&canReceive&&<small className="receiptHelp">Selecciona una OC disponible arriba o busca por número y proveedor. Las órdenes cerradas son solo de consulta.</small>}
    </div>
   </>}
  </section>;
