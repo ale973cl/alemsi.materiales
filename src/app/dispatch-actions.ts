@@ -3,11 +3,11 @@
 import {headers} from "next/headers";
 import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
-import {coveredCampaignQuantity,legacyUnverifiedCredits} from "@/lib/campaign-dispatch-balance";
+import {coveredCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-balance";
 import {enqueueModuleEmail} from "@/lib/email-queue";
 import {formatInternalGuideNumber} from "@/lib/guide-number";
 
-const PRE_OUTPUT=["Borrador","Pendiente","En preparación","Listo para despacho"];
+
 
 async function ctx(roles:string[]){
   const supabase=await createClient();
@@ -36,14 +36,12 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
   const materialIds=[...new Set(lines.filter((l:any)=>Number(l.shortage_qty)>0).map((l:any)=>String(l.material_id)))];
   if(!materialIds.length)throw new Error("Esta instalación no tiene materiales pendientes de entrega");
 
-  const [{data:movements},{data:dispatches}]=await Promise.all([
-    supabase.from("inventory_movements").select("material_id,signed_quantity,movement_type,dispatch_line_id").in("material_id",materialIds),
-    supabase.from("dispatches").select("id,campaign_id,installation_id,status,observations,dispatch_lines(id,material_id,required_qty,delivered_qty,pending_qty)").neq("status","Anulado"),
+  const [{data:movements,error:movementError,count:movementCount},{data:dispatches,error:dispatchError,count:dispatchCount}]=await Promise.all([
+    supabase.from("inventory_movements").select("material_id,signed_quantity,movement_type,dispatch_line_id",{count:"exact"}).in("material_id",materialIds),
+    supabase.from("dispatches").select("id,campaign_id,installation_id,status,observations,dispatch_lines(id,material_id,required_qty,delivered_qty,pending_qty)",{count:"exact"}).neq("status","Anulado"),
   ]);
-  const stock=new Map<string,number>();for(const m of movements||[])stock.set(String((m as any).material_id),(stock.get(String((m as any).material_id))||0)+Number((m as any).signed_quantity||0));
-  const unverified=legacyUnverifiedCredits((movements||[]) as any[],new Set<string>((dispatches||[]).filter((d:any)=>d.status==="Entrega parcial").flatMap((d:any)=>(d.dispatch_lines||[]).filter((l:any)=>Number(l.pending_qty)>0).map((l:any)=>String(l.id)))));
-  for(const [id,q] of unverified)stock.set(id,(stock.get(id)||0)-q);
-  const committed=new Map<string,number>();
+  if(movementError||dispatchError||movementCount!==movements?.length||dispatchCount!==dispatches?.length)throw Error("Consulta de inventario incompleta");
+  const {stock,reserved:committed}=inventoryBalance(movements||[],dispatches||[]);
   for(const d of dispatches||[]){if(!PRE_OUTPUT.includes((d as any).status))continue;for(const l of (d as any).dispatch_lines||[]){const id=String(l.material_id);committed.set(id,(committed.get(id)||0)+Number(l.required_qty||0));}}
   const already=new Map<string,number>();const marker=`CAMPAÑA:${survey.campaign_id}`;
   for(const d of dispatches||[]){if(String((d as any).installation_id)!==String(survey.installation_id)||((d as any).campaign_id?String((d as any).campaign_id)!==String(survey.campaign_id):!String((d as any).observations||"").includes(marker)))continue;for(const l of (d as any).dispatch_lines||[]){const id=String(l.material_id);already.set(id,(already.get(id)||0)+coveredCampaignQuantity(String((d as any).status),l.required_qty,l.delivered_qty));}}

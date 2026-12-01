@@ -5,15 +5,36 @@
  * La diferencia queda visible como necesidad que debe resolverse,
  * no como compra/guía automática.
  */
-const DELIVERY_FINAL = new Set(["Entregado conforme","Entrega con observaciones","Entrega parcial","Entrega parcial regularizada","Rechazado/No entregado"]);
+export const DELIVERY_FINAL = new Set(["Entregado conforme","Entrega con observaciones","Entrega parcial","Entrega parcial regularizada","Rechazado/No entregado"]);
+export const preOutput=(status:string)=>["Borrador","Pendiente","En preparación","Preparado","Listo para despacho","Listo para ruta"].includes(status);
 export function coveredCampaignQuantity(status:string,required:unknown,delivered:unknown):number{
   const reserved=Math.max(0,Number(required)||0);
   const actual=Math.max(0,Number(delivered)||0);
-  return status==="Anulado"?0:DELIVERY_FINAL.has(status)?Math.min(reserved,actual):reserved;
+  return DELIVERY_FINAL.has(status)?Math.min(reserved,actual):preOutput(status)||status==="En tránsito"?reserved:0;
 }
 
 export function legacyUnverifiedCredits(movements:{dispatch_line_id?:string|null;material_id:string;movement_type?:string; signed_quantity:unknown}[],pendingLineIds:Set<string>){
  const byLine=new Map<string,{material:string;net:number}>();
  for(const m of movements){if(m.movement_type!=="adjustment"||!m.dispatch_line_id||!pendingLineIds.has(m.dispatch_line_id))continue;const r=byLine.get(m.dispatch_line_id)||{material:m.material_id,net:0};r.net+=Number(m.signed_quantity)||0;byLine.set(m.dispatch_line_id,r);}
  const result=new Map<string,number>();for(const r of byLine.values())result.set(r.material,(result.get(r.material)||0)+Math.max(r.net,0));return result;
+}
+
+/** The same Kardex and pre-output reservations feed stock, supply and dispatch. No second stock store. */
+export function inventoryBalance(movements:{material_id:string;signed_quantity:unknown;movement_type?:string;dispatch_line_id?:string|null}[],dispatches:{status:string;dispatch_lines?:{id?:string;material_id:string;required_qty:unknown;pending_qty?:unknown}[]|null}[]){
+ const ledger=new Map<string,number>(),reserved=new Map<string,number>();
+ for(const m of movements){const q=Number(m.signed_quantity);if(m.signed_quantity==null||!Number.isFinite(q))throw Error("Movimiento de inventario inválido");ledger.set(m.material_id,(ledger.get(m.material_id)||0)+q);}
+ const pending=new Set<string>();
+ for(const d of dispatches)for(const l of d.dispatch_lines||[]){
+  if(d.status==="Entrega parcial"&&Number(l.pending_qty)>0&&l.id)pending.add(l.id);
+  if(preOutput(d.status)){const q=Number(l.required_qty);if(!Number.isFinite(q)||q<0)throw Error("Reserva inválida");reserved.set(l.material_id,(reserved.get(l.material_id)||0)+q);}
+ }
+ const unverified=legacyUnverifiedCredits(movements,pending),stock=new Map(ledger);
+ for(const [id,q] of unverified)stock.set(id,(stock.get(id)||0)-q);
+ return{ledger,stock,reserved,unverified};
+}
+/** Guide for distribution is distinct from the internal picking document. */
+export function deliveryGuideAvailable(d:{status?:string|null;delivered_at?:string|null;recipient_signature?:string|null},routes:{status?:string|null;prepared_at?:string|null;prepared_by?:string|null}[]){
+ if(DELIVERY_FINAL.has(d.status||"")||d.status==="Entregado")return Boolean(d.delivered_at&&d.recipient_signature);
+ if(!["En preparación","Preparado","Listo para despacho","Listo para ruta","En tránsito"].includes(d.status||""))return false;
+ return routes.some(r=>["Preparada","En tránsito","Parcialmente entregada","Completada"].includes(r.status||"")&&Boolean(r.prepared_at&&r.prepared_by));
 }
