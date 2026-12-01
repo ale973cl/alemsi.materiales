@@ -54,14 +54,14 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
     for(const line of input.preparedLines||[]){
       const id=String(line.material_id||"");
       const qty=Number(line.quantity);
-      if(!id||chosen.has(id)||!Number.isFinite(qty)||qty<0)throw new Error("Cantidades preparadas inválidas o producto repetido");
+      if(!id||chosen.has(id)||!Number.isSafeInteger(qty)||qty<0)throw new Error("Prepara unidades comerciales completas, sin decimales ni productos repetidos");
       chosen.set(id,qty);
     }
     if([...chosen.keys()].some(id=>!materialIds.includes(id)))throw new Error("La preparación contiene un producto no autorizado por el levantamiento");
   }
   const alloc:{material_id:string;quantity:number}[]=[];let stillPending=0;
-  for(const l of lines){const id=String((l as any).material_id);const required=Math.max(Number((l as any).shortage_qty||0)-(already.get(id)||0),0);if(required<=0)continue;const available=Math.max((stock.get(id)||0)-(committed.get(id)||0),0);const capacity=Math.min(required,available);const quantity=manual?Number(chosen.get(id)||0):capacity;if(quantity>capacity)throw new Error("La cantidad preparada excede la necesidad o el stock disponible");if(quantity>0){alloc.push({material_id:id,quantity});committed.set(id,(committed.get(id)||0)+quantity);}stillPending+=Math.max(required-quantity,0);}
-  if(!alloc.length)throw new Error("No hay stock disponible para generar esta guía. La instalación queda pendiente de abastecimiento.");
+  for(const l of lines){const id=String((l as any).material_id);const required=Math.max(Number((l as any).shortage_qty||0)-(already.get(id)||0),0);if(required<=0)continue;const available=Math.max((stock.get(id)||0)-(committed.get(id)||0),0);const capacity=Math.floor(Math.min(required,available));const quantity=manual?Number(chosen.get(id)||0):capacity;if(quantity>capacity)throw new Error("La cantidad preparada excede la necesidad o el stock disponible");if(quantity>0){alloc.push({material_id:id,quantity});committed.set(id,(committed.get(id)||0)+quantity);}stillPending+=Math.max(required-quantity,0);}
+  if(!alloc.length)throw new Error("No hay unidades comerciales completas disponibles para generar esta guía. La instalación queda pendiente de revisión o abastecimiento.");
 
   const info=campaignInfo(campaign?.label||"");
   const template=String(info.deliveryTemplate||`${info.name||"Entrega"} · {INSTALACION}`);
@@ -80,6 +80,7 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
   const email=String(input.recipientEmail||"").trim().toLowerCase();
   if(!email||!email.includes("@"))throw new Error("Ingresa el correo de la persona que recibe");
 
+  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.delivered_qty)||l.delivered_qty<0))throw new Error("Entrega únicamente unidades comerciales completas, sin decimales.");
   // El cierre físico es la operación principal. Si esto falla, no se continúa.
   const {data:status,error}=await supabase.rpc("register_dispatch_delivery_v2",{p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null});
   if(error)throw new Error(error.message);

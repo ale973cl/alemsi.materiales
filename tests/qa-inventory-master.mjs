@@ -66,3 +66,5 @@ test("conteo sin diferencia y perfil no autorizado no escriben",async()=>{
 test("interfaz valida mínimo antes de invocar servidor y consume errores estructurados",()=>{
  assert.match(inv,/reason\.trim\(\)\.length<5/);assert.match(inv,/if\(!r\.ok\)\{setMessage\(r\.error\);return\}/);assert.match(inv,/countInFlight\.current=false/);assert.match(inv,/minLength=\{5\}/);assert.doesNotMatch(inv,/setMessage\(e\.message\|\|"No se pudo registrar el conteo"\)/);
 });
+
+test("conteo fraccionario se rechaza y saldo fraccionario previo requiere conciliación",async()=>{const f=countFixture();assert.equal((await f.run("2.5","Conteo válido")).ok,false);assert.equal(f.writes.length,0);const old=countFixture({stock:[3.5]});assert.equal((await old.run("4","Conteo válido")).ok,false);assert.equal(old.writes.length,0);});

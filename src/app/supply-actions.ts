@@ -27,7 +27,7 @@ export async function createPurchaseOrderFromConsolidated(formData:FormData){
   if(!campaignId||!supplierId)throw new Error("Selecciona campaña y proveedor");
   const chosen=selections.map(item=>({material_id:String(item.material_id),qty:Number(item.qty||0),unit_net_price:Number(item.unit_net_price||0)})).filter(item=>item.qty>0);
   if(!chosen.length)throw new Error("Ingresa al menos una cantidad para el documento");
-  if(new Set(chosen.map(item=>item.material_id)).size!==chosen.length||chosen.some(item=>!Number.isFinite(item.qty)||!Number.isFinite(item.unit_net_price)||item.qty<0||item.unit_net_price<0))throw new Error("Cantidades y precios deben ser válidos");
+  if(new Set(chosen.map(item=>item.material_id)).size!==chosen.length||chosen.some(item=>!Number.isSafeInteger(item.qty)||!Number.isFinite(item.unit_net_price)||item.qty<0||item.unit_net_price<0))throw new Error("Compra unidades comerciales completas y utiliza precios válidos.");
 
   const [{data:campaign,error:campaignError},{data:supplier,error:supplierError}]=await Promise.all([
     supabase.from("campaigns").select("id,contract_id,label,status").eq("id",campaignId).single(),
@@ -102,6 +102,7 @@ export async function createFreePurchaseOrder(formData:FormData){
   })).filter(line=>line.qty>0||line.description||line.material_id);
   if(!lines.length)throw new Error("Agrega al menos un producto o servicio");
   if(lines.some(line=>!Number.isFinite(line.qty)||line.qty<=0||!Number.isFinite(line.unit_net_price)||line.unit_net_price<0))throw new Error("Revisa cantidades y precios");
+  if(lines.some(line=>line.line_type!=="Servicio"&&!Number.isSafeInteger(line.qty)))throw new Error("Compra productos en unidades comerciales completas, sin decimales.");
   if(lines.some(line=>line.line_type==="Material"&&!line.material_id))throw new Error("Selecciona el producto existente o cámbialo a Producto nuevo");
   if(lines.some(line=>(line.line_type==="Producto nuevo"||line.line_type==="Servicio")&&!line.description))throw new Error("Describe los productos nuevos y servicios");
   const ids=[...new Set(lines.filter(line=>line.line_type==="Material").map(line=>line.material_id!))];
@@ -142,10 +143,11 @@ export async function updateQuotationResponse(formData:FormData){
   const quoteId=String(formData.get("quote_id")||"").trim();
   const lines=JSON.parse(String(formData.get("lines")||"[]")) as {id:string;qty:number;unit_net_price:number;supplier_code?:string}[];
   if(!quoteId||!Array.isArray(lines)||!lines.length)throw new Error("Cotización inválida");
-  const {data:quote,error:qError}=await supabase.from("purchase_orders").select("id,order_number,order_type,status,vat_rate,purchase_order_lines(id,ordered_qty,unit_net_price)").eq("id",quoteId).single();
+  const {data:quote,error:qError}=await supabase.from("purchase_orders").select("id,order_number,order_type,status,vat_rate,purchase_order_lines(id,ordered_qty,unit_net_price,line_type)").eq("id",quoteId).single();
   if(qError||!quote||quote.order_type!=="Cotización")throw new Error("Cotización no encontrada");
   if(/convertid|anulad|cancelad/i.test(String(quote.status||"")))throw new Error("La cotización ya no admite cambios");
   const current=new Map((quote.purchase_order_lines||[]).map((l:any)=>[String(l.id),l]));
+  if(lines.some(item=>current.get(String(item.id))?.line_type!=="Servicio"&&!Number.isSafeInteger(Number(item.qty))))throw new Error("Cotiza productos en unidades comerciales completas, sin decimales.");
   let net=0;
   for(const item of lines){
     const src:any=current.get(String(item.id));if(!src)throw new Error("Línea de cotización no encontrada");
@@ -168,6 +170,7 @@ export async function convertQuotationToPurchaseOrder(formData:FormData){
   if(error||!quote||quote.order_type!=="Cotización")throw new Error("Cotización no encontrada");
   if(/convertid|anulad|cancelad/i.test(String(quote.status||"")))throw new Error("Esta cotización ya fue cerrada");
   const lines=(quote.purchase_order_lines||[]) as any[];if(!lines.length)throw new Error("Cotización sin líneas");
+  if(lines.some(line=>line.line_type!=="Servicio"&&(!Number.isSafeInteger(Number(line.ordered_qty))||Number(line.ordered_qty)<=0)))throw new Error("La cotización contiene cantidades fraccionarias de productos; corrígela antes de convertir.");
   if(quote.supply_run_id){
     const {data:run,error:runError}=await supabase.from("supply_runs").select("campaign_id").eq("id",quote.supply_run_id).single();
     if(runError||!run?.campaign_id)throw new Error("No se pudo verificar la campaña de origen");

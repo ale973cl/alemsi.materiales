@@ -53,6 +53,9 @@ export async function reconcilePurchaseDocument(formData:FormData){
  const {supabase,user,profile}=await ctx(["Admin Total","Gerencia","Finanzas"]);
  const receiptId=String(formData.get("receipt_id")||""),confirmation=String(formData.get("confirmation")||"");
  if(confirmation!=="CONFIRMAR")throw new Error("Confirma expresamente el cotejo antes de cargar inventario");
+ const {data:check,error:checkError}=await supabase.from("receipt_lines").select("received_qty").eq("receipt_id",receiptId);
+ if(checkError||!check?.length)throw new Error("No se pudieron verificar las cantidades del documento.");
+ if(check.some(l=>!Number.isSafeInteger(Number(l.received_qty))||Number(l.received_qty)<=0))throw new Error("El documento contiene cantidades fraccionarias. Concilia las unidades comerciales antes de cargar inventario.");
  if(receiptTransactionsEnabled()){
   const {data,error}=await supabase.rpc("reconcile_receipt_v2",{p_receipt_id:receiptId});
   if(error||!data?.ok)throw new Error(error?.message||"No se pudo cotejar el documento");

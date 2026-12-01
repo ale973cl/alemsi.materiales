@@ -41,7 +41,7 @@ export async function registerReceiptWithoutOrder(formData:FormData){
  if(Math.abs(net+vat-total)>1)throw new Error("Neto + IVA no coincide con el total del documento");
  const ids=new Set<string>();
  for(const l of lines){
-  if(!l.material_id||ids.has(l.material_id)||!Number.isFinite(l.received_qty)||l.received_qty<=0||!Number.isFinite(l.actual_unit_net)||l.actual_unit_net<0)throw new Error("Producto duplicado, cantidad o precio inválido");
+  if(!l.material_id||ids.has(l.material_id)||!Number.isSafeInteger(l.received_qty)||l.received_qty<=0||!Number.isFinite(l.actual_unit_net)||l.actual_unit_net<0)throw new Error("Producto duplicado o precio inválido; recibe unidades comerciales completas, sin decimales.");
   ids.add(l.material_id);
  }
  const [{data:supplier,error:supplierError},{data:materials,error:materialError},{data:duplicates,error:dupError}]=await Promise.all([

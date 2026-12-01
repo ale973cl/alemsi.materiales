@@ -234,3 +234,7 @@
 ## Simulación de configuración desde guía — 2026-11-30
 - Integrada en la matriz por instalación, con OCR Gemini explícitamente desactivado (`GUIDE_OCR_ENABLED=false`). JSON de salida OCR simulado o fixture basado en catálogo, sin llamadas de red ni escrituras. Reconoce meses inclusivos, bloquea rangos ambiguos y coincidencias no exactas, conserva cantidades originales y calcula promedios y netos con precios vigentes.
 - No guarda máximos ni histórico ni modifica inventario. La futura conexión OCR real y persistencia aprobada requieren pruebas autenticadas en base aislada y control de folios. No se aplica ninguna migración.
+
+## Unidades comerciales cerradas — 2026-12-01
+- Regla conservadora: productos se compran, cuentan, reciben y despachan en unidades comerciales enteras; servicios y promedios de planificación mantienen su lógica. No se reescala stock ni se deduce automáticamente el contenido de envases. La preparación limita a unidades completas y mantiene necesidades fraccionarias pendientes de revisión. Se bloquea ajuste ordinario de Kardex con saldo histórico fraccionario.
+- Validaciones de aplicación; faltan restricciones SQL para RPC directas, auditoría de unidades de fichas existentes, conversiones documentales y distribución discreta de períodos. No aplicar migraciones o modificar datos reales sin autorización.

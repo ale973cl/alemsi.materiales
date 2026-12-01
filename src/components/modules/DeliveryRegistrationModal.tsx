@@ -30,7 +30,8 @@ export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatc
   const submit=(form:FormData)=>{
     if(!signatureData){alert("Registra la firma de quien recibe antes de confirmar la entrega.");return;}
     if(changed&&!adjustmentReason.trim()){alert("Si modificas una cantidad debes indicar el motivo de la diferencia.");return;}
-    const lines=dispatch.dispatch_lines.map(l=>({line_id:l.id,delivered_qty:Math.max(0,Math.min(n(qty[l.id]),n(l.required_qty)))}));
+    if(dispatch.dispatch_lines.some(l=>!String(qty[l.id]??"").trim()||!Number.isSafeInteger(Number(qty[l.id]))||Number(qty[l.id])<0||Number(qty[l.id])>n(l.required_qty))){alert("Entrega únicamente unidades comerciales completas dentro de la cantidad de la guía.");return;}
+    const lines=dispatch.dispatch_lines.map(l=>({line_id:l.id,delivered_qty:Number(qty[l.id])}));
     const baseObs=String(form.get("observations")||"").trim();
     const observations=[baseObs,changed?`AJUSTE DE ENTREGA: ${adjustmentReason.trim()}`:""].filter(Boolean).join(" · ");
     start(async()=>{try{await registerDeliveryWithEmail({dispatchId:dispatch.id,recipientName:String(form.get("recipient_name")||""),recipientRut:String(form.get("recipient_rut")||""),recipientRole:String(form.get("recipient_role")||""),recipientEmail:String(form.get("recipient_email")||""),observations,signature:signatureData,lines});done()}catch(e:any){alert(e.message)}});

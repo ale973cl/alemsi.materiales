@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {validateReceiptDraft} from "../src/lib/receipt-validation.ts";
+const draft=(qty)=>({documentType:"Factura",folio:"QA",date:"2026-11-30",net:qty*2500,vat:0,total:qty*2500,withOrder:true,lines:[{material_id:"qa-bidon-5l",purchase_order_line_id:"qa-oc",received_qty:qty,actual_unit_net:2500}]});
+test("recepción acepta tres bidones completos pero no medio bidón",()=>{assert.equal(validateReceiptDraft(draft(3))[0].received_qty,3);for(const q of [0.5,1.25,2.5])assert.throws(()=>validateReceiptDraft(draft(q)),/unidades comerciales completas/);});
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+test("despacho manual, entrega y ruta de compatibilidad validan cantidades enteras",()=>{const d=read("src/app/dispatch-actions.ts"),a=read("src/app/actions.ts");assert.match(d,/Number\.isSafeInteger\(qty\)/);assert.match(d,/Math\.floor\(Math\.min\(required,available\)\)/);for(const src of [d,a])assert.match(src,/Number\.isSafeInteger\(l\.delivered_qty\)/);assert.match(a,/Number\.isSafeInteger\(l\.quantity\)/);});
+test("compras de materiales no admiten decimales, servicios conservan su regla",()=>{const s=read("src/app/supply-actions.ts");assert.match(s,/Number\.isSafeInteger\(item\.qty\)/);assert.match(s,/line\.line_type!=="Servicio"&&!Number\.isSafeInteger\(line\.qty\)/);});
+test("recepción sin OC y cotejo anterior protegen movimientos",()=>{assert.match(read("src/app/receipt-no-oc-actions.ts"),/Number\.isSafeInteger\(l\.received_qty\)/);assert.match(read("src/app/finance-purchase-actions.ts"),/Number\.isSafeInteger\(Number\(l\.received_qty\)\)/);});

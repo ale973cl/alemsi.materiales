@@ -17,7 +17,7 @@ export function validateReceiptDraft(input:{documentType:string;folio:string;dat
   if(!line||typeof line!=='object')throw new Error('Producto recibido inválido');
   const key=withOrder&&line.purchase_order_line_id?line.purchase_order_line_id:line.material_id;
   if(typeof line.material_id!=='string'||!line.material_id.trim()||typeof key!=='string'||!key.trim()||seen.has((withOrder&&!line.purchase_order_line_id?'extra:':'')+key))throw new Error('Producto o línea de OC inválida o duplicada');
-  if(typeof line.received_qty!=='number'||!Number.isFinite(line.received_qty)||line.received_qty<=0||typeof line.actual_unit_net!=='number'||!Number.isFinite(line.actual_unit_net)||line.actual_unit_net<0)throw new Error('Cantidad o precio inválido');
+  if(typeof line.received_qty!=='number'||!Number.isSafeInteger(line.received_qty)||line.received_qty<=0||typeof line.actual_unit_net!=='number'||!Number.isFinite(line.actual_unit_net)||line.actual_unit_net<0)throw new Error('Cantidad o precio inválido: recibe unidades comerciales completas, sin decimales');
   if(withOrder&&!line.purchase_order_line_id&&String(line.difference_note||'').trim().length<8)throw new Error('El material adicional requiere explicación');
   seen.add((withOrder&&!line.purchase_order_line_id?'extra:':'')+key);sum+=line.received_qty*line.actual_unit_net;
  }

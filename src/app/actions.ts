@@ -189,6 +189,7 @@ export async function setUserInstallationAccess(formData:FormData) {
 
 export async function createDispatchV1(input:{installationId:string;observations?:string;lines:{material_id:string;quantity:number}[]}){
   const {supabase}=await context(["Admin Total","Admin","Bodega"]);
+  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.quantity)||l.quantity<=0))throw new Error("Despacha unidades comerciales completas, sin decimales.");
   const {data,error}=await supabase.rpc("create_dispatch_reserved_v1",{p_installation_id:input.installationId,p_lines:input.lines,p_observations:input.observations||null});
   if(error)throw new Error(error.message);revalidatePath("/");return data as string;
 }
@@ -201,6 +202,7 @@ export async function transitionDispatchV1(dispatchId:string,status:string,reaso
 }
 export async function registerDispatchDeliveryV1(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;observations?:string;signature?:string;lines:{line_id:string;delivered_qty:number}[]}){
   const {supabase}=await context(["Admin Total","Admin","Bodega","Supervisora"]);
+  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.delivered_qty)||l.delivered_qty<0))throw new Error("Entrega unidades comerciales completas, sin decimales.");
   const {data,error}=await supabase.rpc("register_dispatch_delivery_v2",{p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null});
   if(error)throw new Error(error.message);revalidatePath("/");return data as string;
 }

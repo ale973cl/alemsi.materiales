@@ -24,7 +24,7 @@ export function parseGuideFixture(raw:unknown):GuideFixture{
  if(!raw||typeof raw!=="object")throw Error("Formato de simulación inválido.");
  const d=raw as GuideFixture;
  if(typeof d.folio!=="string"||!d.folio.trim()||typeof d.instalacion!=="string"||!d.instalacion.trim()||typeof d.observacion!=="string"||!Array.isArray(d.lineas)||!d.lineas.length||d.lineas.length>500)throw Error("Se requieren folio, instalación, observación y de 1 a 500 líneas.");
- for(const l of d.lineas){if(!l||typeof l!=="object"||!(typeof l.codigo==="string"&&l.codigo.trim()||typeof l.producto==="string"&&l.producto.trim())||typeof l.cantidad!=="number"||!Number.isFinite(l.cantidad)||l.cantidad<=0)throw Error("Cada línea requiere código o producto y una cantidad numérica positiva.");if(l.presentacion!=null&&typeof l.presentacion!=="string"||l.codigo!=null&&typeof l.codigo!=="string"||l.producto!=null&&typeof l.producto!=="string")throw Error("Código, producto y presentación deben ser texto.");}
+ for(const l of d.lineas){if(!l||typeof l!=="object"||!(typeof l.codigo==="string"&&l.codigo.trim()||typeof l.producto==="string"&&l.producto.trim())||typeof l.cantidad!=="number"||!Number.isSafeInteger(l.cantidad)||l.cantidad<=0)throw Error("Cada línea requiere código o producto y una cantidad entera positiva de unidades comerciales.");if(l.presentacion!=null&&typeof l.presentacion!=="string"||l.codigo!=null&&typeof l.codigo!=="string"||l.producto!=null&&typeof l.producto!=="string")throw Error("Código, producto y presentación deben ser texto.");}
  return d;
 }
 export function reconcileGuide(d:GuideFixture,site:string,catalog:GuideMaterial[]){
