@@ -21,7 +21,7 @@ export default function AcContractConfig({contractId}:{contractId:string}){
   return buildBudgetCurve({mode,start,end,fixedCLP:Number(fixed),values,todayMonth:new Date().toISOString().slice(0,7)}).map(x=>x.month+" · "+new Intl.NumberFormat("es-CL").format(x.netCLP)).join(" | ");
  }catch(e:any){return e.message}};
  return <div className="acContractConfig">
-  <p>Configuración independiente por contrato. Sin presupuesto, los procesos de materiales siguen disponibles.</p>
+  
   <InstallationDeliveryReconciliation key={contractId} contractId={contractId}/>
   {loading?<p role="status">Cargando configuración…</p>:!available?<p role="status">{message||"Sin control presupuestario"}</p>:<>
    <strong>{active?"Control económico activo":"Sin control presupuestario"}</strong>

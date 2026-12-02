@@ -26,3 +26,5 @@ test("se preservan accesibilidad y lectura de cifras",()=>{
  assert.match(ui,/display\(summary\[item\.key\]\)/);
  assert.match(css,/prefers-reduced-motion/);
 });
+
+test("Inicio compacto sin avisos de infraestructura ni explicaciones duplicadas",()=>{const widget=read("src/components/AcOverviewWidget.tsx");assert.match(widget,/if\(error\|\|!data\?\.available\)return null/);assert.doesNotMatch(ui,/Cifras consultadas de la base|Panel de control operativo|Registros por etapa/);assert.match(ui,/aria-label="Actualizar indicadores">Actualizar/);assert.match(ui,/operationsBudgetRows/);assert.match(ui,/operationsDataWarning/);});

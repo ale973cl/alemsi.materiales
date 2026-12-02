@@ -32,7 +32,7 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
  const max=Math.max(1,...workload.map(item=>summary[item.key]??0));
  const incomplete=Object.values(summary).some(value=>value===null);
  return <div className="operationsDashboard">
-  <div className="operationsDashboardIntro"><div><h2>Panel de control operativo</h2></div><button type="button" onClick={()=>router.refresh()} className="operationsRefresh">Actualizar indicadores</button></div>
+  <div className="operationsDashboardIntro"><div><h2>Indicadores</h2></div><button type="button" onClick={()=>router.refresh()} className="operationsRefresh" aria-label="Actualizar indicadores">Actualizar</button></div>
 
   {incomplete&&<p className="operationsDataWarning" role="status">—: indicador no disponible.</p>}
   <section aria-label="Indicadores de operación" className="operationsKpiGrid">
@@ -41,7 +41,7 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
   </section>
   {insights.deliveries?.truncated&&<p className="operationsDataWarning" role="status">Seguimiento: 1.000 movimientos más recientes.</p>}
   <div className="operationsDashboardColumns">
-   <section id="operations-workload-chart" className={"operationsChart operationsGraph"+(showMobileAnalysis?" mobileGraphExpanded":"")} aria-labelledby="operations-chart-title"><div className="operationsSectionHeading"><h3 id="operations-chart-title">Carga de trabajo por etapa</h3><span>Registros por etapa</span></div>
+   <section id="operations-workload-chart" className={"operationsChart operationsGraph"+(showMobileAnalysis?" mobileGraphExpanded":"")} aria-labelledby="operations-chart-title"><div className="operationsSectionHeading"><h3 id="operations-chart-title">Carga de trabajo por etapa</h3></div>
 
    <div className="operationsBars" role="list">{workload.map(item=>{const value=summary[item.key];const pct=value===null?0:Math.max(0,Math.min(100,value/max*100));return <div className="operationsBarRow" role="listitem" key={item.key}><div className="operationsBarMeta"><span>{item.title}</span><b>{display(value)}</b></div><div className="operationsBarTrack" role="img" aria-label={item.title+": "+(value===null?"sin datos":display(value))}><span style={{width:pct+"%"}}/></div></div>})}</div>
    </section>
@@ -53,11 +53,11 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
 
    {insights.deliveries===null?<p role="status">Sin datos de entregas.</p>:<>
     <div className="operationsGroupControl"><label htmlFor="operations-group">Agrupar por</label><select id="operations-group" value={group} onChange={e=>setGroup(e.target.value as GroupKey)}><option value="client">Cliente</option><option value="campaign">Campaña</option><option value="period">Mes de movimiento</option></select><button type="button" onClick={()=>navigate("entregas")}>Abrir entregas →</button></div>
-    <div className="operationsGroupRows">{rows.length===0?<p>No existen guías registradas en esta vista.</p>:rows.map(row=><div className="operationsGroupRow" key={row.id}><div className="operationsGroupName"><b>{row.label}</b><span>{row.total} guía(s) · {row.delivered} conformes · {row.inProgress} en proceso · {row.incident} con incidencias</span></div><div className="operationsSegments" role="img" aria-label={row.label+": "+row.delivered+" conformes, "+row.inProgress+" en proceso, "+row.incident+" con incidencias"}>{row.delivered>0&&<span className="segmentsDone" style={{width:row.delivered/row.total*100+"%"}}/>}{row.inProgress>0&&<span className="segmentsPending" style={{width:row.inProgress/row.total*100+"%"}}/>}{row.incident>0&&<span className="segmentsIncident" style={{width:row.incident/row.total*100+"%"}}/>}</div></div>)}</div>
+    <div className="operationsGroupRows">{rows.length===0?<p>Sin guías registradas.</p>:rows.map(row=><div className="operationsGroupRow" key={row.id}><div className="operationsGroupName"><b>{row.label}</b><span>{row.total} guía(s) · {row.delivered} conformes · {row.inProgress} en proceso · {row.incident} con incidencias</span></div><div className="operationsSegments" role="img" aria-label={row.label+": "+row.delivered+" conformes, "+row.inProgress+" en proceso, "+row.incident+" con incidencias"}>{row.delivered>0&&<span className="segmentsDone" style={{width:row.delivered/row.total*100+"%"}}/>}{row.inProgress>0&&<span className="segmentsPending" style={{width:row.inProgress/row.total*100+"%"}}/>}{row.incident>0&&<span className="segmentsIncident" style={{width:row.incident/row.total*100+"%"}}/>}</div></div>)}</div>
    </>}
   </section>
   <section className="operationsTracking" aria-labelledby="operations-budgets-title">
-   <div className="operationsSectionHeading"><h3 id="operations-budgets-title">Presupuesto neto de materiales por contrato</h3><span>CLP · sin IVA</span></div>
+   <div className="operationsSectionHeading"><h3 id="operations-budgets-title">Presupuesto por contrato</h3><span>CLP · sin IVA</span></div>
 
    {budgetTotals===null?<p role="status">Sin acceso a presupuestos.</p>:<>
     <div className="operationsBudgetSummary"><div><span>Configurado · período sin verificar</span><strong>{money(budgetTotals.total)}</strong></div><small>{budgetTotals.configured} contrato(s) con presupuesto · {budgetTotals.missing} sin configurar</small></div>
@@ -66,6 +66,6 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
 
    </>}
   </section>
-  <section className="operationsMasterSection" aria-label="Maestros activos"><h3>Base operacional</h3><div className="operationsMasterGrid">{catalog.map(item=><button type="button" key={item.key} onClick={()=>navigate(item.destination)}><span>{item.title}</span><strong>{display(summary[item.key])}</strong><small>{item.hint} →</small></button>)}</div></section>
+  <section className="operationsMasterSection" aria-label="Maestros activos"><h3>Base operacional</h3><div className="operationsMasterGrid">{catalog.map(item=><button type="button" key={item.key} onClick={()=>navigate(item.destination)}><span>{item.title}</span><strong>{display(summary[item.key])}</strong><small aria-hidden="true">→</small></button>)}</div></section>
  </div>;
 }
