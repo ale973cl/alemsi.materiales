@@ -45,7 +45,7 @@ const planningMatrix=source("src/components/modules/ClientInstallationsModule.ts
 test("planificación nativa reutiliza la matriz con permisos y carga de contratos activos",()=>{
  assert.match(planningApp,/tab==="matriz"&&\(canManageMaterials\?<ClientInstallationsModule/);
  assert.match(planningPage,/view==="matriz"&&\["Admin Total","Gerencia","Admin"\]/);
- assert.match(planningMatrix,/planningOnly\|\|\(contract.installations\|\|\[\]\).length>1/);
+ assert.match(planningMatrix,/const data=await loadContractMaterialMatrix\(contract.id\)/);
 });
 test("guardado de matriz valida el lote y evita reintentos ciegos tras un error parcial",()=>{
  assert.match(planningMatrix,/pending.some\(row=>row.changes.some/);
@@ -67,4 +67,6 @@ test("abastecimiento compacto con detalle por producto y paginación móvil",()=
 
 test("selección consecutiva de materiales conserva búsqueda y evita duplicados",()=>{const add=planningMatrix.slice(planningMatrix.indexOf("function addMaterial("),planningMatrix.indexOf("const [matrixNeedsReload"));assert.doesNotMatch(add,/setProfileSearch\(|setAddMode\(/);assert.match(add,/assignedMaterialIds\.has\(m.id\)/);assert.match(add,/c\.some\(x=>x.id===m.id\)\?c:/);assert.match(planningMatrix,/candidateMaterials\.slice\(activeCatalogPage\*8/);assert.match(planningMatrix,/added\?"✓ Agregado":"Agregar"/);assert.match(planningMatrix,/Terminar selección/);});
 
-test("configuración general se guarda incluso sin cantidades y Enter guarda antes de cambiar instalación",()=>{assert.match(planningMatrix,/data-max-cell inputMode="decimal" onKeyDown/);assert.match(planningMatrix,/e.key!=="Enter"/);assert.match(planningMatrix,/nodes\[i\+1\]\.focus\(\)/);assert.match(planningMatrix,/const ok=await saveMatrixRows\(profileMaterials\);if\(ok&&nextId\)/);assert.match(planningMatrix,/row.changes.length\|\|row.registerGeneral/);const server=source("src/app/material-profile-actions.ts");assert.match(server,/p_installation_id:null,p_material_id:input.material_id,p_assigned:true,p_authorized_qty:0/);assert.match(server,/generalMaterialIds/);});
+test("configuración general se guarda incluso sin cantidades y Enter guarda antes de cambiar instalación",()=>{assert.match(planningMatrix,/data-max-cell inputMode="decimal" enterKeyHint="next" onKeyDown/);assert.match(planningMatrix,/e.key!=="Enter"/);assert.match(planningMatrix,/nodes\[i\+1\]\.focus\(\)/);assert.match(planningMatrix,/const ok=await saveMatrixRows\(profileMaterials\);if\(ok&&nextId\)/);assert.match(planningMatrix,/row.changes.length\|\|row.registerGeneral/);const server=source("src/app/material-profile-actions.ts");assert.match(server,/p_installation_id:null,p_material_id:input.material_id,p_assigned:true,p_authorized_qty:0/);assert.match(server,/generalMaterialIds/);});
+
+test("búsqueda de instalación no cambia destino hasta guardar y elegir explícitamente",()=>{assert.match(planningMatrix,/const matrixSite=sites.find\(i=>i.id===matrixSiteId\)/);assert.doesNotMatch(planningMatrix,/visibleInstallations\[0\]/);assert.match(planningMatrix,/matrixMaterialVisible\(m.id,matrixSiteId/);assert.match(planningMatrix,/return <section ref=\{quantityScope\} className="panel clientCore materialProfilePage"/);assert.doesNotMatch(planningMatrix,/Sin búsqueda\./);assert.match(planningMatrix,/profileAdvanced/);});

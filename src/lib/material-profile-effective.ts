@@ -46,3 +46,6 @@ export function nextMatrixPosition(index:number,count:number,page:number,pageSiz
  if(index+1<count)return (index+1)<(page+1)*pageSize?"cell":"page";
  return "installation";
 }
+
+/** Local materials appear only at their own installation; general entries appear throughout. */
+export function matrixMaterialVisible(materialId:string,siteId:string,general:readonly string[],quantities:Record<string,Record<string,string>>){return general.includes(materialId)||(quantities[materialId]?.[siteId]??"")!=="";}

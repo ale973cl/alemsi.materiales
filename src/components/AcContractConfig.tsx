@@ -20,7 +20,8 @@ export default function AcContractConfig({contractId}:{contractId:string}){
  const preview=()=>{try{const values=paste.trim()?pasteExcelCurve(paste):templateId?templates.find(t=>t.id===templateId)?.montos_neto_clp||[]:undefined;
   return buildBudgetCurve({mode,start,end,fixedCLP:Number(fixed),values,todayMonth:new Date().toISOString().slice(0,7)}).map(x=>x.month+" · "+new Intl.NumberFormat("es-CL").format(x.netCLP)).join(" | ");
  }catch(e:any){return e.message}};
- return <div className="acContractConfig">
+ if(loading||!available)return null;
+ return <details className="acContractDetails"><summary>Control económico de materiales</summary><div className="acContractConfig">
   
   <InstallationDeliveryReconciliation key={contractId} contractId={contractId}/>
   {loading?<p role="status">Cargando configuración…</p>:!available?<p role="status">{message||"Sin control presupuestario"}</p>:<>
@@ -44,5 +45,5 @@ export default function AcContractConfig({contractId}:{contractId:string}){
    {mode!=="fija"&&!templateId&&paste.trim()&&<div className="acConfigActions"><input value={templateName} onChange={e=>setTemplateName(e.target.value)} placeholder="Nombre de plantilla" aria-label="Nombre de plantilla"/><button type="button" disabled={busy||!templateName.trim()} onClick={()=>{try{const amounts=pasteExcelCurve(paste);void post({action:"template",name:templateName,type:"variable",amounts})}catch(e:any){setMessage(e.message)}}}>Guardar plantilla</button></div>}
    {message&&<p role="status">{message}</p>}
   </>}
- </div>;
+ </div></details>;
 }
