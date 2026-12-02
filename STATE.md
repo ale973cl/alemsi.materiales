@@ -265,3 +265,6 @@
 
 ## Limpieza de textos operativos
 - Inicio conserva indicadores, accesos, presupuestos y alertas de datos reales; se acortan encabezados y etiquetas. El resumen económico opcional no muestra una tarjeta vacía con avisos de habilitación o carga. Se retiran instrucciones redundantes de campañas y levantamientos, conservando instrucciones que cambian decisiones en ayuda plegable. No se alteran reglas, datos ni permisos.
+
+## Inducción y limpieza — 2026-12-01
+- Guía por módulo en primera visita por cuenta/navegador, cierre marca módulo visto, desactivación global local y reapertura manual. No usa IP ni Supabase. Si se limpia el navegador puede reaparecer. Incluye terreno. Clientes: acciones en una fila, tarjetas y estados compactos. Pendiente validación visual autenticada.

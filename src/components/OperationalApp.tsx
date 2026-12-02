@@ -6,6 +6,7 @@ import {isMonthlyPlan,isDirectPlan,campaignPlan} from "@/lib/campaign-plan";
 
 import Image from "next/image";
 import OperationsHome from "@/components/OperationsHome";
+import OperationalInduction from "@/components/OperationalInduction";
 import type {HomeInsights} from "@/lib/home-insights";
 import type {BudgetReport} from "@/lib/material-budget-report";
 import MaterialBudgetModule from "@/components/modules/MaterialBudgetModule";
@@ -64,7 +65,7 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
   <div className="portalBody simpleBody"><aside id="alemsi-primary-nav" className={`simpleSidebar ${mobileMenuOpen?"mobileMenuOpen":""}`} aria-label="Navegación principal"><button type="button" className={tab==="inicio"?"nav active":"nav"} onClick={()=>navigate("inicio")}>Inicio</button>{mainNav.map(([id,name],i)=>id==="finanzas"&&!canViewFinance?null:<button type="button" key={id} className={parent===id?"nav active":"nav"} onClick={()=>navigate(id)}><span className="simpleNavNumber">0{i+1}</span>{name}</button>)}</aside>
   <main id="alemsi-workspace" className="workspace simpleWorkspace">
    {isNavigating&&<div className="navigationProgress" role="status" aria-live="polite"><span className="navigationProgressDot"/>Cargando vista…</div>}
-   <div className="simplePageHead"><div><p className="eyebrow">OPERACIÓN</p><h1>{navTitle}</h1></div>{tab!=="inicio"&&<button type="button" className="simpleBack" onClick={()=>navigate("inicio")}>← Inicio</button>}</div>
+   <div className="simplePageHead"><div><p className="eyebrow">OPERACIÓN</p><h1>{navTitle}</h1></div><div className="operationalPageActions"><OperationalInduction key={profile.id+":"+tab} account={profile.id} view={tab}/>{tab!=="inicio"&&<button type="button" className="simpleBack" onClick={()=>navigate("inicio")}>← Inicio</button>}</div></div>
    {currentLinks.length>0&&<nav className="simpleSubnav" aria-label="Vistas de trabajo">{currentLinks.map(([id,name])=><button key={id} type="button" className={tab===id?"active":""} onClick={()=>navigate(id)}>{name}</button>)}</nav>}
    <OperationalBoundary key={tab} view={navTitle}>
    {tab==="inicio"&&<OperationsHome summary={summary} insights={homeInsights} navigate={navigate}/>}
