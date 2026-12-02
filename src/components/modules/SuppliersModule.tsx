@@ -17,7 +17,7 @@ if(csvRows.length>0)return <section className="panel clientCore suppliersModule"
 
 return <section className="panel clientCore suppliersModule">
  <div className="catalogIntro">
-  <div><p className="eyebrow">CONFIGURACIÓN</p><h2>Proveedores</h2><p>Selecciona un proveedor para editarlo en una pantalla independiente.</p></div>
+  <div><p className="eyebrow">CONFIGURACIÓN</p><h2>Proveedores</h2></div>
   <span className="catalogCount">{rows.length} mostrados</span>
  </div>
  <div className="coreToolbar">
@@ -40,6 +40,6 @@ return <section className="panel clientCore suppliersModule">
    </span>
   </article>)}
  </div>:<div className="empty"><b>Sin proveedores en este estado</b><span>Cambia Activos / Desactivados / Todos o crea un nuevo proveedor.</span></div>}
- <p className="catalogNote">La carga CSV es diferencial y el RUT identifica al proveedor para evitar duplicados por formato.</p>
+ 
 </section>;
 }
