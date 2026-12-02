@@ -107,3 +107,18 @@
  .inductionTrigger{min-height:44px!important}
  .fieldHeader{flex-wrap:wrap}
 }
+
+/* Coach marks: real control remains in place, no text-only modal. */
+.tourLayer{position:fixed;inset:0;z-index:2147483000;pointer-events:none;box-sizing:border-box;font-family:inherit}
+.tourMask{position:fixed;background:rgba(13,34,48,.60);pointer-events:auto}
+.tourSpotlight{position:fixed;box-sizing:border-box;border:2px solid #24a79a;border-radius:9px;box-shadow:0 0 0 3px #ffffffc9;transition:none}
+.tourPopover{position:fixed;box-sizing:border-box;pointer-events:auto;overflow:auto;background:#fff;color:#173650;border:1px solid #a9c9d4;border-radius:12px;padding:12px;box-shadow:0 6px 25px #102f4440}
+.tourTop,.tourActions{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.tourTop{font-size:12px;color:#526a76}
+.tourPopover h2{font-size:17px;line-height:1.25;margin:5px 0;color:#12384c}
+.tourPopover p{font-size:14px;line-height:1.4;margin:5px 0 12px;overflow-wrap:anywhere}
+.tourPopover button{box-sizing:border-box;min-height:44px;min-width:0;max-width:100%;padding:6px 10px;border:1px solid #b9d2dd;border-radius:7px;background:#fff;color:#0b526f;font-size:13px;font-weight:700;white-space:normal;cursor:pointer}
+.tourTop button{min-width:44px;font-size:18px}
+.tourActions button{flex:1}.tourPopover .tourNext{background:#0b526f;color:#fff}.tourPopover button:disabled{opacity:.45}
+.tourPopover .tourDisable{display:block;width:100%;min-height:40px;margin-top:4px;border:0;text-decoration:underline;background:transparent}
+@media(max-width:480px){.tourPopover{padding:9px}.tourPopover p{font-size:13px;margin-bottom:8px}.tourPopover h2{font-size:16px}.tourActions{gap:5px}}

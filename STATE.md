@@ -268,3 +268,5 @@
 
 ## Inducción y limpieza — 2026-12-01
 - Guía por módulo en primera visita por cuenta/navegador, cierre marca módulo visto, desactivación global local y reapertura manual. No usa IP ni Supabase. Si se limpia el navegador puede reaparecer. Incluye terreno. Clientes: acciones en una fila, tarjetas y estados compactos. Se trasladan instrucciones de configuración, campañas, recepción, compras, proveedores, usuarios y preparación a la inducción. Se conservan mensajes de estado, requisitos de archivo y advertencias de confirmación. Pendiente validación visual autenticada.
+
+- Inducción contextual convertida a recorrido con spotlight y globo adyacente al control real. Desplazamiento automático, observación de subpantallas (campaña, recepción, preparación y terreno), avance y cierre local. No ejecuta acciones automáticamente; controles de confirmación quedan cubiertos durante el paso. Preferencia global de desactivación previa se conserva. No se cambian datos ni motores. Validación visual autenticada pendiente.
