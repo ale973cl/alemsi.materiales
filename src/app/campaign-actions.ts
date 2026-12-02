@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import {validateCampaignClose,integrityMessage} from "@/lib/operational-integrity-server";
 
 async function campaignContext(allowed:string[]) {
   const supabase=await createClient();
@@ -53,6 +54,7 @@ export async function justifyCampaignInstallation(formData:FormData) {
 }
 
 export async function forceCloseCampaign(formData:FormData) {
+ try{
   const {supabase,user,profile}=await campaignContext(["Admin Total","Gerencia"]);
   const campaignId=String(formData.get("campaign_id")||"");
   const reason=String(formData.get("reason")||"").trim();
@@ -77,6 +79,7 @@ export async function forceCloseCampaign(formData:FormData) {
     throw new Error("La campaña ya tiene abastecimiento o despachos. No se puede aplicar cierre forzado de levantamientos como cierre operativo.");
   }
 
+  await validateCampaignClose(supabase,campaignId,true);
   for(const item of pending||[]) {
     const justification=String(item.justification||"").trim()||`Cierre forzado: ${reason}`;
     const {error}=await supabase.from("campaign_installations").update({status:"Justificada",justification,supervisor_id:user.id}).eq("campaign_id",campaignId).eq("installation_id",item.installation_id).neq("status","Completada");
@@ -88,7 +91,8 @@ export async function forceCloseCampaign(formData:FormData) {
   if(closeError) throw closeError;
 
   await campaignAudit(supabase,user,profile,{action:"Cierre forzado",entity_id:campaignId,old_data:{status:campaign.status,pending:pending?.length||0},new_data:{status:"Cerrada",closed_at:closedAt},observation:reason});
-  revalidatePath("/");
+  revalidatePath("/");return {ok:true,message:"Campaña cerrada con justificación de levantamientos."};
+ }catch(e){return {ok:false,message:integrityMessage(e)}}
 }
 
 export async function deleteCampaign(formData:FormData) {

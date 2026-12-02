@@ -6,6 +6,7 @@ import {saveSurveyWithTrace} from "@/app/survey-actions";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import {validateManualDispatch,validateCampaignClose,integrityMessage} from "@/lib/operational-integrity-server";
 
 async function context(allowed:string[]) {
   const supabase = await createClient();
@@ -42,12 +43,13 @@ export async function createCampaign(formData:FormData) {
 }
 
 export async function closeCampaign(formData:FormData) {
-  const {supabase}=await context(["Admin Total","Gerencia","Admin"]); const id=String(formData.get("campaign_id")||"");
-  const {data:pending}=await supabase.from("campaign_installations").select("installation_id,status,justification").eq("campaign_id",id).neq("status","Completada");
-  const unjustified=(pending||[]).filter((x:any)=>!x.justification?.trim());
-  if(unjustified.length) throw new Error(`No se puede cerrar: ${unjustified.length} instalaciones están pendientes sin justificación`);
-  const {error}=await supabase.from("campaigns").update({status:"Cerrada",closed_at:new Date().toISOString()}).eq("id",id);
-  if(error) throw error; revalidatePath("/");
+ try{
+ const {supabase}=await context(["Admin Total","Gerencia","Admin"]);const id=String(formData.get("campaign_id")||"");
+ await validateCampaignClose(supabase,id);
+ const {data,error}=await supabase.from("campaigns").update({status:"Cerrada",closed_at:new Date().toISOString()}).eq("id",id).eq("status","Abierta").select("id").single();
+ if(error||!data)throw Error(error?.message||"No se confirmó el cierre");
+ revalidatePath("/");return {ok:true,message:"Campaña cerrada. Instalaciones liberadas."};
+ }catch(e){return {ok:false,message:integrityMessage(e)}}
 }
 
 export async function derivePurchaseOrder(formData:FormData) {
@@ -188,11 +190,15 @@ export async function setUserInstallationAccess(formData:FormData) {
 }
 
 export async function createDispatchV1(input:{installationId:string;observations?:string;lines:{material_id:string;quantity:number}[]}){
-  const {supabase}=await context(["Admin Total","Admin","Bodega"]);
-  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.quantity)||l.quantity<=0))throw new Error("Despacha unidades comerciales completas, sin decimales.");
-  const {data,error}=await supabase.rpc("create_dispatch_reserved_v1",{p_installation_id:input.installationId,p_lines:input.lines,p_observations:input.observations||null});
-  if(error)throw new Error(error.message);revalidatePath("/");return data as string;
+ try{
+ const {supabase}=await context(["Admin Total","Admin","Bodega"]);
+ if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.quantity)||l.quantity<=0))throw new Error("Despacha unidades comerciales completas, sin decimales.");
+ await validateManualDispatch(supabase,input);
+ const {data,error}=await supabase.rpc("create_dispatch_reserved_v1",{p_installation_id:input.installationId,p_lines:input.lines,p_observations:input.observations||null});
+ if(error)throw new Error(error.message);revalidatePath("/");return {ok:true,id:String(data),message:"Guía creada"};
+ }catch(e){return {ok:false,id:null,message:integrityMessage(e)}}
 }
+
 export async function transitionDispatchV1(dispatchId:string,status:string,reason?:string){
   const {supabase}=await context(["Admin Total","Admin","Bodega"]);
   if(!["En preparación","Listo para despacho","Anulado"].includes(status))throw new Error("La salida y entrega deben registrarse desde una ruta.");
