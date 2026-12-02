@@ -287,3 +287,5 @@
 
 ## Integridad despacho extraordinario y cierre — 2026-12-02
 - Guardas de servidor: despacho manual fuera de campaña por máximo local y mes Chile, reservas y entregas del período, presupuesto mensual global y asignación local si existe, stock Kardex libre. Si existe campaña abierta, usar requerimiento confirmado (no guía extraordinaria paralela). Cierre normal y forzado verifican necesidades efectivamente entregadas y guías físicamente cerradas. Retorno a bodega no resuelve necesidad. Mensajes concretos en UI. Costos actuales referenciales, sin precio histórico en líneas. Pendiente blindaje transaccional SQL compartido y prueba autenticada; no se alteran registros históricos ni Production.
+
+- Parche de defensa transaccional en supabase/setup/dispatch-campaign-integrity.sql: trigger de líneas manuales, revocación de creación directa, trigger de cierre. NO aplicado a base compartida; requiere validar permisos, rutas y concurrencia antes de activación. El retorno físico no equivale a una resolución autorizada de la necesidad. No existe aún mecanismo de renuncia de demanda positiva por Gerencia, por seguridad se mantiene bloqueo hasta cubrirla.
