@@ -166,7 +166,7 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
 
  return <section className="panel procurement">
   <div className="procureHead">
-   <div>{(!dedicated||view!=="need")&&<h2>{view==="need"?"Consolidado por campaña":view==="new"?"Compra directa":"Cotizaciones y órdenes de compra"}</h2>}{view!=="need"&&<p>{view==="new"?"Reposición de bodega o compra independiente de una campaña.":"Consulta, respuesta de cotización y seguimiento de documentos."}</p>}</div>
+   <div>{(!dedicated||view!=="need")&&<h2>{view==="need"?"Consolidado por campaña":view==="new"?"Compra directa":"Cotizaciones y órdenes de compra"}</h2>}{view!=="need"&&<p>{view==="new"?"Compra independiente":"Cotizaciones y órdenes de compra"}</p>}</div>
    {!dedicated&&<nav className="compactTabs"><button className={view==="need"?"active":""} onClick={()=>setView("need")}>Necesidades ({needRows.length})</button><button className={view==="new"?"active":""} onClick={()=>setView("new")}>Cotizar / comprar</button><button className={view==="documents"?"active":""} onClick={()=>setView("documents")}>Documentos ({orders.length})</button></nav>}
   </div>
   {message&&<div className="nextBar" role="status"><b>{message}</b></div>}

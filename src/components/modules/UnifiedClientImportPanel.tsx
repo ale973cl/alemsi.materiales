@@ -234,7 +234,7 @@ export default function UnifiedClientImportPanel(){
    @media print{body *{visibility:hidden}.unifiedGuide,.unifiedGuide *{visibility:visible}.unifiedGuide{position:absolute;left:0;top:0;width:100%;border:0}}
   `}}/>
   <div className="unifiedHead">
-   <div><h3>Importar cliente, contratos e instalaciones</h3><p>CSV administrativo para crear cliente, contratos e instalaciones. Los materiales se configuran después desde el Maestro ALEMSI. Primero revisa la vista previa; nada se guarda hasta confirmar.</p></div>
+   <div><h3>Importar cliente, contratos e instalaciones</h3><p>Importación administrativa CSV. Sin cambios hasta confirmar.</p></div>
    <button type="button" onClick={()=>void copyPrompt()}>Copiar prompt para IA</button>
   </div>
   <div className="unifiedToolbar">
@@ -243,7 +243,7 @@ export default function UnifiedClientImportPanel(){
    <button type="button" onClick={()=>setShowPrompt(v=>!v)}>{showPrompt?"Ocultar prompt":"Ver prompt"}</button>
    <button type="button" onClick={()=>{setShowGuide(true);window.setTimeout(()=>guideRef.current?.scrollIntoView({behavior:"smooth"}),50);}}>Guía de uso</button>
   </div>
-  <p style={{fontSize:12,color:"#557084",margin:"0 0 8px"}}>Separador punto y coma (;), UTF-8. La plantilla contiene únicamente 15 columnas administrativas. También se aceptan CSV antiguos de 21 columnas, pero sus materiales y cantidades se ignoran. Una segunda carga idéntica no duplica registros.</p>
+  <details><summary>Formato CSV</summary><p>UTF-8 · separador punto y coma · 15 columnas administrativas. En formatos antiguos de 21 columnas se ignoran materiales y cantidades. Una carga idéntica no duplica registros.</p></details>
   <section className="unifiedGuide" aria-label="Cobertura del Maestro de Materiales">
    <h4>Consultar cobertura de materiales existentes</h4>
    <p>Una línea por material solicitado en las bases. El análisis no crea productos ni asigna materiales. Sin coincidencias, no hay preselección.</p>
@@ -273,7 +273,7 @@ export default function UnifiedClientImportPanel(){
    </div>
    {editingRow!==null&&<section className="unifiedGuide" aria-label="Editar fila del CSV">
     <h4>Corregir fila {editingRow}</h4>
-    <p>Modifica los datos y vuelve a validar sin rehacer el CSV. Los registros de Supabase permanecen intactos.</p>
+    
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8}}>
      {editableFields.map(([key,label])=><label key={String(key)} style={{display:"grid",gap:3,fontSize:12}}>{label}<input value={String(draft[key]??"")} onChange={e=>setDraft(old=>({...old,[key]:e.target.value}))} disabled={busy}/></label>)}
     </div>
@@ -305,7 +305,7 @@ export default function UnifiedClientImportPanel(){
     <li><b>Confirma una sola vez.</b> Pulsa «Confirmar importación». Si una operación falla, el sistema revierte los registros creados en esa ejecución. Reimportar el mismo archivo no genera duplicados.</li>
    </ol>
    <p className="noteLine"><b>Materiales:</b> no se importan desde el CSV. Se seleccionan luego desde el Maestro de ALEMSI en la plantilla contractual y se configuran máximos autorizados por instalación. El informe de obligaciones contractuales es un documento separado.</p>
-   <p style={{fontSize:12,color:"#557084"}}>El nombre del PDF lo sugiere el navegador según la configuración local de Chrome/Windows; ALEMSI define el título del documento y el contenido, no la carpeta de destino.</p>
+   
   </div>}
  </div>;
 }

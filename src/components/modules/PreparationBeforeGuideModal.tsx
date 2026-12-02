@@ -21,7 +21,7 @@ export default function PreparationBeforeGuideModal({suggestion,close,confirm,bu
      <td style={{padding:9}}><input type="number" min={0} step="1" max={Math.floor(l.can_allocate)} value={quantity[l.material_id]??0} onChange={e=>{const x=Number(e.target.value);setQuantity(v=>({...v,[l.material_id]:Number.isFinite(x)?x:0}));setChecked(false)}} style={{width:95}}/></td>
     </tr>)}</tbody>
    </table></div>
-   <div style={{marginTop:15,padding:12,background:"#f1f7f8",borderRadius:10}}><b>{total} unidades preparadas</b><p style={{margin:"6px 0",fontSize:13}}>Solo se preparan unidades comerciales completas. Las fracciones de una necesidad planificada quedan pendientes de revisión.</p></div>
+   <div style={{marginTop:15,padding:12,background:"#f1f7f8",borderRadius:10}}><b>{total} unidades preparadas</b><small>Unidades completas. Diferencias pendientes.</small></div>
    {invalid&&<p role="alert">Ingresa cantidades enteras dentro de la disponibilidad.</p>}
    <label style={{display:"flex",alignItems:"flex-start",gap:8,margin:"14px 0"}}><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Confirmo que verifiqué las cantidades físicas separadas para esta instalación.</span></label>
    <div style={{display:"flex",justifyContent:"flex-end",gap:10,flexWrap:"wrap"}}><button type="button" onClick={close} disabled={busy}>Cancelar</button><button type="button" disabled={busy||!checked||!selected.length||invalid} onClick={()=>confirm(selected)}>{busy?"Registrando...":"Confirmar preparación y generar guía"}</button></div>

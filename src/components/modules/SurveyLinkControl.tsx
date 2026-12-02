@@ -50,7 +50,7 @@ export default function SurveyLinkControl({campaignId,installationId,installatio
           <div><small>ACCESO REMOTO</small><b>{installationName}</b></div>
           <button type="button" className="surveyAccessClose" aria-label="Cerrar" onClick={close}>×</button>
         </div>
-        <p>Genera un enlace seguro para realizar el levantamiento desde teléfono o tablet.</p>
+        
         <div className="surveyAccessPrimary">
           {!link?<button type="button" disabled={busy} onClick={()=>run("link")}>{busy?"Generando…":"Generar enlace"}</button>:<>
             <span className="surveyAccessReady">Acceso listo · 72 h</span>
