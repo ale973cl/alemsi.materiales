@@ -57,7 +57,7 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
    </>}
   </section>
   <section className="operationsTracking" aria-labelledby="operations-budgets-title">
-   <div className="operationsSectionHeading"><h3 id="operations-budgets-title">Presupuesto por contrato</h3><span>CLP · sin IVA</span></div>
+   <div className="operationsSectionHeading"><h3 id="operations-budgets-title">Presupuesto neto de materiales por contrato</h3><span>CLP · sin IVA</span></div>
 
    {budgetTotals===null?<p role="status">Sin acceso a presupuestos.</p>:<>
     <div className="operationsBudgetSummary"><div><span>Configurado · período sin verificar</span><strong>{money(budgetTotals.total)}</strong></div><small>{budgetTotals.configured} contrato(s) con presupuesto · {budgetTotals.missing} sin configurar</small></div>
