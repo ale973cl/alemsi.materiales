@@ -197,7 +197,7 @@ export default function ConnectedReceiptModule({role}:{role:string}){
  return <section className="panel receiptModule">
   <div className="receiptHead"><div><h2>Recepción de materiales</h2></div><span className="catalogCount">{receivable.length} OC con saldo</span></div>
   {!canReceive&&<p className="note"><b>Modo consulta.</b> Tu perfil puede revisar recepciones, pero no registrar ingreso físico.</p>}
-  <div className="receiptModeActions"><button type="button" className="active">OC pendientes</button>{canReceive&&<button type="button" onClick={()=>setReceiptMode("sin-oc")}>Recepción sin OC →</button>}<button type="button" onClick={()=>setReceiptMode("recibidas")}>Facturas recepcionadas →</button></div>
+  <div className="receiptModeActions"><button data-tour="receipt-orders" type="button" className="active">OC pendientes</button>{canReceive&&<button data-tour="receipt-without-order" type="button" onClick={()=>setReceiptMode("sin-oc")}>Recepción sin OC →</button>}<button data-tour="receipt-history" type="button" onClick={()=>setReceiptMode("recibidas")}>Facturas recepcionadas →</button></div>
   {message&&<p className="note"><b>{message}</b></p>}
   {loading?<div className="empty"><b>Cargando recepción…</b></div>:<>
    <div className="receiptSelector">

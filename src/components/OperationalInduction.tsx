@@ -12,7 +12,7 @@ function targetFor(selector:string):HTMLElement|null{
 }
 export default function OperationalInduction({account,view}:{account:string;view:string}){
  const [stage,setStage]=useState(""),[ready,setReady]=useState(false),[visible,setVisible]=useState(false),[index,setIndex]=useState(0),[available,setAvailable]=useState<GuideStep[]>([]),[rect,setRect]=useState<TourRect|null>(null),[viewport,setViewport]=useState({w:0,h:0}),[panelHeight,setPanelHeight]=useState(230);
- const trigger=useRef<HTMLButtonElement>(null),panel=useRef<HTMLDivElement>(null),activeTarget=useRef<HTMLElement|null>(null),lastStage=useRef<string|null>(null),manual=useRef(false);
+ const trigger=useRef<HTMLButtonElement>(null),panel=useRef<HTMLDivElement>(null),activeTarget=useRef<HTMLElement|null>(null),lastStage=useRef<string|null>(null),manual=useRef(false),wasVisible=useRef(false);
  const key=tourVisitKey(view,stage);
  // Observe actual rendered controls, including pages opened within a module.
  useEffect(()=>{
@@ -24,16 +24,17 @@ export default function OperationalInduction({account,view}:{account:string;view
  useEffect(()=>{
   if(!ready||!account)return;
   const prior=lastStage.current;if(prior===key)return;
-  if(prior&&manual.current)recordGuidePreference(account,prior,false,browserStore());
+  if(prior&&(manual.current||wasVisible.current))recordGuidePreference(account,prior,false,browserStore());
   lastStage.current=key;manual.current=false;setIndex(0);setRect(null);setVisible(Boolean(available.length&&shouldShowGuide(readGuidePreference(account,browserStore()),key)));
  },[ready,key,account,available.length]);
+ useEffect(()=>{wasVisible.current=visible},[visible]);
  const item=available[Math.min(index,Math.max(0,available.length-1))];
  const finish=useCallback((disable=false)=>{recordGuidePreference(account,key,disable,browserStore());manual.current=false;setVisible(false);setRect(null);trigger.current?.focus({preventScroll:true});},[account,key]);
  useLayoutEffect(()=>{
   if(!visible||!item)return;
   let frame=0,first=true;const measure=()=>{
    const node=targetFor(item.target);if(!node){setRect(null);return;}
-   if(node!==activeTarget.current||first){activeTarget.current=node;node.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});first=false;}
+   if(node!==activeTarget.current||first){activeTarget.current=node;node.scrollIntoView({block:"center",inline:"nearest",behavior:"auto"});first=false;}
    const b=node.getBoundingClientRect(),w=window.innerWidth,h=window.innerHeight;
    const next={left:b.left,top:b.top,width:b.width,height:b.height};
    setRect(old=>old&&old.left===next.left&&old.top===next.top&&old.width===next.width&&old.height===next.height?old:next);
@@ -49,11 +50,11 @@ export default function OperationalInduction({account,view}:{account:string;view
  useEffect(()=>{if(!visible)return;const escape=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.preventDefault();finish()}};window.addEventListener("keydown",escape);return()=>window.removeEventListener("keydown",escape)},[visible,finish]);
  // Late-loaded controls can start the first tour when the module becomes usable.
  useEffect(()=>{if(!ready||visible||!account||!available.length)return;if(shouldShowGuide(readGuidePreference(account,browserStore()),key)){setIndex(0);setVisible(true)}},[ready,available.length,key,visible,account]);
- const open=()=>{manual.current=true;setIndex(0);setVisible(true)};
+ const open=()=>{if(!available.length)return;manual.current=true;setIndex(0);setVisible(true)};
  if(!account||(!guideSteps(view).length&&!available.length))return null;
  const layout=rect&&viewport.w?spotlightLayout(rect,viewport.w,viewport.h,panelHeight):null;
  const h=layout?.hole;
- return <><button ref={trigger} type="button" className="inductionTrigger" aria-label="Abrir guía de este módulo" onClick={open}><span aria-hidden="true">?</span> Guía</button>{visible&&item&&layout&&h&&createPortal(<div className="tourLayer" aria-label="Recorrido de capacitación">
+ return <><button ref={trigger} type="button" className="inductionTrigger" aria-label="Abrir guía de este módulo" disabled={!available.length} onClick={open}><span aria-hidden="true">?</span> Guía</button>{visible&&item&&layout&&h&&createPortal(<div className="tourLayer" aria-label="Recorrido de capacitación">
   <div className="tourMask" style={{left:0,top:0,width:viewport.w,height:h.top}}/>
   <div className="tourMask" style={{left:0,top:h.top,width:h.left,height:h.height}}/>
   <div className="tourMask" style={{left:h.left+h.width,top:h.top,width:Math.max(0,viewport.w-h.left-h.width),height:h.height}}/>
