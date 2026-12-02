@@ -31,7 +31,7 @@ export default function OperationalInduction({account,view,onNavigate}:{account:
   lastStage.current=key;manual.current=continuing;setIndex(0);setRect(null);setCurrentValue("");setVisible(Boolean(available.length&&(continuing||shouldShowGuide(readGuidePreference(account,browserStore()),key))));
  },[ready,key,account,available.length]);
  useEffect(()=>{wasVisible.current=visible},[visible]);
- useEffect(()=>{if(view!=="inicio"||!visible)return;window.dispatchEvent(new CustomEvent("alemsi:tour-graphs",{detail:true}));return()=>window.dispatchEvent(new CustomEvent("alemsi:tour-graphs",{detail:false}));},[view,visible]);
+ useEffect(()=>{if(view!=="inicio"||!visible)return;window.dispatchEvent(new CustomEvent("alemsi:tour-graphs",{detail:true}));return()=>{window.dispatchEvent(new CustomEvent("alemsi:tour-graphs",{detail:false}));};},[view,visible]);
  const item=available[Math.min(index,Math.max(0,available.length-1))];
  const finish=useCallback((disable=false)=>{recordGuidePreference(account,key,disable,browserStore());manual.current=false;setVisible(false);setRect(null);trigger.current?.focus({preventScroll:true});},[account,key]);
  useLayoutEffect(()=>{
