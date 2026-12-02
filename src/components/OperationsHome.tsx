@@ -1,7 +1,7 @@
 "use client";
 import {useRouter} from "next/navigation";
 
-import {useState} from "react";
+import {useEffect,useState} from "react";
 import {sumMaterialBudgets,type GroupKey,type HomeInsights} from "@/lib/home-insights";
 type SummaryKey="clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"financePending"|"emailPending";
 type Summary=Record<SummaryKey,number|null>;
@@ -25,7 +25,8 @@ const display=(value:number|null)=>value===null?"—":new Intl.NumberFormat("es-
 export default function OperationsHome({summary,insights,navigate}:{summary:Summary;insights:HomeInsights;navigate:(next:string)=>void}){
  const [group,setGroup]=useState<GroupKey>("client");
  const [showAllContracts,setShowAllContracts]=useState(false);
- const [showMobileAnalysis,setShowMobileAnalysis]=useState(false);
+ const [showMobileAnalysis,setShowMobileAnalysis]=useState(false),[tourGraphs,setTourGraphs]=useState(false);
+ useEffect(()=>{const listener=(e:Event)=>setTourGraphs((e as CustomEvent<boolean>).detail===true);window.addEventListener("alemsi:tour-graphs",listener);return()=>window.removeEventListener("alemsi:tour-graphs",listener)},[]);
  const budgetTotals=insights.budgets===null?null:sumMaterialBudgets(insights.budgets);
  const rows=insights.deliveries?.groups[group]||[];
  const router=useRouter();
@@ -36,19 +37,19 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
 
   {incomplete&&<p className="operationsDataWarning" role="status">—: indicador no disponible.</p>}
   <section aria-label="Indicadores de operación" className="operationsKpiGrid">
-   {workload.map(item=><button key={item.key} type="button" className="operationsKpi" onClick={()=>navigate(item.destination)} aria-label={item.title+": "+(summary[item.key]===null?"sin datos":display(summary[item.key]))+". Abrir módulo"}><span className="operationsKpiLabel">{item.title}</span><strong>{display(summary[item.key])}</strong><span className="operationsKpiAction" aria-hidden="true">→</span></button>)}
-   {([["Guías conformes",insights.deliveries?.delivered??null],["Con incidencias",insights.deliveries?.incident??null],["Guías registradas",insights.deliveries?.total??null]] as const).map(([label,value])=><button key={label} type="button" className="operationsKpi" onClick={()=>navigate("entregas")} aria-label={label+": "+display(value)}><span className="operationsKpiLabel">{label}</span><strong>{display(value)}</strong><span className="operationsKpiAction" aria-hidden="true">→</span></button>)}
+   {workload.map(item=><button key={item.key} data-tour-home={item.key} data-tour-value={summary[item.key]===null?"Sin dato disponible":display(summary[item.key])} type="button" className="operationsKpi" onClick={()=>navigate(item.destination)} aria-label={item.title+": "+(summary[item.key]===null?"sin datos":display(summary[item.key]))+". Abrir módulo"}><span className="operationsKpiLabel">{item.title}</span><strong>{display(summary[item.key])}</strong><span className="operationsKpiAction" aria-hidden="true">→</span></button>)}
+   {([["Guías conformes",insights.deliveries?.delivered??null],["Con incidencias",insights.deliveries?.incident??null],["Guías registradas",insights.deliveries?.total??null]] as const).map(([label,value])=><button key={label} data-tour-home={label==="Guías conformes"?"delivered":label==="Con incidencias"?"incident":"totalGuides"} data-tour-value={value===null?"Sin dato disponible":display(value)} type="button" className="operationsKpi" onClick={()=>navigate("entregas")} aria-label={label+": "+display(value)}><span className="operationsKpiLabel">{label}</span><strong>{display(value)}</strong><span className="operationsKpiAction" aria-hidden="true">→</span></button>)}
   </section>
   {insights.deliveries?.truncated&&<p className="operationsDataWarning" role="status">Seguimiento: 1.000 movimientos más recientes.</p>}
   <div className="operationsDashboardColumns">
-   <section id="operations-workload-chart" className={"operationsChart operationsGraph"+(showMobileAnalysis?" mobileGraphExpanded":"")} aria-labelledby="operations-chart-title"><div className="operationsSectionHeading"><h3 id="operations-chart-title">Carga de trabajo por etapa</h3></div>
+   <section id="operations-workload-chart" className={"operationsChart operationsGraph"+((showMobileAnalysis||tourGraphs)?" mobileGraphExpanded":"")} aria-labelledby="operations-chart-title"><div className="operationsSectionHeading"><h3 id="operations-chart-title">Carga de trabajo por etapa</h3></div>
 
    <div className="operationsBars" role="list">{workload.map(item=>{const value=summary[item.key];const pct=value===null?0:Math.max(0,Math.min(100,value/max*100));return <div className="operationsBarRow" role="listitem" key={item.key}><div className="operationsBarMeta"><span>{item.title}</span><b>{display(value)}</b></div><div className="operationsBarTrack" role="img" aria-label={item.title+": "+(value===null?"sin datos":display(value))}><span style={{width:pct+"%"}}/></div></div>})}</div>
    </section>
-   <section className="operationsActions" aria-labelledby="operations-actions-title"><div className="operationsSectionHeading"><h3 id="operations-actions-title">Accesos de trabajo</h3></div><div className="operationsActionsGrid">{actions.map(([id,title])=><button type="button" key={id} onClick={()=>navigate(id)}><b>{title}</b><span aria-hidden="true">→</span></button>)}</div></section>
+   <section className="operationsActions" aria-labelledby="operations-actions-title"><div className="operationsSectionHeading"><h3 id="operations-actions-title">Accesos de trabajo</h3></div><div className="operationsActionsGrid">{actions.map(([id,title])=><button type="button" key={id} data-tour-action={id} onClick={()=>navigate(id)}><b>{title}</b><span aria-hidden="true">→</span></button>)}</div></section>
   </div>
-  <button type="button" className="operationsMobileExpand" aria-expanded={showMobileAnalysis} aria-controls="operations-workload-chart operations-delivery-chart" onClick={()=>setShowMobileAnalysis(v=>!v)}>{showMobileAnalysis?"Ocultar gráficos":"Mostrar gráficos"}<span aria-hidden="true">{showMobileAnalysis?"−":"+"}</span></button>
-  <section id="operations-delivery-chart" className={"operationsTracking operationsGraph"+(showMobileAnalysis?" mobileGraphExpanded":"")} aria-labelledby="operations-delivery-title">
+  <button type="button" className="operationsMobileExpand" aria-expanded={showMobileAnalysis||tourGraphs} aria-controls="operations-workload-chart operations-delivery-chart" onClick={()=>setShowMobileAnalysis(v=>!v)}>{showMobileAnalysis||tourGraphs?"Ocultar gráficos":"Mostrar gráficos"}<span aria-hidden="true">{showMobileAnalysis?"−":"+"}</span></button>
+  <section id="operations-delivery-chart" className={"operationsTracking operationsGraph"+((showMobileAnalysis||tourGraphs)?" mobileGraphExpanded":"")} aria-labelledby="operations-delivery-title">
    <div className="operationsSectionHeading"><h3 id="operations-delivery-title">Seguimiento de entregas</h3></div>
 
    {insights.deliveries===null?<p role="status">Sin datos de entregas.</p>:<>
@@ -60,12 +61,12 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
    <div className="operationsSectionHeading"><h3 id="operations-budgets-title">Presupuesto neto de materiales por contrato</h3><span>CLP · sin IVA</span></div>
 
    {budgetTotals===null?<p role="status">Sin acceso a presupuestos.</p>:<>
-    <div className="operationsBudgetSummary"><div><span>Configurado · período sin verificar</span><strong>{money(budgetTotals.total)}</strong></div><small>{budgetTotals.configured} contrato(s) con presupuesto · {budgetTotals.missing} sin configurar</small></div>
+    <div className="operationsBudgetSummary" data-tour-value={money(budgetTotals.total)}><div><span>Configurado · período sin verificar</span><strong>{money(budgetTotals.total)}</strong></div><small>{budgetTotals.configured} contrato(s) con presupuesto · {budgetTotals.missing} sin configurar</small></div>
     <div className="operationsBudgetRows">{(showAllContracts?insights.budgets||[]:(insights.budgets||[]).slice(0,6)).map(contract=><div key={contract.id} className="operationsBudgetRow"><div><b>{contract.client}</b><small>{contract.contract}</small></div><strong>{contract.netBudget===null?"Sin configurar":money(contract.netBudget)}</strong></div>)}</div>
     {(insights.budgets||[]).length>6&&<button type="button" className="operationsSeeAll" onClick={()=>setShowAllContracts(!showAllContracts)}>{showAllContracts?"Mostrar menos":"Ver todos los contratos"}</button>}
 
    </>}
   </section>
-  <section className="operationsMasterSection" aria-label="Maestros activos"><h3>Base operacional</h3><div className="operationsMasterGrid">{catalog.map(item=><button type="button" key={item.key} onClick={()=>navigate(item.destination)}><span>{item.title}</span><strong>{display(summary[item.key])}</strong><small aria-hidden="true">→</small></button>)}</div></section>
+  <section className="operationsMasterSection" aria-label="Maestros activos"><h3>Base operacional</h3><div className="operationsMasterGrid">{catalog.map(item=><button type="button" key={item.key} data-tour-home={item.key} data-tour-value={summary[item.key]===null?"Sin dato disponible":display(summary[item.key])} onClick={()=>navigate(item.destination)}><span>{item.title}</span><strong>{display(summary[item.key])}</strong><small aria-hidden="true">→</small></button>)}</div></section>
  </div>;
 }

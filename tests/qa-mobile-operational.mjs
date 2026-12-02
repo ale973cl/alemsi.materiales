@@ -17,7 +17,7 @@ test("nueve acciones móviles usan la misma navegación que escritorio",()=>{
 });
 test("análisis y presupuesto siguen accesibles",()=>{
  assert.match(home,/showMobileAnalysis/);
- assert.match(home,/aria-expanded=\{showMobileAnalysis\}/);
+ assert.match(home,/aria-expanded=\{showMobileAnalysis\|\|tourGraphs\}/);
  assert.match(home,/aria-controls="operations-workload-chart operations-delivery-chart"/);
  assert.match(home,/operationsBudgetRows/);
  assert.match(home,/operationsGroupControl/);
