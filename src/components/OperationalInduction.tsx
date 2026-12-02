@@ -10,9 +10,11 @@ function targetFor(selector:string):HTMLElement|null{
  }
  return null;
 }
-export default function OperationalInduction({account,view}:{account:string;view:string}){
- const [stage,setStage]=useState(""),[ready,setReady]=useState(false),[visible,setVisible]=useState(false),[index,setIndex]=useState(0),[available,setAvailable]=useState<GuideStep[]>([]),[rect,setRect]=useState<TourRect|null>(null),[viewport,setViewport]=useState({w:0,h:0}),[panelHeight,setPanelHeight]=useState(230);
- const trigger=useRef<HTMLButtonElement>(null),panel=useRef<HTMLDivElement>(null),activeTarget=useRef<HTMLElement|null>(null),lastStage=useRef<string|null>(null),manual=useRef(false),wasVisible=useRef(false);
+function continuationKey(account:string){return "alemsi:tour-continuation:"+account}
+function takeContinuation(account:string,view:string){try{if(sessionStorage.getItem(continuationKey(account))!==view)return false;sessionStorage.removeItem(continuationKey(account));return true}catch{return false}}
+export default function OperationalInduction({account,view,onNavigate}:{account:string;view:string;onNavigate?:(view:string)=>void}){
+ const [stage,setStage]=useState(""),[ready,setReady]=useState(false),[visible,setVisible]=useState(false),[index,setIndex]=useState(0),[available,setAvailable]=useState<GuideStep[]>([]),[rect,setRect]=useState<TourRect|null>(null),[viewport,setViewport]=useState({w:0,h:0}),[panelHeight,setPanelHeight]=useState(230),[currentValue,setCurrentValue]=useState("");
+ const trigger=useRef<HTMLButtonElement>(null),panel=useRef<HTMLDivElement>(null),activeTarget=useRef<HTMLElement|null>(null),lastStage=useRef<string|null>(null),manual=useRef(false),wasVisible=useRef(false),continueStage=useRef(false);
  const key=tourVisitKey(view,stage);
  // Observe actual rendered controls, including pages opened within a module.
  useEffect(()=>{
@@ -25,9 +27,11 @@ export default function OperationalInduction({account,view}:{account:string;view
   if(!ready||!account)return;
   const prior=lastStage.current;if(prior===key)return;
   if(prior&&(manual.current||wasVisible.current))recordGuidePreference(account,prior,false,browserStore());
-  lastStage.current=key;manual.current=false;setIndex(0);setRect(null);setVisible(Boolean(available.length&&shouldShowGuide(readGuidePreference(account,browserStore()),key)));
+  const continuing=continueStage.current||Boolean(prior&&manual.current&&wasVisible.current)||takeContinuation(account,view);continueStage.current=false;
+  lastStage.current=key;manual.current=continuing;setIndex(0);setRect(null);setCurrentValue("");setVisible(Boolean(available.length&&(continuing||shouldShowGuide(readGuidePreference(account,browserStore()),key))));
  },[ready,key,account,available.length]);
  useEffect(()=>{wasVisible.current=visible},[visible]);
+ useEffect(()=>{if(view!=="inicio"||!visible)return;window.dispatchEvent(new CustomEvent("alemsi:tour-graphs",{detail:true}));return()=>window.dispatchEvent(new CustomEvent("alemsi:tour-graphs",{detail:false}));},[view,visible]);
  const item=available[Math.min(index,Math.max(0,available.length-1))];
  const finish=useCallback((disable=false)=>{recordGuidePreference(account,key,disable,browserStore());manual.current=false;setVisible(false);setRect(null);trigger.current?.focus({preventScroll:true});},[account,key]);
  useLayoutEffect(()=>{
@@ -36,6 +40,7 @@ export default function OperationalInduction({account,view}:{account:string;view
    const node=targetFor(item.target);if(!node){setRect(null);return;}
    if(node!==activeTarget.current||first){activeTarget.current=node;node.scrollIntoView({block:"center",inline:"nearest",behavior:"auto"});first=false;}
    const b=node.getBoundingClientRect(),w=window.innerWidth,h=window.innerHeight;
+   setCurrentValue(item.showValue?(node.getAttribute("data-tour-value")||""):"");
    const next={left:b.left,top:b.top,width:b.width,height:b.height};
    setRect(old=>old&&old.left===next.left&&old.top===next.top&&old.width===next.width&&old.height===next.height?old:next);
    setViewport(old=>old.w===w&&old.h===h?old:{w,h});
@@ -43,14 +48,16 @@ export default function OperationalInduction({account,view}:{account:string;view
   };
   const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure)};
   measure();window.addEventListener("scroll",schedule,true);window.addEventListener("resize",schedule);window.visualViewport?.addEventListener("resize",schedule);
-  const observer=new MutationObserver(schedule);observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","hidden","open"]});
+  const observer=new MutationObserver(schedule);observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class","hidden","open","data-tour-value"]});
   const resize=new ResizeObserver(schedule);if(activeTarget.current)resize.observe(activeTarget.current);if(panel.current)resize.observe(panel.current);
   return()=>{window.removeEventListener("scroll",schedule,true);window.removeEventListener("resize",schedule);window.visualViewport?.removeEventListener("resize",schedule);observer.disconnect();resize.disconnect();cancelAnimationFrame(frame);activeTarget.current=null};
- },[visible,item?.target]);
+ },[visible,item?.target,item?.showValue]);
+ useLayoutEffect(()=>{if(!visible||!panel.current)return;const node=panel.current,measure=()=>setPanelHeight(node.offsetHeight);measure();const observer=new ResizeObserver(measure);observer.observe(node);return()=>observer.disconnect()},[visible,Boolean(rect),item?.target]);
  useEffect(()=>{if(!visible)return;const escape=(e:KeyboardEvent)=>{if(e.key==="Escape"){e.preventDefault();finish()}};window.addEventListener("keydown",escape);return()=>window.removeEventListener("keydown",escape)},[visible,finish]);
  // Late-loaded controls can start the first tour when the module becomes usable.
  useEffect(()=>{if(!ready||visible||!account||!available.length)return;if(shouldShowGuide(readGuidePreference(account,browserStore()),key)){setIndex(0);setVisible(true)}},[ready,available.length,key,visible,account]);
  const open=()=>{if(!available.length)return;manual.current=true;setIndex(0);setVisible(true)};
+ const next=()=>{if(!item)return;if(item.nextView&&onNavigate){try{sessionStorage.setItem(continuationKey(account),item.nextView)}catch{}finish();onNavigate(item.nextView);return;}if(item.action==="open-campaign"){continueStage.current=true;window.dispatchEvent(new Event("alemsi:tour-new-campaign"));return;}if(index+1>=available.length)finish();else setIndex(i=>i+1);};
  if(!account||(!guideSteps(view).length&&!available.length))return null;
  const layout=rect&&viewport.w?spotlightLayout(rect,viewport.w,viewport.h,panelHeight):null;
  const h=layout?.hole;
@@ -62,8 +69,8 @@ export default function OperationalInduction({account,view}:{account:string;view
   <div className="tourSpotlight" style={{...h,pointerEvents:item.interactive?"none":"auto"}} aria-hidden="true"/>
   <div ref={panel} role="dialog" aria-modal="false" aria-labelledby="tour-title" className="tourPopover" style={layout.panel}>
    <div className="tourTop"><span>Guía · {Math.min(index+1,available.length)}/{available.length}</span><button type="button" aria-label="Cerrar guía" onClick={()=>finish()}>×</button></div>
-   <h2 id="tour-title">{item.title}</h2><p aria-live="polite">{item.instruction}</p>
-   <div className="tourActions"><button type="button" disabled={index===0} onClick={()=>setIndex(i=>Math.max(0,i-1))}>Anterior</button><button type="button" className="tourNext" onClick={()=>index+1>=available.length?finish():setIndex(i=>i+1)}>{index+1>=available.length?"Finalizar":"Siguiente"}</button></div>
+   <h2 id="tour-title">{item.title}</h2><p aria-live="polite">{item.instruction}</p>{item.showValue&&currentValue&&<p className="tourCurrentValue"><strong>Valor actual: {currentValue}</strong></p>}
+   <div className="tourActions"><button type="button" disabled={index===0} onClick={()=>setIndex(i=>Math.max(0,i-1))}>Anterior</button><button type="button" className="tourNext" onClick={next}>{item.nextView&&onNavigate?"Ir a Planificación":item.action==="open-campaign"?"Abrir nueva campaña":index+1>=available.length?"Finalizar":"Siguiente"}</button></div>
    <button type="button" className="tourDisable" onClick={()=>finish(true)}>No volver a mostrar</button>
   </div>
  </div>,document.body)}</>;
