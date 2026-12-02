@@ -1,6 +1,6 @@
 "use client";
-import {useEffect,useMemo,useRef,useState} from "react";
-import {registerInventoryCount} from "@/app/inventory-actions";
+import {useEffect,useMemo,useState} from "react";
+import InventoryCountTasks from "./InventoryCountTasks";
 import {movementDescription} from "@/lib/inventory-movement-description";
 import DispatchContextSearch from "./DispatchContextSearch";
 import {materialSearchContext,matchesDispatchContext,type DispatchTag} from "@/lib/dispatch-search";
@@ -9,23 +9,17 @@ const norm=(v:any)=>String(v||"").toLocaleLowerCase("es-CL");
 const qty=(n:number)=>new Intl.NumberFormat("es-CL",{maximumFractionDigits:2}).format(n||0);
 const dt=(v:string)=>v?new Intl.DateTimeFormat("es-CL",{dateStyle:"short",timeStyle:"short",timeZone:"America/Santiago"}).format(new Date(v)):"—";
 
-export default function InventoryModule({role,onOpenMaterials}:{role:string;onOpenMaterials?:()=>void}){
+export default function InventoryModule({role,userId,onOpenMaterials}:{role:string;userId:string;onOpenMaterials?:()=>void}){
  const [materials,setMaterials]=useState<any[]>([]);
  const [reserved,setReserved]=useState<Record<string,number>>({});
  const [movements,setMovements]=useState<any[]>([]);
  const [search,setSearch]=useState(""),[tags,setTags]=useState<DispatchTag[]>([]);
  const [selectedId,setSelectedId]=useState<string|null>(null);
  const [countMode,setCountMode]=useState(false);
- const [physicalInput,setPhysicalInput]=useState("");
- const physical=physicalInput.trim()===""?NaN:Number(physicalInput);
- const countInFlight=useRef(false);
- const [reason,setReason]=useState("");
+ useEffect(()=>{if(new URLSearchParams(window.location.search).get("toma")==="1")setCountMode(true)},[]);
  const [message,setMessage]=useState("");
  const [loading,setLoading]=useState(true);
  const [loadingKardex,setLoadingKardex]=useState(false);
- const [saving,setSaving]=useState(false);
- const canAdjust=["Admin Total","Gerencia","Admin","Operaciones","Bodega"].includes(role);
-
  const load=async()=>{
   setLoading(true);
   try{
@@ -57,35 +51,19 @@ export default function InventoryModule({role,onOpenMaterials}:{role:string;onOp
  const outputs=useMemo(()=>Math.abs(movements.filter(x=>Number(x.signed_quantity)<0).reduce((a,x)=>a+Number(x.signed_quantity),0)),[movements]);
  const last=movements[0]?.created_at;
 
- const adjust=async()=>{
-  if(!selected||countInFlight.current)return;
-  if(!Number.isSafeInteger(physical)||physical<0){setMessage("Ingresa unidades comerciales completas (sin decimales).");return}
-  if(reason.trim().length<5){setMessage("El motivo del ajuste debe tener al menos 5 caracteres.");return}
-  countInFlight.current=true;
-  const form=new FormData();form.set("material_id",selected.id);form.set("physical_qty",String(physical));form.set("reason",reason.trim());
-  setSaving(true);setMessage("");
-  try{
-   const r=await registerInventoryCount(form);
-   if(!r.ok){setMessage(r.error);return}
-   const difference=Number(r.difference);
-   setMessage(difference===0?"Conteo confirmado: no existen diferencias.":"Ajuste registrado: "+(difference>0?"+":"")+qty(difference)+".");
-   setCountMode(false);setReason("");await Promise.all([load(),loadKardex(selected.id)]);
-  }catch{setMessage("No se pudo confirmar el ajuste. Revisa el Kardex antes de reintentar.")}
-  finally{countInFlight.current=false;setSaving(false)}
- };
-
+ if(countMode)return <InventoryCountTasks role={role} userId={userId} onBack={()=>{setCountMode(false);void load()}} onApproved={()=>void load()}/>;
  if(selected){
   return <section className="panel inventory inventoryDetailPage">
    <div className="inventoryDetailHead"><div><button type="button" className="simpleBack" onClick={()=>{setSelectedId(null);setCountMode(false);setMessage("")}}>← Inventario</button><h2>{selected.name}</h2><p>{selected.supplier_code||"Sin código"} · {selected.presentation||selected.unit||"Sin presentación"}</p></div><span className={selected.available<0?"catalogCount negative":"catalogCount"}>Disponible {qty(selected.available)}</span></div>
    {message&&<p className="note" role="status"><b>{message}</b></p>}
    <div className="inventorySummary"><span><small>Entradas</small><b>{loadingKardex?"…":qty(entries)}</b></span><span><small>Salidas</small><b>{loadingKardex?"…":qty(outputs)}</b></span><span><small>Saldo Kardex</small><b>{qty(selected.stock)}</b></span><span><small>Reservado</small><b>{qty(selected.reserved)}</b></span><span><small>Disponible</small><b>{qty(selected.available)}</b></span></div>
-   {!countMode&&<div className="inventoryDetailActions"><span>Último movimiento: <b>{loadingKardex?"Cargando…":dt(last)}</b></span>{canAdjust&&<button type="button" onClick={()=>{setCountMode(true);setPhysicalInput(String(Math.max(0,selected.stock)));setReason("");setMessage("")}}>Conteo físico / ajuste →</button>}</div>}
-   {countMode?<div className="inventoryCountPage"><div><h3>Conteo físico</h3><p>Cuenta envases, cajas o paquetes comerciales completos, no su contenido. El ajuste quedará trazado.</p></div><div className="inventoryCountGrid"><label>Stock sistema<input value={qty(selected.stock)} disabled/></label><label>Conteo físico<input type="number" min="0" step="1" value={physicalInput} disabled={saving} onChange={e=>setPhysicalInput(e.target.value)}/></label><label>Diferencia<input value={Number.isFinite(physical)?qty(physical-selected.stock):"—"} disabled/></label><label className="wide">Motivo / observación<input value={reason} minLength={5} required disabled={saving} onChange={e=>setReason(e.target.value)} placeholder="Mínimo 5 caracteres"/></label></div><div className="inventoryCountActions"><button type="button" className="secondary" disabled={saving} onClick={()=>{setCountMode(false);setReason("")}}>Cancelar</button><button type="button" disabled={saving} onClick={()=>void adjust()}>{saving?"Guardando…":"Registrar conteo"}</button></div></div>:loadingKardex?<div className="empty"><b>Cargando Kardex…</b><span>Solo se solicita el historial de este material.</span></div>:<div className="kardex inventoryHistory">{movements.length?movements.map((x:any)=>{const info=movementDescription(x);return <article className="inventoryHistoryRow" key={x.id}><div><b>{info.title}</b><small>{dt(x.created_at)}{info.documentDate?" · Documento: "+info.documentDate:""}</small>{info.detail&&<small>{info.detail}</small>}</div><strong className={Number(x.signed_quantity)<0?"negative":""}>{Number(x.signed_quantity)>0?"+":""}{qty(Number(x.signed_quantity))}</strong></article>}):<div className="empty"><b>Sin movimientos</b></div>}</div>}
+   <div className="inventoryDetailActions"><span>Último movimiento: <b>{loadingKardex?"Cargando…":dt(last)}</b></span></div>
+   {loadingKardex?<div className="empty"><b>Cargando Kardex…</b><span>Solo se solicita el historial de este material.</span></div>:<div className="kardex inventoryHistory">{movements.length?movements.map((x:any)=>{const info=movementDescription(x);return <article className="inventoryHistoryRow" key={x.id}><div><b>{info.title}</b><small>{dt(x.created_at)}{info.documentDate?" · Documento: "+info.documentDate:""}</small>{info.detail&&<small>{info.detail}</small>}</div><strong className={Number(x.signed_quantity)<0?"negative":""}>{Number(x.signed_quantity)>0?"+":""}{qty(Number(x.signed_quantity))}</strong></article>}):<div className="empty"><b>Sin movimientos</b></div>}</div>}
   </section>;
  }
 
  return <section className="panel inventory">
-  <div className="inventoryHead"><div><h2>Inventario de bodega</h2><p>Existencias, reservas y movimientos por material.</p>{onOpenMaterials&&<button type="button" className="inventoryMasterAccess" onClick={onOpenMaterials}>Administrar maestro de materiales →</button>}</div><span className="catalogCount">{rows.filter(x=>x.stock>0).length} materiales con stock</span></div>
+  <div className="inventoryHead"><div><h2>Inventario de bodega</h2><p>Existencias, reservas y movimientos.</p><button type="button" className="inventoryCountAccess" onClick={()=>setCountMode(true)}>Toma física</button>{onOpenMaterials&&<button type="button" className="inventoryMasterAccess" onClick={onOpenMaterials}>Administrar maestro de materiales →</button>}</div><span className="catalogCount">{rows.filter(x=>x.stock>0).length} materiales con stock</span></div>
   <div className="inventorySummary"><span><small>Saldo Kardex</small><b>{qty(rows.reduce((a,x)=>a+x.stock,0))}</b></span><span><small>Reservado</small><b>{qty(rows.reduce((a,x)=>a+x.reserved,0))}</b></span><span><small>Disponible</small><b>{qty(rows.reduce((a,x)=>a+x.available,0))}</b></span></div>
   <DispatchContextSearch records={allRows.map(materialSearchContext)} tags={tags} query={search} onTags={setTags} onQuery={setSearch} placeholder="Material, código, familia o presentación"/>
   {message&&<p className="note"><b>{message}</b></p>}

@@ -27,6 +27,7 @@ import ConsolidatedSupplyModule from "@/components/modules/ConsolidatedSupplyMod
 import CampaignPendingModule from "@/components/modules/CampaignPendingModule";
 import ConnectedReceiptModule from "@/components/modules/ConnectedReceiptModule";
 import SurveyLinkControl from "@/components/modules/SurveyLinkControl";
+import InventoryCountTasks from "@/components/modules/InventoryCountTasks";
 import InventoryModule from "@/components/modules/InventoryModule";
 import DispatchContextSearch from "@/components/modules/DispatchContextSearch";
 import {contextTag,installationSearchContext,matchesDispatchContext,type DispatchTag,type DispatchContextRecord} from "@/lib/dispatch-search";
@@ -68,13 +69,13 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
    <div className="simplePageHead"><div><p className="eyebrow">OPERACIÓN</p><h1>{navTitle}</h1></div><div className="operationalPageActions"><OperationalInduction key={profile.id+":"+tab} account={profile.id} view={tab} onNavigate={navigate}/>{tab!=="inicio"&&<button type="button" className="simpleBack" onClick={()=>navigate("inicio")}>← Inicio</button>}</div></div>
    {currentLinks.length>0&&<nav className="simpleSubnav" aria-label="Vistas de trabajo">{currentLinks.map(([id,name])=><button key={id} type="button" className={tab===id?"active":""} onClick={()=>navigate(id)}>{name}</button>)}</nav>}
    <OperationalBoundary key={tab} view={navTitle}>
-   {tab==="inicio"&&<OperationsHome summary={summary} insights={homeInsights} navigate={navigate}/>}
+   {tab==="inicio"&&<><InventoryCountTasks role={profile.role} userId={profile.id} home onOpen={()=>startTransition(()=>router.push("/?vista=inventario&toma=1"))}/><OperationsHome summary={summary} insights={homeInsights} navigate={navigate}/></>}
    {tab==="clientes"&&<MastersModule role={profile.role} materials={masterMaterialCatalog} materialSourceCount={materialCatalogSourceCount} materialError={materialCatalogError} clients={masterClientInstallations} campaigns={campaigns} users={users} currentUserId={profile.id}/>}
    {tab==="campañas"&&<CampaignsModule campaigns={campaigns} clients={clientInstallations} onOpenSurveys={(campaignId,installationId)=>openSurveyScreen(campaignId,installationId||"")}/>}
    {tab==="matriz"&&(canManageMaterials?<ClientInstallationsModule clients={clientInstallations} role={profile.role} planningOnly/>:<section className="panel"><h2>Acceso restringido</h2><p>La configuración de máximos requiere un perfil autorizado.</p></section>)}
    {tab==="levantamientos"&&<SurveyCampaignSelector campaigns={activeCampaigns} surveys={consolidatedSurveys} selectedCampaignId={selectedCampaignId} selectedInstallationId={selectedSurveyInstallationId} onOpen={(campaignId,installationId)=>openSurveyScreen(campaignId,installationId||"")} onBack={()=>openSurveyScreen(selectedCampaignId)} onNextNeed={()=>{startTransition(()=>router.push("/?vista=consolidado&campana="+encodeURIComponent(selectedCampaignId),{scroll:true}))}}/>}
    {tab==="consolidado"&&<ConsolidatedSupplyModule key="need" surveys={consolidatedSurveys} initialView="need" dedicated/>}
-   {tab==="inventario"&&<InventoryModule role={profile.role} onOpenMaterials={canManageMaterials?()=>navigate("maestro"):undefined}/>} 
+   {tab==="inventario"&&<InventoryModule role={profile.role} userId={profile.id} onOpenMaterials={canManageMaterials?()=>navigate("maestro"):undefined}/>} 
    {tab==="maestro"&&(canManageMaterials?<MaterialsCatalogModule rows={masterMaterialCatalog.filter(m=>m.active!==false)} sourceCount={materialCatalogSourceCount} error={materialCatalogError}/>:<section className="panel"><h2>Acceso restringido</h2><p>La administración del maestro de materiales requiere un perfil autorizado.</p></section>)}
    {tab==="compras"&&<ConsolidatedSupplyModule key="documents" surveys={consolidatedSurveys} initialView="documents" dedicated/>}
    {tab==="compraDirecta"&&<ConsolidatedSupplyModule key="direct" surveys={[]} initialView="new" dedicated/>}

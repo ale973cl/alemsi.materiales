@@ -275,3 +275,6 @@
 
 ## Matriz contractual: alcance y digitación continua — 2026-12-02
 - Enter avanza entre máximos, páginas y guarda antes de pasar a la siguiente instalación; también funciona en edición individual. Un material general nuevo se registra en el perfil contractual con máximo cero, aun sin cantidades; la excepción local no se propaga. Se conservan máximos existentes y exclusiones. El primer ajuste requiere auditoría de configuración, modificaciones de máximos positivos o históricos conservan motivo explícito. Sin cambios de esquema ni datos reales. Persistencia usa RPC existente, no atómica para todo el lote; errores parciales bloquean avance en matriz. Prueba autenticada pendiente.
+
+## Toma física de bodega
+- Tarea asignada por Gerencia, aviso en Inicio, captura masiva con teclado numérico, borrador y revisión, clave dinámica por toma, valorización neta con precio al activar. Único saldo: inventory_movements. El expediente guarda evidencia, no otro motor. Kardex por producto muestra documentos y cliente vinculados. SQL preparado en setup, NO aplicado a base compartida; pruebas aisladas pendientes. Conteo de unidades comerciales completas; saldos fraccionarios requieren conciliación. No crea bases nuevas.

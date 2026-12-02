@@ -122,3 +122,17 @@
 .tourActions button{flex:1}.tourPopover .tourNext{background:#0b526f;color:#fff}.tourPopover button:disabled{opacity:.45}
 .tourPopover .tourDisable{display:block;width:100%;min-height:40px;margin-top:4px;border:0;text-decoration:underline;background:transparent}
 @media(max-width:480px){.tourPopover{padding:9px}.tourPopover p{font-size:13px;margin-bottom:8px}.tourPopover h2{font-size:16px}.tourActions{gap:5px}}
+
+.inventoryHistoryRow,.countTaskRow,.countTaskListRow,.countTaskNotice,.countTaskHead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:8px;border-bottom:1px solid #d5e4e9;min-width:0}
+.inventoryHistoryRow small,.countTaskRow small,.countTaskListRow small,.countTaskNotice small{display:block;overflow-wrap:anywhere}
+.countTaskRow{grid-template-columns:minmax(0,1fr) 92px 95px}
+.countTaskRow input{width:100%;min-width:0;min-height:44px;box-sizing:border-box;text-align:right}
+.countTaskRow label,.countTaskRow>span{display:grid;gap:3px;min-width:0}
+.countReport{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0}
+.countReport>span{padding:6px;background:#edf5f6;border-radius:6px;overflow-wrap:anywhere;display:grid;gap:4px}
+.countTaskAssign,.countTaskActions,.countTaskMeta{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:8px 0}
+.countTaskAssign label,.countTaskActions label{flex:1 1 160px;min-width:0}
+.countTaskListRow{width:100%;text-align:left}
+.countTaskPanel textarea{width:100%;box-sizing:border-box}
+@media(max-width:760px){.countReport{grid-template-columns:repeat(2,minmax(0,1fr))}.countTaskRow{grid-template-columns:minmax(0,1fr) 80px;gap:4px}.countTaskRow>span:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}.countTaskNotice,.countTaskHead{padding:6px}.countTaskPanel button{min-height:44px}.countTaskRow input{font-size:16px}}
+@media print{.countTaskPanel button,.simpleTop,.simpleSidebar,.simpleSubnav,.simplePageHead,.tourLayer,.dispatchContextSearch{display:none!important}.countTaskPanel{border:0!important}}
