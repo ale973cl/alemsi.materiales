@@ -1,7 +1,7 @@
 "use server";
 import {createClient} from "@/lib/supabase/server";
 import {revalidatePath} from "next/cache";
-import {isIncludedAssignment,nonnegativeConfiguration} from "@/lib/material-profile-effective";
+import {isIncludedAssignment,nonnegativeConfiguration,matrixMaterialScope} from "@/lib/material-profile-effective";
 
 async function allowedContext(){
   const supabase=await createClient();
@@ -95,27 +95,18 @@ export async function loadContractMaterialMatrix(contractId:string){
   const clientAllowed=new Set((c.data||[]).filter((x:any)=>x.authorized).map((x:any)=>x.material_id));
   const catalogMaterials=clientCatalogConfigured?(m.data||[]).filter((x:any)=>clientAllowed.has(x.id)):(m.data||[]);
   const assignments=a.data||[];
-  const general=new Map(assignments.filter((x:any)=>!x.installation_id).map((x:any)=>[x.material_id,x]));
-  const specifics=new Map<string,Map<string,any>>();
-  for(const row of assignments.filter((x:any)=>x.installation_id)){
-    if(!specifics.has(row.material_id))specifics.set(row.material_id,new Map());
-    specifics.get(row.material_id)!.set(row.installation_id,row);
-  }
   const effectiveByMaterial:Record<string,string[]>={};
   const quantitiesByMaterial:Record<string,Record<string,string>>={};
-  const includedIds=new Set<string>();
+  const generalMaterialIds:string[]=[],includedIds=new Set<string>();
+  const siteIds=(i.data||[]).map(x=>x.id);
   for(const material of catalogMaterials){
-    const g:any=general.get(material.id),spec=specifics.get(material.id),selected:string[]=[];
-    for(const installation of i.data||[]){
-      const s=spec?.get(installation.id);
-      const active=isIncludedAssignment(s||g);
-      if(active)selected.push(installation.id);
-      (quantitiesByMaterial[material.id]??={})[installation.id]=active?String((s||g)?.authorized_qty??0):"";
-    }
-    if(selected.length){includedIds.add(material.id);effectiveByMaterial[material.id]=selected;}
+    const scope=matrixMaterialScope(assignments,material.id,siteIds);
+    quantitiesByMaterial[material.id]=scope.quantities;
+    if(scope.isGeneral)generalMaterialIds.push(material.id);
+    if(scope.isGeneral||scope.included.length){includedIds.add(material.id);effectiveByMaterial[material.id]=scope.included;}
   }
   const materials=catalogMaterials.filter((x:any)=>includedIds.has(x.id));
-  return{contract,installations:i.data||[],materials,catalogMaterials,effectiveByMaterial,quantitiesByMaterial};
+  return{contract,installations:i.data||[],materials,catalogMaterials,effectiveByMaterial,quantitiesByMaterial,generalMaterialIds};
 }
 
 type SaveMatrixRowInput={contract_id:string;material_id:string;installation_ids:string[]};
@@ -203,7 +194,7 @@ export async function saveMaterialProfileConfig(input:SaveInput){
   q=input.installation_id?q.eq("installation_id",input.installation_id):q.is("installation_id",null);
   const {data:existing,error:existingError}=await q.maybeSingle();if(existingError)throw Error("No se pudo verificar el máximo vigente");
   const nextQty=input.assigned?nonnegativeConfiguration(input.authorized_qty,"Máximo mensual"):0;
-  const nextHistorical=input.historical_reference_qty==null?null:nonnegativeConfiguration(input.historical_reference_qty,"Referencia histórica");
+  const nextHistorical=input.historical_reference_qty===undefined?(existing?.source_quantity==null?null:Number(existing.source_quantity)):input.historical_reference_qty===null?null:nonnegativeConfiguration(input.historical_reference_qty,"Referencia histórica");
   const changedQty=Boolean(existing&&Number(existing.authorized_qty||0)!==nextQty);
   const changedHistorical=Boolean((existing?.source_quantity==null?null:Number(existing.source_quantity))!==nextHistorical);
   if(changedHistorical&&!["Admin Total","Gerencia"].includes(profile.role))throw new Error("Solo Gerencia o Admin Total puede modificar la referencia histórica");
@@ -255,23 +246,32 @@ export async function clearInstallationMaterialException(contractId:string,insta
 export async function loadInstallationMaterialProfile(contractId:string,installationId:string){return loadMaterialProfile(contractId,installationId);}
 export async function saveInstallationMaterialConfig(input:Omit<SaveInput,"installation_id">&{installation_id:string}){return saveMaterialProfileConfig(input);}
 
-export async function saveContractMatrixQuantities(input:{contract_id:string;material_id:string;changes:{installation_id:string;quantity:number|null}[];reason:string}){
+export async function saveContractMatrixQuantities(input:{contract_id:string;material_id:string;changes:{installation_id:string;quantity:number|null}[];reason:string;registerGeneral?:boolean}){
  const {supabase,user,profile}=await allowedContext();
- if(!input.changes.length||!input.reason.trim())throw new Error("Indica el motivo del ajuste");
+ if((!input.changes.length&&!input.registerGeneral)||!input.reason.trim())throw new Error("Indica el motivo del ajuste");
  const matrix=await loadContractMaterialMatrix(input.contract_id);
  if(!matrix.catalogMaterials.some(m=>m.id===input.material_id))throw new Error("Material no autorizado");
  const valid=new Set(matrix.installations.map(i=>i.id)),seen=new Set<string>();
  for(const c of input.changes){if(!valid.has(c.installation_id)||seen.has(c.installation_id)||c.quantity!==null&&(!Number.isFinite(c.quantity)||c.quantity<0))throw new Error("Cantidad o instalación inválida");seen.add(c.installation_id);}
  const {data:rows,error}=await supabase.from("contract_materials").select("*").eq("contract_id",input.contract_id).eq("material_id",input.material_id);
  if(error)throw error;
+ // Persist membership separately from quantity. Never assign a positive maximum to other sites.
+ const general=(rows||[]).find(r=>!r.installation_id);
+ if(input.registerGeneral&&!isIncludedAssignment(general)){
+  const {data,error:generalError}=await supabase.rpc("save_client_profile_material_config",{p_contract_id:input.contract_id,p_installation_id:null,p_material_id:input.material_id,p_assigned:true,p_authorized_qty:0,p_period_type:null,p_period_value:null,p_quantity_limit:null,p_net_amount_limit:null,p_coverage_status:"included",p_notes:general?.notes??null});
+  if(generalError||!data?.ok)throw Error(generalError?.message||"No se confirmó el material general");
+ }
+ const {data:limits,error:limitError}=await supabase.from("contract_limits").select("installation_id,period_type,period_value,quantity_limit,net_amount_limit").eq("contract_id",input.contract_id).eq("material_id",input.material_id).eq("active",true);
+ if(limitError)throw limitError;
  for(const c of input.changes){
   const existing=(rows||[]).find(r=>r.installation_id===c.installation_id);
   const inherited=(rows||[]).find(r=>!r.installation_id);
   const base=existing||inherited;
+  const limit=(limits||[]).find(r=>r.installation_id===c.installation_id)||(limits||[]).find(r=>!r.installation_id);
   const assigned=c.quantity!==null;
   const {error:saveError}=await supabase.rpc("save_client_profile_material_config",{
    p_contract_id:input.contract_id,p_installation_id:c.installation_id,p_material_id:input.material_id,p_assigned:assigned,p_authorized_qty:c.quantity??0,
-   p_period_type:base?.period_type??null,p_period_value:base?.period_value??null,p_quantity_limit:base?.period_type?c.quantity??0:base?.quantity_limit??null,p_net_amount_limit:base?.net_amount_limit??null,p_coverage_status:assigned?"included":"not_included",p_notes:base?.notes??null
+   p_period_type:limit?.period_type??null,p_period_value:limit?.period_value??null,p_quantity_limit:limit?.quantity_limit!=null?c.quantity??0:null,p_net_amount_limit:limit?.net_amount_limit??base?.net_limit??null,p_coverage_status:assigned?"included":"not_included",p_notes:base?.notes??null
   });
   if(saveError)throw new Error(saveError.message);
   const {error:auditError}=await supabase.from("activity_log").insert({actor_id:user.id,actor_name:profile.full_name||profile.email,module:"Perfil de materiales",action:"Ajustar máximo desde matriz",entity_table:"contract_materials",old_data:{installation_id:c.installation_id,material_id:input.material_id,authorized_qty:base?.authorized_qty??null},new_data:{installation_id:c.installation_id,material_id:input.material_id,authorized_qty:c.quantity,authorized:assigned},observation:input.reason.trim()});

@@ -28,3 +28,21 @@ export function nonnegativeConfiguration(value:unknown,label:string):number{
  if((typeof value!=="number"&&typeof value!=="string")||String(value).trim()==="")throw Error(label+": indica un valor válido");
  const n=Number(value);if(!Number.isFinite(n)||n<0)throw Error(label+": debe ser un número no negativo");return n;
 }
+
+/** A general catalog entry is not a positive authorization. Local rows override it only in their own site. */
+export function matrixMaterialScope<T extends MaterialAssignment>(rows:readonly T[],materialId:string,installationIds:readonly string[]){
+ const general=rows.find(r=>r.material_id===materialId&&!r.installation_id);
+ const isGeneral=isIncludedAssignment(general);
+ const quantities:Record<string,string>={},included:string[]=[];
+ for(const id of installationIds){
+  const row=effectiveMaterialAssignments(rows.filter(r=>r.material_id===materialId),id)[0];
+  const active=isIncludedAssignment(row);
+  if(active)included.push(id);
+  quantities[id]=active?String(row?.authorized_qty??0):"";
+ }
+ return {isGeneral,quantities,included};
+}
+export function nextMatrixPosition(index:number,count:number,page:number,pageSize:number){
+ if(index+1<count)return (index+1)<(page+1)*pageSize?"cell":"page";
+ return "installation";
+}
