@@ -18,6 +18,7 @@ declare
  u uuid:=auth.uid(); profile record; manager boolean; t public.inventory_count_tasks%rowtype;
  task_id uuid; target uuid; item jsonb; snap jsonb; rows_data jsonb; inputs jsonb;
  material uuid; counted numeric; delta numeric; code text; reason_text text; movement uuid; adjusted integer:=0;
+ expired numeric; damaged numeric; other_loss numeric; missing numeric; surplus numeric; losses jsonb; detail jsonb; cause record; physical_net numeric;
 begin
  select id,role,active,full_name,email into profile from public.user_profiles where id=u;
  if u is null or not found or profile.active is distinct from true then raise exception 'Sesión no autorizada' using errcode='42501';end if;
@@ -43,9 +44,9 @@ begin
  if not found or (not manager and t.assigned_to<>u) then raise exception 'Tarea no autorizada' using errcode='42501';end if;
  if p_action in ('draft','submit') then
  if t.assigned_to<>u or t.status<>'assigned' then raise exception 'Tarea no disponible para conteo' using errcode='42501';end if;
- inputs:=p_payload->'counts';reason_text:=btrim(coalesce(p_payload->>'reason',''));
- if jsonb_typeof(inputs) is distinct from 'object' or length(reason_text)>500 then raise exception 'Conteo o motivo inválido';end if;
- if exists(select 1 from jsonb_object_keys(inputs) k where not exists(select 1 from jsonb_array_elements(t.rows) x where x->>'id'=k)) then raise exception 'Material ajeno a la toma';end if;
+ inputs:=p_payload->'counts';losses:=coalesce(p_payload->'losses','{}'::jsonb);reason_text:=btrim(coalesce(p_payload->>'reason',''));
+ if jsonb_typeof(inputs) is distinct from 'object' or jsonb_typeof(losses) is distinct from 'object' or length(reason_text)>500 then raise exception 'Conteo o motivo inválido';end if;
+ if exists(select 1 from (select jsonb_object_keys(inputs) k union select jsonb_object_keys(losses) k) keys where not exists(select 1 from jsonb_array_elements(t.rows) x where x->>'id'=keys.k)) then raise exception 'Material ajeno a la toma';end if;
  rows_data:='[]'::jsonb;
  for item in select value from jsonb_array_elements(t.rows) loop
  if inputs ? (item->>'id') then
@@ -54,7 +55,20 @@ begin
  if counted<0 or counted<>trunc(counted) or counted>1000000000 then raise exception 'Usa unidades comerciales completas';end if;
  item:=item||jsonb_build_object('counted',counted);
  end if;
- if p_action='submit' and (not(item?'counted') or jsonb_typeof(item->'counted')<>'number') then raise exception 'Completa todos los materiales';end if;
+ if losses ? (item->>'id') then item:=item||jsonb_build_object('losses',losses->(item->>'id'));end if;
+ detail:=coalesce(item->'losses','{}'::jsonb);
+ if jsonb_typeof(detail) is distinct from 'object' then raise exception 'Detalle de merma inválido';end if;
+ for cause in select key,value from jsonb_each(detail) where key in ('expired','damaged','other') loop
+  if jsonb_typeof(cause.value)<>'number' or (cause.value#>>'{}')::numeric<0 or (cause.value#>>'{}')::numeric<>trunc((cause.value#>>'{}')::numeric) or (cause.value#>>'{}')::numeric>1000000000 then raise exception 'Merma inválida';end if;
+ end loop;
+ expired:=coalesce((detail->>'expired')::numeric,0);damaged:=coalesce((detail->>'damaged')::numeric,0);other_loss:=coalesce((detail->>'other')::numeric,0);
+ if length(coalesce(detail->>'note',''))>500 then raise exception 'Observación demasiado extensa';end if;
+ if item?'counted' and expired+damaged+other_loss>(item->>'counted')::numeric then raise exception 'La merma física supera lo encontrado';end if;
+ if p_action='submit' then
+  if not(item?'counted') or jsonb_typeof(item->'counted')<>'number' then raise exception 'Completa todos los materiales';end if;
+  counted:=(item->>'counted')::numeric;
+  if (counted<>(item->'snapshot'->>'stock')::numeric or expired+damaged+other_loss>0) and length(btrim(coalesce(detail->>'note','')))<5 then raise exception 'Justifica las diferencias de cada material';end if;
+ end if;
  rows_data:=rows_data||jsonb_build_array(item);
  end loop;
  if p_action='submit' and length(reason_text)<5 then raise exception 'Indica una observación de al menos 5 caracteres';end if;
@@ -86,16 +100,20 @@ begin
  material:=(item->>'id')::uuid;snap:=public.inventory_count_snapshot_v1(material);
  if snap is distinct from item->'snapshot' then raise exception 'El Kardex cambió durante el conteo. Rechaza y genera una nueva toma.' using errcode='40001';end if;
  if not exists(select 1 from public.materials where id=material and active) then raise exception 'Material inactivo durante el conteo';end if;
- if (snap->>'stock')::numeric<>trunc((snap->>'stock')::numeric) then raise exception 'Saldo fraccionario previo: conciliar antes de aprobar';end if;
+ if (snap->>'stock')::numeric<0 or (snap->>'stock')::numeric<>trunc((snap->>'stock')::numeric) then raise exception 'Saldo negativo o fraccionario previo: conciliar antes de aprobar';end if;
  if exists(select 1 from public.inventory_movements m join public.dispatch_lines l on l.id=m.dispatch_line_id join public.dispatches d on d.id=l.dispatch_id where m.material_id=material and m.movement_type='adjustment' and m.signed_quantity>0 and d.status='Entrega parcial' and l.pending_qty>0) then raise exception 'Existen retornos pendientes de regularización';end if;
  end loop;
  for item in select value from jsonb_array_elements(t.rows) loop
- material:=(item->>'id')::uuid;counted:=(item->>'counted')::numeric;delta:=counted-(item->'snapshot'->>'stock')::numeric;
- if delta<>0 then
- insert into public.inventory_movements(material_id,movement_type,quantity,signed_quantity,created_by,observation) values(material,'adjustment',abs(delta),delta,u,'Toma física aprobada '||t.id::text||' · '||t.reason) returning id into movement;
+ material:=(item->>'id')::uuid;counted:=(item->>'counted')::numeric;detail:=coalesce(item->'losses','{}'::jsonb);
+ expired:=coalesce((detail->>'expired')::numeric,0);damaged:=coalesce((detail->>'damaged')::numeric,0);other_loss:=coalesce((detail->>'other')::numeric,0);
+ missing:=greatest((item->'snapshot'->>'stock')::numeric-counted,0);surplus:=greatest(counted-(item->'snapshot'->>'stock')::numeric,0);
+ -- Distinct signed movements preserve losses even when an offsetting surplus makes the net change zero.
+ for cause in select * from (values ('Sobrante encontrado',surplus),('Faltante no encontrado',-missing),('Merma por vencimiento',-expired),('Merma por daño',-damaged),('Otra merma',-other_loss)) v(label,amount) where amount<>0 loop
+ delta:=cause.amount;
+ insert into public.inventory_movements(material_id,movement_type,quantity,signed_quantity,created_by,observation) values(material,'adjustment',abs(delta),delta,u,cause.label||' · Toma física aprobada '||t.id::text||' · '||coalesce(detail->>'note',t.reason)) returning id into movement;
  adjusted:=adjusted+1;
- insert into public.activity_log(actor_id,actor_name,module,action,entity_table,entity_id,new_data,observation) values(u,coalesce(profile.full_name,profile.email),'Inventario','Ajuste por toma aprobada','inventory_movements',movement,jsonb_build_object('task_id',t.id,'material_id',material,'counted_by',t.assigned_to,'before',item->'snapshot'->'stock','physical',counted,'difference',delta,'unit_net',item->'net'),t.reason);
- end if;
+ insert into public.activity_log(actor_id,actor_name,module,action,entity_table,entity_id,new_data,observation) values(u,coalesce(profile.full_name,profile.email),'Inventario',cause.label,'inventory_movements',movement,jsonb_build_object('task_id',t.id,'material_id',material,'counted_by',t.assigned_to,'before',item->'snapshot'->'stock','physical_found',counted,'usable',counted-expired-damaged-other_loss,'difference',delta,'unit_net',item->'net','net_value',abs(delta)*(item->>'net')::numeric),coalesce(detail->>'note',t.reason));
+ end loop;
  end loop;
  update public.inventory_count_tasks set status='approved',approved_by=u,approved_at=now(),code_hash=null,code_until=null where id=t.id;
  insert into public.activity_log(actor_id,actor_name,module,action,entity_table,entity_id,new_data) values(u,coalesce(profile.full_name,profile.email),'Inventario','Toma aprobada','inventory_count_tasks',t.id,jsonb_build_object('adjusted',adjusted,'counted_by',t.assigned_to));

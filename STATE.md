@@ -278,3 +278,5 @@
 
 ## Toma física de bodega
 - Tarea asignada por Gerencia, aviso en Inicio, captura masiva con teclado numérico, borrador y revisión, clave dinámica por toma, valorización neta con precio al activar. Único saldo: inventory_movements. El expediente guarda evidencia, no otro motor. Kardex por producto muestra documentos y cliente vinculados. SQL preparado en setup, NO aplicado a base compartida; pruebas aisladas pendientes. Conteo de unidades comerciales completas; saldos fraccionarios requieren conciliación. No crea bases nuevas.
+
+- Toma: encontrado físicamente incluye productos dañados/vencidos; utilizable = encontrado menos merma física. Faltante y sobrante comparan encontrado con saldo Kardex. Movimientos separados por causa conservan pérdida bruta aunque exista sobrante compensatorio. Informe complementario de la toma con todos los productos, costo neto congelado al activar, cantidades y diferencias; no se crea módulo financiero paralelo. Sin aplicar SQL a datos reales.
