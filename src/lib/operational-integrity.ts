@@ -10,7 +10,8 @@ const actual=(status:string,required:unknown,delivered:unknown)=>status==="Entre
 const coverage=(d:Guide,l:Guide["dispatch_lines"][number])=>d.status==="Entregado"?actual(d.status,l.required_qty,l.delivered_qty):coveredCampaignQuantity(d.status,l.required_qty,l.delivered_qty);
 export function chileMonth(date:string|Date){return new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Santiago",year:"numeric",month:"2-digit"}).format(new Date(date));}
 export class ManualBudgetApprovalRequired extends Error {
- constructor(message:string,readonly budgetCase:{scope:"contract"|"site";period:string;available:number;requested:number}){super(message);this.name="ManualBudgetApprovalRequired";}
+ readonly budgetCase:{scope:"contract"|"site";period:string;available:number;requested:number};
+ constructor(message:string,budgetCase:ManualBudgetApprovalRequired["budgetCase"]){super(message);this.name="ManualBudgetApprovalRequired";this.budgetCase=budgetCase;}
 }
 export function manualDispatchGuard(input:{siteId:string;siteName:string;lines:Line[];assignments:Assignment[];materials:Material[];guides:Guide[];stockGuides:Guide[];movements:Movement[];month:string;budget:unknown;siteBudget?:unknown;activeCampaign?:{id:string;name:string}}){
  if(input.activeCampaign)throw Error("La instalación tiene la campaña abierta "+input.activeCampaign.name+". Genera la guía desde su necesidad confirmada; no se permite un despacho extraordinario paralelo.");
