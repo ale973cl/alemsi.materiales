@@ -6,6 +6,7 @@ import {createClient} from "@/lib/supabase/server";
 import {coveredCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-balance";
 import {enqueueModuleEmail} from "@/lib/email-queue";
 import {formatInternalGuideNumber} from "@/lib/guide-number";
+import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
 
 
 
@@ -32,7 +33,16 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
   const installation:any=Array.isArray((survey as any).installations)?(survey as any).installations[0]:(survey as any).installations;
   const contract:any=Array.isArray(installation?.contracts)?installation.contracts[0]:installation?.contracts;
   const client:any=Array.isArray(contract?.clients)?contract.clients[0]:contract?.clients;
-  const lines=(survey as any).survey_lines||[];
+  if(!contract?.id)throw new Error("La instalación no tiene un contrato válido");
+  const {data:assignments,error:assignmentError}=await supabase.from("contract_materials")
+    .select("material_id,installation_id,authorized,authorized_qty,coverage_status")
+    .eq("contract_id",contract.id)
+    .or(`installation_id.is.null,installation_id.eq.${survey.installation_id}`);
+  if(assignmentError)throw new Error("No se pudo verificar la autorización actual de los materiales");
+  const eligible=new Set(resolveEffectiveMaterials(assignments||[],String(survey.installation_id)).map(row=>row.material_id));
+  const stale=(input.preparedLines||[]).find(line=>Number(line.quantity)>0&&!eligible.has(line.material_id));
+  if(stale)throw new Error("Un material de la tanda ya no tiene autorización o máximo para esta instalación. Revisa su matriz antes de generar la guía.");
+  const lines=((survey as any).survey_lines||[]).filter((line:any)=>eligible.has(line.material_id));
   const materialIds=[...new Set(lines.filter((l:any)=>Number(l.shortage_qty)>0).map((l:any)=>String(l.material_id)))];
   if(!materialIds.length)throw new Error("Esta instalación no tiene materiales pendientes de entrega");
 
