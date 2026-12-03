@@ -37,6 +37,7 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
  const [quoteEdits,setQuoteEdits]=useState<Record<string,{qty:number;price:number;code:string}>>({});
  const [selectedDocumentId,setSelectedDocumentId]=useState("");
  const [documentTab,setDocumentTab]=useState<"orders"|"quotes">("orders");
+ const [batchDocuments,setBatchDocuments]=useState<{id:string;order_number:string;supplier:string;kind:"Cotización"|"Orden de compra"}[]>([]);
  const [next,setNext]=useState<{kind:"quote"|"order";id:string;number:string}|null>(null);
 
  const load=async()=>{
@@ -79,7 +80,7 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
   setSupplierId(id);const s=suppliers.find(x=>x.id===id);setPaymentTerms(s?.payment_terms||"");setConditions(s?.conditions||"");
  };
  const createFromNeed=async()=>{
-  setMessage("");setNext(null);
+  setMessage("");setNext(null);setBatchDocuments([]);
   if(!campaignId)return setMessage("Selecciona una campaña.");
   if(balanceLoading||balanceError||balance?.campaignId!==campaignId)return setMessage("Actualiza el stock y compromisos antes de generar documentos.");
   const chosen=needRows.map(r=>({material_id:r.material_id,qty:Number(selectedQty[r.material_id]||0),unit_net_price:Number((selectedPrice[r.material_id]??r.price)||0),supplier_id:String(supplierFor(r.material_id)||"")})).filter(x=>x.qty>0);
@@ -91,17 +92,18 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
   const groups=new Map<string,typeof chosen>();
   for(const item of chosen){const list=groups.get(item.supplier_id)||[];list.push(item);groups.set(item.supplier_id,list)}
   setSaving(true);
-  const created:{id:string;order_number:string}[]=[];
+  const created:{id:string;order_number:string;supplier:string;kind:typeof documentKind}[]=[];
   try{
    for(const [supplier,items] of groups){
     const fd=new FormData();fd.set("campaign_id",campaignId);fd.set("supplier_id",supplier);fd.set("document_kind",documentKind);fd.set("selections",JSON.stringify(items.map(({supplier_id,...line})=>line)));
-    const r=await createPurchaseOrderFromConsolidated(fd);created.push({id:r.id,order_number:r.order_number});
+    const r=await createPurchaseOrderFromConsolidated(fd);created.push({id:r.id,order_number:r.order_number,supplier:suppliers.find(s=>s.id===supplier)?.legal_name||"Proveedor",kind:documentKind});
    }
+   setBatchDocuments(created);
    const label=created.map(x=>x.order_number).join(", ");
    setMessage(documentKind==="Cotización"?created.length+" solicitud(es) de cotización creadas por proveedor: "+label:created.length+" orden(es) de compra creadas por proveedor: "+label);
    if(created.length===1)setNext({kind:documentKind==="Cotización"?"quote":"order",id:created[0].id,number:created[0].order_number});
    setSelectedQty({});setSupplierByMaterial({});setBalanceVersion(v=>v+1);await load();router.refresh();
-  }catch(e:any){setMessage((created.length?`Se guardaron ${created.length} documento(s): ${created.map(x=>x.order_number).join(", ")}. `:"")+"No se completó el lote. Verifica los documentos y actualiza los saldos antes de reintentar.");clearNeedSelection();setBalance(null);setBalanceVersion(v=>v+1);await load();router.refresh()}finally{setSaving(false)}
+  }catch(e:any){setBatchDocuments(created);setMessage((created.length?`Se guardaron ${created.length} documento(s): ${created.map(x=>x.order_number).join(", ")}. `:"")+"No se completó el lote. Verifica los documentos y actualiza los saldos antes de reintentar.");clearNeedSelection();setBalance(null);setBalanceVersion(v=>v+1);await load();router.refresh()}finally{setSaving(false)}
  };
 
  const updateFree=(index:number,patch:Partial<FreeLine>)=>setFreeLines(rows=>rows.map((r,i)=>i===index?{...r,...patch}:r));
@@ -147,10 +149,12 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
  const balanceReady=!!campaignId&&balance?.campaignId===campaignId&&!balanceLoading&&!balanceError;
  const pendingRows=needRows.filter(r=>r.pending>0),selectedRows=needRows.filter(r=>Number(selectedQty[r.material_id]||0)>0);
  const selectedNet=selectedRows.reduce((sum,r)=>sum+Number(selectedQty[r.material_id])*(selectedPrice[r.material_id]??r.price),0);
+ const bySupplier=new Map<string,{lines:number;net:number}>();
+ for(const r of selectedRows){const id=supplierFor(r.material_id);if(!id)continue;const group=bySupplier.get(id)||{lines:0,net:0};group.lines++;group.net+=Number(selectedQty[r.material_id])*(selectedPrice[r.material_id]??r.price);bySupplier.set(id,group);}
  const pendingNet=pendingRows.reduce((sum,r)=>sum+r.pending*r.price,0);
  const visibleMaterials=needRows.filter(r=>balanceReady&&r.pending>0&&matchesDispatchContext(materialSearchContext(r),materialTags,materialQuery));
  const campaignPages=Math.max(1,Math.ceil(campaignMatches.length/10)),cp=Math.min(campaignPage,campaignPages-1),materialPages=Math.max(1,Math.ceil(visibleMaterials.length/10)),mp=Math.min(materialPage,materialPages-1);
- const openCampaign=(id:string)=>{setCampaignId(id);clearNeedSelection();setBalance(null);setBalanceError("");setMaterialQuery("");setMaterialTags([]);setMaterialPage(0);setExpanded("")};
+ const openCampaign=(id:string)=>{setCampaignId(id);setBatchDocuments([]);clearNeedSelection();setBalance(null);setBalanceError("");setMaterialQuery("");setMaterialTags([]);setMaterialPage(0);setExpanded("")};
  const selectedSupplier=suppliers.find(x=>x.id===supplierId);
  const freeNet=freeLines.reduce((sum,l)=>sum+(Number(l.qty)||0)*(Number(l.unit_net_price)||0),0);
  const quotes=orders.filter(isQuote),purchaseOrders=orders.filter(o=>!isQuote(o));
@@ -173,6 +177,11 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
   {next&&<div className="nextBar nextAction"><span><small>Siguiente acción</small><b>{next.number}</b></span>{next.kind==="quote"?<button type="button" onClick={()=>{if(dedicated){router.push("/?vista=compras&cotizacion="+encodeURIComponent(next.id));return}setView("documents");setSelectedDocumentId(next.id)}}>Registrar respuesta / convertir</button>:<a className="btn" href={"/?vista=recepcion&oc="+encodeURIComponent(next.id)}>Registrar factura y recepción →</a>}<button className="ghostBtn" type="button" onClick={()=>setNext(null)}>Después</button></div>}
 
   {view==="need"&&<div className="supplyWorkspace">
+   {batchDocuments.length>0&&<section className="supplyStatus" aria-label="Documentos generados por proveedor" style={{display:"grid",gap:6}}>
+    <b>Documentos generados por proveedor</b>
+    <small>Generar no envía correos. Abre cada orden para revisar el documento y sus opciones de envío.</small>
+    {batchDocuments.map(doc=><div key={doc.id}><b>{doc.supplier}</b>{" · "}{doc.kind==="Orden de compra"?<a href={"/ordenes-compra/"+doc.id}>Ver orden {doc.order_number}</a>:<a href={"/?vista=compras&cotizacion="+encodeURIComponent(doc.id)}>Ver cotización {doc.order_number}</a>}</div>)}
+   </section>}
    {!campaignId?<>
     <div className="supplyMetrics"><div><small>Campañas con requerimientos</small><b>{campaignOptions.length}</b></div><div><small>Cotizaciones abiertas</small><b>{loading?"—":quotes.filter(o=>!isClosed(o)).length}</b></div><div><small>OC pendientes</small><b>{loading?"—":purchaseOrders.filter(o=>!isClosed(o)).length}</b></div></div>
     <DispatchContextSearch records={campaignOptions.flatMap(campaignContexts)} tags={clientTags} query={campaignQuery} onTags={v=>{setClientTags(v);setCampaignPage(0)}} onQuery={v=>{setCampaignQuery(v);setCampaignPage(0)}} placeholder="Campaña o cliente"/>
@@ -191,7 +200,8 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
     </div>
     <div className="supplyPager"><small>{visibleMaterials.length} productos · {mp+1}/{materialPages}</small><button type="button" disabled={mp===0} onClick={()=>{setMaterialPage(mp-1);setExpanded("")}}>Anterior</button><button type="button" disabled={mp+1>=materialPages} onClick={()=>{setMaterialPage(mp+1);setExpanded("")}}>Siguiente</button></div>
     {selectedRows.length>0&&<div className="supplyToolbar supplyDocumentControls"><label>Asignar proveedor a seleccionados<select disabled={saving} value="" onChange={e=>{const id=e.target.value;if(!id)return;setSupplierByMaterial(current=>{const next={...current};for(const row of selectedRows)next[row.material_id]=id;return next})}}><option value="">Seleccionar proveedor</option>{suppliers.map(s=><option value={s.id} key={s.id}>{s.legal_name}</option>)}</select></label><label>Documento<select disabled={saving} value={documentKind} onChange={e=>setDocumentKind(e.target.value as any)}><option>Cotización</option><option>Orden de compra</option></select></label><button type="button" className="supplySecondary" disabled={saving} onClick={clearNeedSelection}>Limpiar selección</button></div>}
-    <footer className="supplyFooter"><span><b>{selectedRows.length} productos · {new Set(selectedRows.map(r=>supplierFor(r.material_id)).filter(Boolean)).size} proveedores · {money(selectedNet)} neto</b><small>{selectedRows.filter(r=>!supplierFor(r.material_id)).length} sin proveedor</small></span><button type="button" disabled={saving||loading||!balanceReady||!selectedRows.length||selectedRows.some(r=>!supplierFor(r.material_id))} onClick={createFromNeed}>{saving?"Guardando…":documentKind==="Cotización"?"Solicitar cotización":"Generar orden de compra"}</button></footer>
+    {bySupplier.size>0&&<details className="supplyStatus"><summary>Ver agrupación por proveedor ({bySupplier.size})</summary><ul>{[...bySupplier].map(([id,group])=><li key={id}><b>{suppliers.find(s=>s.id===id)?.legal_name||"Proveedor"}</b>{" · "}{group.lines} {group.lines===1?"línea":"líneas"}{" · "}{money(group.net)} neto</li>)}</ul></details>}
+     <footer className="supplyFooter"><span><b>{selectedRows.length} productos · {new Set(selectedRows.map(r=>supplierFor(r.material_id)).filter(Boolean)).size} proveedores · {money(selectedNet)} neto</b><small>{selectedRows.filter(r=>!supplierFor(r.material_id)).length} sin proveedor</small></span><button type="button" disabled={saving||loading||!balanceReady||!selectedRows.length||selectedRows.some(r=>!supplierFor(r.material_id))} onClick={createFromNeed}>{saving?"Guardando…":documentKind==="Cotización"?"Solicitar cotización":"Generar orden de compra"}</button></footer>
    </>}
   </div>}
 
