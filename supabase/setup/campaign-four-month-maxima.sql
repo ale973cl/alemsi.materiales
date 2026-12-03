@@ -1,24 +1,28 @@
 -- ALEMSI: preserve explicitly period-based commercial quantities in campaign planning.
 -- Legacy rows with no span are still monthly. No data changes or automatic imports.
--- Review in Preview; run only against an approved ALEMSI database.
+-- COMPATIBILITY CANDIDATE: only apply after approved target preflight and PostgreSQL tests.
+-- Legacy clients omit coverageStartMonth; only monthly/NULL maxima may be used on that path.
 begin;
 alter table public.contract_materials
  add column if not exists campaign_quantity_span_months smallint
  check (campaign_quantity_span_months between 1 and 24);
 comment on column public.contract_materials.campaign_quantity_span_months is 'NULL or 1: monthly maximum. 2–24: exact whole-period maximum for this many months.';
-create or replace function public.alemsi_campaign_authorized_qty(p_qty numeric,p_span smallint,p_months integer)
+create or replace function public.alemsi_campaign_authorized_qty(p_qty numeric,p_span smallint,p_months integer,p_coverage_start date)
 returns numeric language plpgsql immutable set search_path to ''
 as $qty$
 begin
  if p_span is null or p_span=1 then return p_qty*p_months; end if;
+ if p_coverage_start is null then
+  raise exception 'Este máximo tiene vigencia explícita; selecciona el mes de inicio de cobertura' using errcode='22023';
+ end if;
  if p_span<>p_months then
   raise exception 'El máximo de % meses no se puede aplicar a una campaña de % meses sin una configuración autorizada para ese período',p_span,p_months using errcode='22023';
  end if;
  return p_qty;
 end
 $qty$;
-revoke all on function public.alemsi_campaign_authorized_qty(numeric,smallint,integer) from public, anon;
-grant execute on function public.alemsi_campaign_authorized_qty(numeric,smallint,integer) to authenticated, service_role;
+revoke all on function public.alemsi_campaign_authorized_qty(numeric,smallint,integer,date) from public, anon;
+grant execute on function public.alemsi_campaign_authorized_qty(numeric,smallint,integer,date) to authenticated, service_role;
 
 create or replace function public.alemsi_campaign_coverage_start(p_label jsonb)
 returns date language plpgsql immutable set search_path to ''
@@ -69,13 +73,15 @@ begin
  v_months:=(p_label->>'months')::int; v_mode:=p_label->>'mode';
  if v_months is null or v_months not between 1 and 24 or v_mode is null or v_mode not in ('direct','survey') then raise exception 'Modalidad o duración inválida'; end if;
  v_start:=public.alemsi_campaign_coverage_start(p_label);
- if v_start is null then raise exception 'Selecciona el mes de inicio de cobertura'; end if;
+ if p_label ? 'coverageStartMonth' and v_start is null then
+  raise exception 'Selecciona el mes de inicio de cobertura';
+ end if;
  if coalesce(cardinality(p_installations),0)=0 or cardinality(p_installations)>500 or cardinality(p_installations)<>(select count(distinct x) from unnest(p_installations) x) then raise exception 'Selección de instalaciones inválida'; end if;
  perform pg_catalog.pg_advisory_xact_lock(726411029);
  if (select count(*) from public.installations i join public.contracts c on c.id=i.contract_id where i.id=any(p_installations) and i.active and c.active)<>cardinality(p_installations) then raise exception 'Instalación o contrato inactivo'; end if;
  if exists(select 1 from public.campaign_installations ci join public.campaigns c on c.id=ci.campaign_id where ci.installation_id=any(p_installations) and c.status='Abierta') then raise exception 'Una instalación ya pertenece a otra campaña abierta'; end if;
  select i.id into v_blocked_site from public.installations i where i.id=any(p_installations)
-  and public.alemsi_campaign_has_delivered_overlap(i.id,v_start,v_months,null) order by i.id limit 1;
+  and v_start is not null and public.alemsi_campaign_has_delivered_overlap(i.id,v_start,v_months,null) order by i.id limit 1;
  if found then raise exception 'Instalación % ya abastecida en todo o parte de los meses seleccionados. Revisa el período antes de repetir.',v_blocked_site; end if;
  select case when count(distinct contract_id)=1 then (array_agg(distinct contract_id))[1] else null end into v_contract from public.installations where id=any(p_installations);
  v_label:=p_label||jsonb_build_object('quantityBasis','monthly','periodicity',case v_months when 1 then 'Mensual' when 2 then 'Bimensual' when 3 then 'Trimestral' when 4 then 'Cuatrimestral' when 6 then 'Semestral' else v_months||' meses' end);
@@ -95,7 +101,7 @@ begin
     order by cm.material_id,(cm.installation_id is not null) desc,cm.updated_at desc nulls last,cm.id
   )
   insert into public.survey_lines(survey_id,material_id,authorized_qty,physical_remainder,shortage_qty,unit_net_price,line_net,observation)
-   select v_survey,material_id,public.alemsi_campaign_authorized_qty(authorized_qty,campaign_quantity_span_months,v_months),0,public.alemsi_campaign_authorized_qty(authorized_qty,campaign_quantity_span_months,v_months),current_net_price,public.alemsi_campaign_authorized_qty(authorized_qty,campaign_quantity_span_months,v_months)*current_net_price,
+   select v_survey,material_id,public.alemsi_campaign_authorized_qty(authorized_qty,campaign_quantity_span_months,v_months,v_start),0,public.alemsi_campaign_authorized_qty(authorized_qty,campaign_quantity_span_months,v_months,v_start),current_net_price,public.alemsi_campaign_authorized_qty(authorized_qty,campaign_quantity_span_months,v_months,v_start)*current_net_price,
     case when v_mode='direct' then 'DIRECTO: no corresponde a conteo físico' else 'PROYECCION: pendiente de conteo físico' end
    from effective where authorized and active and authorized_qty>0 and coalesce(coverage_status,'included') not in ('client_provided','not_included');
   get diagnostics v_count=row_count;
@@ -112,7 +118,7 @@ CREATE OR REPLACE FUNCTION public.sync_monthly_campaign_plan_v1(p_contract uuid 
  LANGUAGE plpgsql
  SET search_path TO ''
 AS $function$
-declare v_user uuid:=auth.uid();v record;v_label jsonb;v_months integer;v_mode text;v_old jsonb;v_new jsonb;v_target jsonb;v_updated integer:=0;v_blocked integer:=0;v_legacy integer:=0;v_unchanged integer:=0;v_reasons jsonb:='[]'::jsonb;
+declare v_user uuid:=auth.uid();v record;v_label jsonb;v_months integer;v_mode text;v_start date;v_old jsonb;v_new jsonb;v_target jsonb;v_updated integer:=0;v_blocked integer:=0;v_legacy integer:=0;v_unchanged integer:=0;v_reasons jsonb:='[]'::jsonb;
 begin
  if v_user is null or not public.is_app_manager() then raise exception 'Sin autorización para sincronizar campañas';end if;
  if (p_contract is null)=(p_campaign is null) then raise exception 'Selecciona un contrato o una campaña';end if;
@@ -130,7 +136,13 @@ begin
   if v_label->>'quantityBasis' is distinct from 'monthly' then v_legacy:=v_legacy+1;continue;end if;
   v_mode:=v_label->>'mode';v_months:=(v_label->>'months')::int;
   if v_months is null or v_months not between 1 and 24 or v_mode is null or v_mode not in ('direct','survey') or v.survey_id is null then v_blocked:=v_blocked+1;continue;end if;
-  if public.alemsi_campaign_has_delivered_overlap(v.installation_id,public.alemsi_campaign_coverage_start(v_label),v_months,v.campaign_id) then
+  v_start:=public.alemsi_campaign_coverage_start(v_label);
+  if v_label ? 'coverageStartMonth' and v_start is null then
+   v_blocked:=v_blocked+1;
+   v_reasons:=v_reasons||jsonb_build_array(jsonb_build_object('campaign_id',v.campaign_id,'installation_id',v.installation_id,'reason','Selecciona el mes de inicio de cobertura'));
+   continue;
+  end if;
+  if v_start is not null and public.alemsi_campaign_has_delivered_overlap(v.installation_id,v_start,v_months,v.campaign_id) then
    v_blocked:=v_blocked+1;
    v_reasons:=v_reasons||jsonb_build_array(jsonb_build_object('campaign_id',v.campaign_id,'installation_id',v.installation_id,'reason','Ya abastecida en el período'));
    continue;
@@ -148,7 +160,7 @@ begin
    where cm.contract_id=v.contract_id and (cm.installation_id is null or cm.installation_id=v.installation_id)
    order by cm.material_id,(cm.installation_id is not null) desc,cm.updated_at desc nulls last,cm.id
   )
-  select coalesce(jsonb_agg(jsonb_build_object('material_id',material_id,'qty',public.alemsi_campaign_authorized_qty(authorized_qty,campaign_quantity_span_months,v_months),'price',current_net_price) order by material_id),'[]'::jsonb) into v_target
+  select coalesce(jsonb_agg(jsonb_build_object('material_id',material_id,'qty',public.alemsi_campaign_authorized_qty(authorized_qty,campaign_quantity_span_months,v_months,v_start),'price',current_net_price) order by material_id),'[]'::jsonb) into v_target
   from effective where authorized and active and authorized_qty>0 and coalesce(coverage_status,'included') not in ('client_provided','not_included');
   exception when invalid_parameter_value then
    v_blocked:=v_blocked+1;
@@ -221,7 +233,14 @@ begin
   where contract_id=p_contract_id
     and installation_id is not distinct from p_installation_id
     and material_id=p_material_id
-  limit 1;
+  order by updated_at desc nulls last,id
+  limit 1 for update;
+
+  -- Older deployed screens can still write monthly rows. They must not overwrite
+  -- or remove an explicit maximum they cannot show with its period.
+  if v_assignment.campaign_quantity_span_months > 1 and p_period_value is null then
+    raise exception 'Confirma la vigencia desde la matriz actual antes de modificar este máximo';
+  end if;
 
   if v_assignment.id is null then
     insert into public.contract_materials(
@@ -311,16 +330,21 @@ $function$;
 
 do $test$
 begin
- if public.alemsi_campaign_authorized_qty(4,4::smallint,4)<>4
- or public.alemsi_campaign_authorized_qty(4,null::smallint,4)<>16
- or public.alemsi_campaign_authorized_qty(4,1::smallint,4)<>16
- or public.alemsi_campaign_authorized_qty(4,2::smallint,2)<>4
- or public.alemsi_campaign_authorized_qty(4,3::smallint,3)<>4 then
+ if public.alemsi_campaign_authorized_qty(4,4::smallint,4,date '2026-01-01')<>4
+ or public.alemsi_campaign_authorized_qty(4,null::smallint,4,null::date)<>16
+ or public.alemsi_campaign_authorized_qty(4,1::smallint,4,null::date)<>16
+ or public.alemsi_campaign_authorized_qty(4,2::smallint,2,date '2026-01-01')<>4
+ or public.alemsi_campaign_authorized_qty(4,3::smallint,3,date '2026-01-01')<>4 then
   raise exception 'Falló la regresión de máximos por período';
  end if;
  begin
-  perform public.alemsi_campaign_authorized_qty(4,4::smallint,2);
+  perform public.alemsi_campaign_authorized_qty(4,4::smallint,2,date '2026-01-01');
   raise exception 'Debió bloquear el período distinto';
+ exception when invalid_parameter_value then null;
+ end;
+ begin
+  perform public.alemsi_campaign_authorized_qty(4,4::smallint,4,null::date);
+  raise exception 'Debió bloquear máximo explícito sin inicio de cobertura';
  exception when invalid_parameter_value then null;
  end;
 end
