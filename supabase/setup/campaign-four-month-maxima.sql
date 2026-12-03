@@ -5,12 +5,12 @@ begin;
 alter table public.contract_materials
  add column if not exists campaign_quantity_span_months smallint
  check (campaign_quantity_span_months between 1 and 24);
-comment on column public.contract_materials.campaign_quantity_span_months is 'NULL: monthly maximum. Number: exact whole-period maximum for this many months.';
+comment on column public.contract_materials.campaign_quantity_span_months is 'NULL or 1: monthly maximum. 2–24: exact whole-period maximum for this many months.';
 create or replace function public.alemsi_campaign_authorized_qty(p_qty numeric,p_span smallint,p_months integer)
 returns numeric language plpgsql immutable set search_path to ''
 as $qty$
 begin
- if p_span is null then return p_qty*p_months; end if;
+ if p_span is null or p_span=1 then return p_qty*p_months; end if;
  if p_span<>p_months then
   raise exception 'El máximo de % meses no se puede aplicar a una campaña de % meses sin una configuración autorizada para ese período',p_span,p_months using errcode='22023';
  end if;
@@ -137,10 +137,138 @@ begin
  return jsonb_build_object('updated',v_updated,'blocked',v_blocked,'legacy',v_legacy,'unchanged',v_unchanged,'protected',v_reasons);
 end $function$;
 
+CREATE OR REPLACE FUNCTION public.save_client_profile_material_config(p_contract_id uuid, p_installation_id uuid, p_material_id uuid, p_assigned boolean, p_authorized_qty numeric DEFAULT 0, p_period_type text DEFAULT NULL::text, p_period_value integer DEFAULT NULL::integer, p_quantity_limit numeric DEFAULT NULL::numeric, p_net_amount_limit numeric DEFAULT NULL::numeric, p_coverage_status text DEFAULT 'included'::text, p_notes text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_user uuid := auth.uid();
+  v_role text;
+  v_assignment public.contract_materials%rowtype;
+  v_limit public.contract_limits%rowtype;
+  v_existing_limit_ids uuid[] := '{}';
+begin
+  select role into v_role from public.user_profiles where id=v_user and active=true;
+  if v_role is null or v_role not in ('Admin Total','Gerencia','Admin') then
+    raise exception 'No autorizado para configurar perfiles de materiales';
+  end if;
+
+  if p_period_value is not null and p_period_value not between 1 and 24 then raise exception 'Vigencia inválida'; end if;
+
+  if not exists (select 1 from public.contracts where id=p_contract_id and active=true) then
+    raise exception 'Contrato no válido o inactivo';
+  end if;
+  if p_installation_id is not null and not exists (
+    select 1 from public.installations where id=p_installation_id and contract_id=p_contract_id and active=true
+  ) then
+    raise exception 'La instalación no pertenece al contrato seleccionado o está inactiva';
+  end if;
+  if not exists (select 1 from public.materials where id=p_material_id and active=true) then
+    raise exception 'Material no válido o inactivo';
+  end if;
+
+  select * into v_assignment
+  from public.contract_materials
+  where contract_id=p_contract_id
+    and installation_id is not distinct from p_installation_id
+    and material_id=p_material_id
+  limit 1;
+
+  if v_assignment.id is null then
+    insert into public.contract_materials(
+      contract_id,installation_id,material_id,authorized,authorized_qty,net_limit,
+      coverage_status,coverage_basis,coverage_confidence,manually_overridden,notes,deactivated_reason,updated_at,campaign_quantity_span_months
+    ) values (
+      p_contract_id,p_installation_id,p_material_id,p_assigned,
+      case when p_assigned then greatest(coalesce(p_authorized_qty,0),0) else 0 end,
+      case when p_assigned then p_net_amount_limit else null end,
+      case when p_assigned then coalesce(nullif(p_coverage_status,''),'included') else 'not_included' end,
+      case when p_installation_id is null then 'contract' else 'manual' end,
+      'confirmed',true,
+      nullif(trim(coalesce(p_notes,'')),''),
+      case when p_assigned then null else coalesce(nullif(trim(coalesce(p_notes,'')),''),'Retirado manualmente desde configuración de perfiles') end,
+      now(),case when p_assigned then p_period_value::smallint else null end
+    ) returning * into v_assignment;
+  else
+    update public.contract_materials set
+      authorized=p_assigned,
+      campaign_quantity_span_months=case when not p_assigned then null else coalesce(p_period_value::smallint,campaign_quantity_span_months) end,
+      authorized_qty=case when p_assigned then greatest(coalesce(p_authorized_qty,0),0) else 0 end,
+      net_limit=case when p_assigned then p_net_amount_limit else null end,
+      coverage_status=case when p_assigned then coalesce(nullif(p_coverage_status,''),'included') else 'not_included' end,
+      coverage_basis=case when p_installation_id is null then 'contract' else 'manual' end,
+      coverage_confidence='confirmed', manually_overridden=true,
+      notes=nullif(trim(coalesce(p_notes,'')),''),
+      deactivated_reason=case when p_assigned then null else coalesce(nullif(trim(coalesce(p_notes,'')),''),'Retirado manualmente desde configuración de perfiles') end,
+      updated_at=now()
+    where id=v_assignment.id
+    returning * into v_assignment;
+  end if;
+
+  select coalesce(array_agg(id),'{}'::uuid[]) into v_existing_limit_ids
+  from public.contract_limits
+  where contract_id=p_contract_id
+    and installation_id is not distinct from p_installation_id
+    and material_id=p_material_id and active=true;
+
+  if not p_assigned then
+    update public.contract_limits set active=false, updated_at=now()
+    where id=any(v_existing_limit_ids);
+    v_limit.id := null;
+  elsif nullif(trim(coalesce(p_period_type,'')),'') is null and p_quantity_limit is null and p_net_amount_limit is null then
+    select * into v_limit from public.contract_limits where id=any(v_existing_limit_ids) order by updated_at desc nulls last,created_at desc limit 1;
+  else
+    select * into v_limit from public.contract_limits
+    where id=any(v_existing_limit_ids)
+    order by updated_at desc nulls last, created_at desc
+    limit 1;
+    if v_limit.id is null then
+      insert into public.contract_limits(
+        contract_id,installation_id,material_id,period_type,period_value,quantity_limit,net_amount_limit,active,updated_at
+      ) values (
+        p_contract_id,p_installation_id,p_material_id,nullif(trim(coalesce(p_period_type,'')),''),
+        case when p_period_value is null then null else greatest(p_period_value,1) end,
+        case when p_quantity_limit is null then null else greatest(p_quantity_limit,0) end,
+        case when p_net_amount_limit is null then null else greatest(p_net_amount_limit,0) end,
+        true,now()
+      ) returning * into v_limit;
+    else
+      update public.contract_limits set
+        period_type=nullif(trim(coalesce(p_period_type,'')),''),
+        period_value=case when p_period_value is null then null else greatest(p_period_value,1) end,
+        quantity_limit=case when p_quantity_limit is null then null else greatest(p_quantity_limit,0) end,
+        net_amount_limit=case when p_net_amount_limit is null then null else greatest(p_net_amount_limit,0) end,
+        active=true,updated_at=now()
+      where id=v_limit.id returning * into v_limit;
+      update public.contract_limits set active=false,updated_at=now()
+      where id=any(v_existing_limit_ids) and id<>v_limit.id;
+    end if;
+  end if;
+
+  insert into public.activity_log(actor_id,actor_name,module,action,entity_table,entity_id,new_data,observation)
+  select v_user,coalesce(full_name,email),'Clientes y perfiles',
+         case when p_installation_id is null then
+           case when p_assigned then 'Guardar material general de contrato' else 'Retirar material general de contrato' end
+         else
+           case when p_assigned then 'Guardar excepción material de instalación' else 'Excluir material en instalación' end
+         end,
+         'contract_materials',v_assignment.id,to_jsonb(v_assignment),
+         case when p_installation_id is null then 'Perfil general del contrato' else 'Excepción específica de instalación' end
+  from public.user_profiles where id=v_user;
+
+  return jsonb_build_object('ok',true,'message','Guardado y verificado en Supabase','assignment',to_jsonb(v_assignment),'limit',case when v_limit.id is null then null else to_jsonb(v_limit) end);
+end;
+$function$;
+
 do $test$
 begin
  if public.alemsi_campaign_authorized_qty(4,4::smallint,4)<>4
- or public.alemsi_campaign_authorized_qty(4,null::smallint,4)<>16 then
+ or public.alemsi_campaign_authorized_qty(4,null::smallint,4)<>16
+ or public.alemsi_campaign_authorized_qty(4,1::smallint,4)<>16
+ or public.alemsi_campaign_authorized_qty(4,2::smallint,2)<>4
+ or public.alemsi_campaign_authorized_qty(4,3::smallint,3)<>4 then
   raise exception 'Falló la regresión de máximos por período';
  end if;
  begin

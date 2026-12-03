@@ -27,8 +27,8 @@ export async function loadMaterialProfile(contractId:string,installationId:strin
 
   const [a,m,c,h]=await Promise.all([
     installationId
-      ? supabase.from("contract_materials").select("id,material_id,installation_id,authorized,authorized_qty,source_quantity,source_reference,coverage_status,notes,updated_at,manually_overridden").eq("contract_id",contractId).or(`installation_id.is.null,installation_id.eq.${installationId}`)
-      : supabase.from("contract_materials").select("id,material_id,installation_id,authorized,authorized_qty,source_quantity,source_reference,coverage_status,notes,updated_at,manually_overridden").eq("contract_id",contractId).is("installation_id",null),
+      ? supabase.from("contract_materials").select("*").eq("contract_id",contractId).or(`installation_id.is.null,installation_id.eq.${installationId}`)
+      : supabase.from("contract_materials").select("*").eq("contract_id",contractId).is("installation_id",null),
     supabase.from("materials").select("id,family,name,presentation,unit,supplier_code,current_net_price,active").eq("active",true).order("family").order("name"),
     supabase.from("client_materials").select("material_id,authorized").eq("client_id",contract.client_id),
     installationId
@@ -83,11 +83,12 @@ export async function loadContractMaterialMatrix(contractId:string){
   if(!contractId)throw new Error("Contrato obligatorio");
   const {data:contract,error:ce}=await supabase.from("contracts").select("id,name,active,client_id,net_budget").eq("id",contractId).eq("active",true).single();
   if(ce||!contract)throw new Error("Contrato no válido o inactivo");
-  const [i,a,m,c]=await Promise.all([
+  const [i,a,m,c,periodProbe]=await Promise.all([
     supabase.from("installations").select("id,name,address,region,city,commune,active").eq("contract_id",contractId).eq("active",true).order("name"),
-    supabase.from("contract_materials").select("id,material_id,installation_id,authorized,authorized_qty,source_quantity,source_reference,coverage_status,notes,updated_at,manually_overridden").eq("contract_id",contractId),
+    supabase.from("contract_materials").select("*").eq("contract_id",contractId),
     supabase.from("materials").select("id,family,name,presentation,unit,supplier_code,current_net_price,active").eq("active",true).order("family").order("name"),
-    supabase.from("client_materials").select("material_id,authorized").eq("client_id",contract.client_id)
+    supabase.from("client_materials").select("material_id,authorized").eq("client_id",contract.client_id),
+    supabase.from("contract_materials").select("campaign_quantity_span_months").limit(0)
   ]);
   if(i.error)throw i.error;if(a.error)throw a.error;if(m.error)throw m.error;if(c.error)throw c.error;
 
@@ -96,17 +97,20 @@ export async function loadContractMaterialMatrix(contractId:string){
   const catalogMaterials=clientCatalogConfigured?(m.data||[]).filter((x:any)=>clientAllowed.has(x.id)):(m.data||[]);
   const assignments=a.data||[];
   const effectiveByMaterial:Record<string,string[]>={};
-  const quantitiesByMaterial:Record<string,Record<string,string>>={};
+  const quantitiesByMaterial:Record<string,Record<string,string>>={},periodsByMaterial:Record<string,Record<string,string>>={};
   const generalMaterialIds:string[]=[],includedIds=new Set<string>();
   const siteIds=(i.data||[]).map(x=>x.id);
   for(const material of catalogMaterials){
     const scope=matrixMaterialScope(assignments,material.id,siteIds);
     quantitiesByMaterial[material.id]=scope.quantities;
+    const relevant=assignments.filter(r=>r.material_id===material.id);
+    const general=relevant.find(r=>!r.installation_id);
+    periodsByMaterial[material.id]=Object.fromEntries(Object.entries(scope.quantities).filter(([,q])=>Number(q)>0).map(([id])=>[id,String((relevant.find(r=>r.installation_id===id)||general)?.campaign_quantity_span_months??1)]));
     if(scope.isGeneral)generalMaterialIds.push(material.id);
     if(scope.isGeneral||scope.included.length){includedIds.add(material.id);effectiveByMaterial[material.id]=scope.included;}
   }
   const materials=catalogMaterials.filter((x:any)=>includedIds.has(x.id));
-  return{contract,installations:i.data||[],materials,catalogMaterials,effectiveByMaterial,quantitiesByMaterial,generalMaterialIds};
+  return{contract,installations:i.data||[],materials,catalogMaterials,effectiveByMaterial,quantitiesByMaterial,periodsByMaterial,periodsAvailable:!periodProbe.error,generalMaterialIds};
 }
 
 type SaveMatrixRowInput={contract_id:string;material_id:string;installation_ids:string[]};
@@ -193,7 +197,7 @@ export async function saveMaterialProfileConfig(input:SaveInput){
   let q=supabase.from("contract_materials").select("id,authorized,authorized_qty,source_quantity,source_reference,notes,manually_overridden").eq("contract_id",input.contract_id).eq("material_id",input.material_id);
   q=input.installation_id?q.eq("installation_id",input.installation_id):q.is("installation_id",null);
   const {data:existing,error:existingError}=await q.maybeSingle();if(existingError)throw Error("No se pudo verificar el máximo vigente");
-  const nextQty=input.assigned?nonnegativeConfiguration(input.authorized_qty,"Máximo mensual"):0;
+  const nextQty=input.assigned?nonnegativeConfiguration(input.authorized_qty,"Máximo autorizado"):0;
   const nextHistorical=input.historical_reference_qty===undefined?(existing?.source_quantity==null?null:Number(existing.source_quantity)):input.historical_reference_qty===null?null:nonnegativeConfiguration(input.historical_reference_qty,"Referencia histórica");
   const changedQty=Boolean(existing&&Number(existing.authorized_qty||0)!==nextQty);
   const changedHistorical=Boolean((existing?.source_quantity==null?null:Number(existing.source_quantity))!==nextHistorical);
@@ -202,6 +206,8 @@ export async function saveMaterialProfileConfig(input:SaveInput){
 
   const pv=({Mensual:1,Bimensual:2,Trimestral:3,Cuatrimestral:4,Semestral:6} as Record<string,number>)[input.period_type||""]||null;
   if(input.period_type&&!pv)throw Error("Periodicidad inválida");
+  if(nextQty>0&&(!existing||changedQty)&&!pv)throw Error("Confirma la vigencia antes de guardar el nuevo máximo.");
+  if(pv){const {error:periodError}=await supabase.from("contract_materials").select("campaign_quantity_span_months").limit(0);if(periodError)throw Error("El guardado de la vigencia todavía no está habilitado.");}
   const {data,error}=await supabase.rpc("save_client_profile_material_config",{
     p_contract_id:input.contract_id,
     p_installation_id:input.installation_id,
@@ -215,7 +221,8 @@ export async function saveMaterialProfileConfig(input:SaveInput){
     p_coverage_status:input.assigned?"included":"not_included",
     p_notes:input.notes||null
   });
-  if(error)throw new Error(error.message);
+  if(error||!data?.ok)throw new Error(error?.message||"El máximo no se guardó");
+  if(pv&&Number(data.assignment?.campaign_quantity_span_months)!==pv)throw new Error("No se pudo confirmar la vigencia guardada.");
 
   let savedQuery=supabase.from("contract_materials").select("id,authorized,authorized_qty,source_quantity,source_reference").eq("contract_id",input.contract_id).eq("material_id",input.material_id);
   savedQuery=input.installation_id?savedQuery.eq("installation_id",input.installation_id):savedQuery.is("installation_id",null);
@@ -246,13 +253,14 @@ export async function clearInstallationMaterialException(contractId:string,insta
 export async function loadInstallationMaterialProfile(contractId:string,installationId:string){return loadMaterialProfile(contractId,installationId);}
 export async function saveInstallationMaterialConfig(input:Omit<SaveInput,"installation_id">&{installation_id:string}){return saveMaterialProfileConfig(input);}
 
-export async function saveContractMatrixQuantities(input:{contract_id:string;material_id:string;changes:{installation_id:string;quantity:number|null}[];reason:string;registerGeneral?:boolean}){
+export async function saveContractMatrixQuantities(input:{contract_id:string;material_id:string;changes:{installation_id:string;quantity:number|null;periodMonths?:number|null}[];reason:string;registerGeneral?:boolean}){
  const {supabase,user,profile}=await allowedContext();
  if((!input.changes.length&&!input.registerGeneral)||!input.reason.trim())throw new Error("Indica el motivo del ajuste");
  const matrix=await loadContractMaterialMatrix(input.contract_id);
  if(!matrix.catalogMaterials.some(m=>m.id===input.material_id))throw new Error("Material no autorizado");
  const valid=new Set(matrix.installations.map(i=>i.id)),seen=new Set<string>();
- for(const c of input.changes){if(!valid.has(c.installation_id)||seen.has(c.installation_id)||c.quantity!==null&&(!Number.isFinite(c.quantity)||c.quantity<0))throw new Error("Cantidad o instalación inválida");seen.add(c.installation_id);}
+ if(input.changes.some(c=>Number(c.quantity)>0)&&!matrix.periodsAvailable)throw Error("El guardado de la vigencia todavía no está habilitado.");
+ for(const c of input.changes){if(Number(c.quantity)>0&&(!Number.isInteger(Number(c.periodMonths))||Number(c.periodMonths)<1||Number(c.periodMonths)>24))throw new Error("Confirma para cuántos meses vale cada máximo.");if(!valid.has(c.installation_id)||seen.has(c.installation_id)||c.quantity!==null&&(!Number.isFinite(c.quantity)||c.quantity<0))throw new Error("Cantidad o instalación inválida");seen.add(c.installation_id);}
  const {data:rows,error}=await supabase.from("contract_materials").select("*").eq("contract_id",input.contract_id).eq("material_id",input.material_id);
  if(error)throw error;
  // Persist membership separately from quantity. Never assign a positive maximum to other sites.
@@ -269,12 +277,15 @@ export async function saveContractMatrixQuantities(input:{contract_id:string;mat
   const base=existing||inherited;
   const limit=(limits||[]).find(r=>r.installation_id===c.installation_id)||(limits||[]).find(r=>!r.installation_id);
   const assigned=c.quantity!==null;
-  const {error:saveError}=await supabase.rpc("save_client_profile_material_config",{
+  const span=Number(c.quantity)>0?Number(c.periodMonths):null;
+  const spanLabel=span==null?null:({1:"Mensual",2:"Bimensual",3:"Trimestral",4:"Cuatrimestral",6:"Semestral"} as Record<number,string>)[span]||`${span} meses`;
+  const {data:result,error:saveError}=await supabase.rpc("save_client_profile_material_config",{
    p_contract_id:input.contract_id,p_installation_id:c.installation_id,p_material_id:input.material_id,p_assigned:assigned,p_authorized_qty:c.quantity??0,
-   p_period_type:limit?.period_type??null,p_period_value:limit?.period_value??null,p_quantity_limit:limit?.quantity_limit!=null?c.quantity??0:null,p_net_amount_limit:limit?.net_amount_limit??base?.net_limit??null,p_coverage_status:assigned?"included":"not_included",p_notes:base?.notes??null
+   p_period_type:spanLabel,p_period_value:span,p_quantity_limit:span!=null?c.quantity:null,p_net_amount_limit:limit?.net_amount_limit??base?.net_limit??null,p_coverage_status:assigned?"included":"not_included",p_notes:base?.notes??null
   });
-  if(saveError)throw new Error(saveError.message);
-  const {error:auditError}=await supabase.from("activity_log").insert({actor_id:user.id,actor_name:profile.full_name||profile.email,module:"Perfil de materiales",action:"Ajustar máximo desde matriz",entity_table:"contract_materials",old_data:{installation_id:c.installation_id,material_id:input.material_id,authorized_qty:base?.authorized_qty??null},new_data:{installation_id:c.installation_id,material_id:input.material_id,authorized_qty:c.quantity,authorized:assigned},observation:input.reason.trim()});
+  if(saveError||!result?.ok)throw new Error(saveError?.message||"El máximo no se guardó");
+  if(span!==null&&Number(result.assignment?.campaign_quantity_span_months)!==span)throw new Error("No se pudo confirmar la vigencia guardada.");
+  const {error:auditError}=await supabase.from("activity_log").insert({actor_id:user.id,actor_name:profile.full_name||profile.email,module:"Perfil de materiales",action:"Ajustar máximo desde matriz",entity_table:"contract_materials",old_data:{installation_id:c.installation_id,material_id:input.material_id,authorized_qty:base?.authorized_qty??null,period_months:base?.campaign_quantity_span_months??null},new_data:{installation_id:c.installation_id,material_id:input.material_id,authorized_qty:c.quantity,period_months:span,authorized:assigned},observation:input.reason.trim()});
   if(auditError)throw new Error("Cantidad guardada; error en auditoría: "+auditError.message);
  }
  revalidatePath("/");
