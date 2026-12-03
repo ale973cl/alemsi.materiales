@@ -20,21 +20,63 @@ $qty$;
 revoke all on function public.alemsi_campaign_authorized_qty(numeric,smallint,integer) from public, anon;
 grant execute on function public.alemsi_campaign_authorized_qty(numeric,smallint,integer) to authenticated, service_role;
 
+create or replace function public.alemsi_campaign_coverage_start(p_label jsonb)
+returns date language plpgsql immutable set search_path to ''
+as $period$
+declare m text:=p_label->>'coverageStartMonth';
+begin
+ if m is null or m !~ '^[0-9]{4}-(0[1-9]|1[0-2])$' then return null; end if;
+ if left(m,4)::integer not between 2000 and 2099 then return null; end if;
+ return (m||'-01')::date;
+end
+$period$;
+create or replace function public.alemsi_campaign_has_delivered_overlap(p_site uuid,p_from date,p_months integer,p_exclude uuid)
+returns boolean language sql stable set search_path to ''
+as $overlap$
+ select exists(
+  select 1 from public.historical_material_records h
+  join public.historical_periods p on p.id=h.period_id and p.active
+  where h.installation_id=p_site and h.quantity>0
+    and h.source_status in ('entregado_respaldo_historico','entregado_unidad_por_confirmar')
+    and p.start_date<(p_from+pg_catalog.make_interval(months=>p_months))::date and p.end_date>=p_from
+ )
+ or exists(
+  select 1 from public.dispatches d join public.campaigns c on c.id=d.campaign_id
+  cross join lateral (select case when c.label is json object then c.label::jsonb else '{}'::jsonb end as info) z
+  cross join lateral (select public.alemsi_campaign_coverage_start(z.info) as first_day,
+    case when (z.info->>'months') ~ '^(0?[1-9]|1[0-9]|2[0-4])$' then (z.info->>'months')::integer end as span) w
+  where d.installation_id=p_site and d.campaign_id is distinct from p_exclude
+    and d.status in ('Entregado conforme','Entrega con observaciones','Entrega parcial','Entrega parcial regularizada')
+    and w.first_day<(p_from+pg_catalog.make_interval(months=>p_months))::date
+    and (w.first_day+pg_catalog.make_interval(months=>w.span))::date>p_from
+    and exists(select 1 from public.dispatch_lines l where l.dispatch_id=d.id and l.delivered_qty>0)
+ );
+$overlap$;
+revoke all on function public.alemsi_campaign_coverage_start(jsonb) from public, anon;
+grant execute on function public.alemsi_campaign_coverage_start(jsonb) to authenticated, service_role;
+revoke all on function public.alemsi_campaign_has_delivered_overlap(uuid,date,integer,uuid) from public, anon;
+grant execute on function public.alemsi_campaign_has_delivered_overlap(uuid,date,integer,uuid) to authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public.create_monthly_campaign_v1(p_label jsonb, p_installations uuid[])
  RETURNS uuid
  LANGUAGE plpgsql
  SET search_path TO ''
 AS $function$
-declare v_user uuid:=auth.uid(); v_campaign uuid; v_contract uuid; v_months int; v_mode text; v_site record; v_survey uuid; v_count int; v_net numeric; v_now timestamptz:=now(); v_label jsonb;
+declare v_user uuid:=auth.uid(); v_campaign uuid; v_contract uuid; v_months int; v_mode text; v_site record; v_survey uuid; v_count int; v_net numeric; v_now timestamptz:=now(); v_label jsonb; v_start date; v_blocked_site uuid;
 begin
  if v_user is null or not public.is_app_manager() then raise exception 'Sin autorización para programar campañas'; end if;
  if jsonb_typeof(p_label)<>'object' or coalesce(btrim(p_label->>'name'),'')='' then raise exception 'Nombre obligatorio'; end if;
  v_months:=(p_label->>'months')::int; v_mode:=p_label->>'mode';
  if v_months is null or v_months not between 1 and 24 or v_mode is null or v_mode not in ('direct','survey') then raise exception 'Modalidad o duración inválida'; end if;
+ v_start:=public.alemsi_campaign_coverage_start(p_label);
+ if v_start is null then raise exception 'Selecciona el mes de inicio de cobertura'; end if;
  if coalesce(cardinality(p_installations),0)=0 or cardinality(p_installations)>500 or cardinality(p_installations)<>(select count(distinct x) from unnest(p_installations) x) then raise exception 'Selección de instalaciones inválida'; end if;
  perform pg_catalog.pg_advisory_xact_lock(726411029);
  if (select count(*) from public.installations i join public.contracts c on c.id=i.contract_id where i.id=any(p_installations) and i.active and c.active)<>cardinality(p_installations) then raise exception 'Instalación o contrato inactivo'; end if;
  if exists(select 1 from public.campaign_installations ci join public.campaigns c on c.id=ci.campaign_id where ci.installation_id=any(p_installations) and c.status='Abierta') then raise exception 'Una instalación ya pertenece a otra campaña abierta'; end if;
+ select i.id into v_blocked_site from public.installations i where i.id=any(p_installations)
+  and public.alemsi_campaign_has_delivered_overlap(i.id,v_start,v_months,null) order by i.id limit 1;
+ if found then raise exception 'Instalación % ya abastecida en todo o parte de los meses seleccionados. Revisa el período antes de repetir.',v_blocked_site; end if;
  select case when count(distinct contract_id)=1 then (array_agg(distinct contract_id))[1] else null end into v_contract from public.installations where id=any(p_installations);
  v_label:=p_label||jsonb_build_object('quantityBasis','monthly','periodicity',case v_months when 1 then 'Mensual' when 2 then 'Bimensual' when 3 then 'Trimestral' when 4 then 'Cuatrimestral' when 6 then 'Semestral' else v_months||' meses' end);
  insert into public.campaigns(contract_id,label,status,created_by) values(v_contract,v_label::text,'Abierta',v_user) returning id into v_campaign;
@@ -88,6 +130,11 @@ begin
   if v_label->>'quantityBasis' is distinct from 'monthly' then v_legacy:=v_legacy+1;continue;end if;
   v_mode:=v_label->>'mode';v_months:=(v_label->>'months')::int;
   if v_months is null or v_months not between 1 and 24 or v_mode is null or v_mode not in ('direct','survey') or v.survey_id is null then v_blocked:=v_blocked+1;continue;end if;
+  if public.alemsi_campaign_has_delivered_overlap(v.installation_id,public.alemsi_campaign_coverage_start(v_label),v_months,v.campaign_id) then
+   v_blocked:=v_blocked+1;
+   v_reasons:=v_reasons||jsonb_build_array(jsonb_build_object('campaign_id',v.campaign_id,'installation_id',v.installation_id,'reason','Ya abastecida en el período'));
+   continue;
+  end if;
   perform 1 from public.campaigns where id=v.campaign_id and status='Abierta' for update;
   if not found then continue;end if;
   perform 1 from public.campaign_installations where campaign_id=v.campaign_id and installation_id=v.installation_id for update;

@@ -22,9 +22,13 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   const months=validMonths(formData.get("months"));
   const mode=String(formData.get("mode")||"survey");
   const planningLeadDays=Number(formData.get("lead_days")||30);
+  const coverageStartMonth=String(formData.get("coverage_start_month")||"");
   const deliveryPeriod = String(formData.get("delivery_period") || "").trim();
   const deliveryTemplate = String(formData.get("delivery_template") || "Entrega {PERIODO} · {INSTALACION}").trim();
   const installationIds = [...new Set(formData.getAll("installation_ids").map(value => String(value)).filter(Boolean))];
+  if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(coverageStartMonth))return {ok:false,message:"Selecciona el mes de inicio de cobertura."};
+  const {error:periodNotEnabled}=await supabase.from("contract_materials").select("campaign_quantity_span_months").limit(0);
+  if(periodNotEnabled)return {ok:false,message:"La programación con vigencia aún no está habilitada en la base de este Preview."};
   if (!name || !months || !["direct","survey"].includes(mode) || !Number.isInteger(planningLeadDays)||planningLeadDays<1||planningLeadDays>90||!installationIds.length) return {ok:false,message:"Completa el nombre, la periodicidad y selecciona instalaciones."};
 
   const { data: installations, error: installationError } = await supabase
@@ -59,7 +63,7 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   const clientIds = [...new Set(installations.map((item: any) => item.contracts?.client_id).filter(Boolean))];
   const regions = [...new Set(installations.map((item: any) => String(item.region || "Sin región").trim()))];
   const label = {
-    name,months,mode,planningLeadDays,
+    name,months,mode,planningLeadDays,coverageStartMonth,
     deliveryPeriod,
     deliveryTemplate: deliveryTemplate || "Entrega {PERIODO} · {INSTALACION}",
     clientCount: clientIds.length,
