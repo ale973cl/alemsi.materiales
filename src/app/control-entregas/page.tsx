@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import {checkPeriodDelivery,type DeliveryRequest,type PeriodBalance} from "@/lib/period-delivery-policy";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Control de entregas | ALEMSI" };
@@ -85,6 +86,7 @@ export default async function Page({searchParams}:{searchParams:Promise<Params>}
    </>:<>
     <p className="subtitle">Requerimientos confirmados de campañas abiertas · agrupados por ciudad</p>
     <p className="notice">Modo de prueba: muestra cantidades de la versión actual. Los ajustes son una simulación y no reservan stock ni emiten guías.</p>
+    <PeriodPolicyPanel params={params}/>
     <form className="search" method="get"><input type="hidden" name="vista" value="preparacion"/><label>Buscar ciudad, cliente o sede<input type="search" name="q" defaultValue={q}/></label><button>Buscar</button></form>
     {warning?<p role="alert">{warning}</p>:truncated?<p role="status">Se muestran hasta 150 requerimientos. Esta vista no sirve para cerrar una carga.</p>:null}
     {!shown.length&&!warning?<p>No hay requerimientos confirmados que coincidan.</p>:null}
@@ -107,10 +109,35 @@ export default async function Page({searchParams}:{searchParams:Promise<Params>}
   </div>
  </main>;
 }
+function PeriodPolicyPanel({params}:{params:Params}){
+ const scenario=typeof params.caso==="string"?params.caso:"";
+ const input=params.cantidad;
+ const amount=typeof input==="string"&&/^\d{1,4}$/.test(input)?Number(input):1;
+ const chosenMonths=(params.meses==="2"?2:4);
+ const selectedSite=params.destino==="sin-autorizacion"?"No autorizada":"Vilcún";
+ const base:PeriodBalance={contract:"Registro Civil · ensayo",period:"2026-04/2026-07",startMonth:"2026-04",endMonth:"2026-07",coverageMonths:4,budgetNetCents:(scenario==="presupuesto"?6500:10000)*100,usedNetCents:5400*100,catalogBySite:{"Galvarino":["viva"],"Vilcún":["viva"],"No autorizada":[]},maxByMaterial:{viva:4},usedByMaterial:{viva:3}};
+ const draft:DeliveryRequest={id:"ensayo-2",contract:base.contract,period:base.period,startMonth:"2026-04",endMonth:chosenMonths===2?"2026-05":"2026-07",lines:[{site:selectedSite,material:"viva",units:amount,unitNetCents:1800*100}]};
+ let result:ReturnType<typeof checkPeriodDelivery>|null=null,error="";
+ if(scenario==="normal"||scenario==="presupuesto"){
+  try{if(typeof input!=="string"||!/^\d{1,4}$/.test(input))throw Error("Ingresa una cantidad entera válida.");result=checkPeriodDelivery(base,draft)}catch(e){error=e instanceof Error?e.message:"No se pudo validar";}
+ }
+ const explanations:Record<string,string>={coverage:"Una cobertura excepcional de dos meses requiere aprobación de Gerencia.",budget:"El valor supera el saldo del presupuesto de este contrato.",material_limit:"La cantidad supera el saldo autorizado en el período."};
+ return <details className="surface" open={Boolean(scenario)}><summary>Probar tope por período</summary>
+  <p><strong>Ejemplo aislado, no modifica ALEMSI.</strong> Máximo: 4 envases para abril–julio. Ya se entregaron 3 en otra campaña; queda 1 para una sede autorizada.</p>
+  <form className="search" method="get"><input type="hidden" name="vista" value="preparacion"/>
+   <label>Sede<select name="destino" defaultValue={params.destino==="sin-autorizacion"?"sin-autorizacion":"autorizada"}><option value="autorizada">Vilcún</option><option value="sin-autorizacion">Sede sin autorización</option></select></label>
+   <label>Envases<input name="cantidad" type="number" min="1" max="9999" step="1" required defaultValue={amount}/></label>
+   <label>Cobertura<select name="meses" defaultValue={String(chosenMonths)}><option value="4">4 meses</option><option value="2">2 meses</option></select></label>
+   <button name="caso" value="normal">Validar cantidad</button><button name="caso" value="presupuesto">Probar con saldo insuficiente</button>
+  </form>
+  {result?<p role="status" className={result.allowed?"notice approved":"notice"}><strong>{result.allowed?"Permitido en la prueba":"Bloqueado en la prueba"}</strong>{result.allowed?": cumple los topes de cantidad y presupuesto.":" · "+result.violations.map(v=>explanations[v]).join(" ")} Valor neto: {clp(result.netCents/100)}.{result.overNetCents>0?" Exceso: "+clp(result.overNetCents/100)+".":""}</p>:null}
+  {error?<p role="alert" className="notice"><strong>Bloqueado en la prueba.</strong> {error}</p>:null}
+ </details>;
+}
 function Card({label,value,note,warning=false}:{label:string;value:string;note:string;warning?:boolean}){return <section className={"metric"+(warning?" amber":"")}><span>{label}</span><strong>{value}</strong><small>{note}</small></section>}
 const css=`
 .deliveryPilot{min-height:100vh;background:#f3f6f7;color:#102b37;font:16px system-ui,sans-serif}
-.deliveryPilot *{box-sizing:border-box}.deliveryPilot .top{padding:16px clamp(16px,4vw,48px);background:#102b37;color:#fff;display:flex;justify-content:space-between;gap:8px;align-items:center}.deliveryPilot .top a{color:white;font-weight:700}.deliveryPilot .top span{font-size:13px}.deliveryPilot a{text-decoration:none;color:inherit}
+.deliveryPilot *{box-sizing:border-box}.deliveryPilot .top{padding:16px clamp(16px,4vw,48px);background:#102b37;color:#fff;display:flex;justify-content:space-between;gap:8px;align-items:center}.deliveryPilot .top a{color:white;font-weight:700}.deliveryPilot .top span{font-size:13px}.deliveryPilot .approved{background:#e4f4f0;color:#00594f}.deliveryPilot details>summary{cursor:pointer;font-weight:700}.deliveryPilot select{padding:7px;border:1px solid #becfd2;border-radius:7px}.deliveryPilot a{text-decoration:none;color:inherit}
 .deliveryPilot .wrap{max-width:1410px;margin:auto;padding:24px clamp(14px,3vw,40px) 50px}.deliveryPilot .eyebrow{letter-spacing:.08em;font-weight:750;color:#006b61;font-size:12px;margin:0 0 5px}.deliveryPilot h1{font-size:clamp(27px,4vw,44px);margin:0 0 13px}.deliveryPilot h2{font-size:23px;margin:5px 0 10px}.deliveryPilot .subtitle{color:#48616d}.deliveryPilot nav{display:flex;gap:7px;flex-wrap:wrap}.deliveryPilot nav a,.deliveryPilot button{padding:8px 11px;border-radius:8px;background:white;border:1px solid #c9d7da;font-weight:650}.deliveryPilot nav a[aria-current],.deliveryPilot button{background:#006b61;color:#fff;border-color:#006b61;cursor:pointer}
 .deliveryPilot .cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}.deliveryPilot .metric,.deliveryPilot .surface{min-width:0;background:white;border:1px solid #d9e4e6;border-radius:12px;padding:16px}.deliveryPilot .metric span,.deliveryPilot .metric small{color:#48616d;display:block}.deliveryPilot .metric strong{display:block;font-size:clamp(21px,2.2vw,30px);margin:5px 0}.deliveryPilot .metric.amber,.deliveryPilot .notice{background:#fff5e2;color:#774712}.deliveryPilot .notice{padding:9px 12px;border-radius:8px}.deliveryPilot .grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}
 .deliveryPilot .search{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:10px 0}.deliveryPilot .search label{min-width:0;flex:1;max-width:430px;display:grid;gap:5px;font-weight:650}.deliveryPilot input{border:1px solid #becfd2;border-radius:7px;background:white;color:#102b37;padding:7px;font:inherit;max-width:100%}.deliveryPilot .row{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:12px;align-items:center;padding:9px 7px;border-bottom:1px solid #dde6e8;font-size:14px}.deliveryPilot .row.selected{background:#e4f4f0;box-shadow:inset 3px 0 #006b61}.deliveryPilot .row.place{grid-template-columns:minmax(0,1fr) max-content}.deliveryPilot small{display:block;color:#48616d}.deliveryPilot .city{margin:12px 0 4px;font-size:15px;color:#006b61}.deliveryPilot .tag{display:inline-block;padding:4px 7px;border-radius:5px;background:#e4f4f0;color:#00594f;font-size:12px;font-weight:700}.deliveryPilot .details{list-style:none;padding:0;margin:8px 0 13px}.deliveryPilot .details li,.deliveryPilot .edit{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:12px;padding:7px 0;border-top:1px solid #dde6e8;align-items:center;font-size:14px}.deliveryPilot .edit input{width:74px}.deliveryPilot .details li b{font-size:12px;max-width:135px;text-align:right}.deliveryPilot a:focus-visible,.deliveryPilot button:focus-visible,.deliveryPilot input:focus-visible{outline:3px solid #df9b3e;outline-offset:2px}
