@@ -74,3 +74,15 @@ test("configuración general se guarda incluso sin cantidades y Enter guarda ant
 test("búsqueda de instalación no cambia destino hasta guardar y elegir explícitamente",()=>{assert.match(planningMatrix,/const matrixSite=sites.find\(i=>i.id===matrixSiteId\)/);assert.doesNotMatch(planningMatrix,/visibleInstallations\[0\]/);assert.match(planningMatrix,/matrixMaterialVisible\(m.id,matrixSiteId/);assert.match(planningMatrix,/return <section ref=\{quantityScope\} className="panel clientCore materialProfilePage"/);assert.doesNotMatch(planningMatrix,/Sin búsqueda\./);assert.match(planningMatrix,/profileAdvanced/);});
 
 test("recuperar selección anterior no crea una campaña ni incluye sedes ocupadas",()=>{const c=source("src/components/modules/CampaignsModule.tsx");assert.match(c,/Recuperar selección anterior/);assert.match(c,/previousEligible=previousSiteIds\.filter/);assert.match(c,/!occupied\.has\(id\)/);assert.match(c,/copyPreviousSelection=\(\)=>\{setSelectedInstallationIds/);});
+
+test("guía manual usa un botón y separa el borrador del despacho definitivo",()=>{
+ const action=source("src/app/actions.ts");
+ const sql=source("supabase/setup/manual-dispatch-budget-requests.sql");
+ assert.match(dispatch,/Generar guía/);
+ assert.match(dispatch,/r\.pendingApproval\?r\.message/);
+ assert.match(action,/instanceof ManualBudgetApprovalRequired/);
+ assert.match(action,/request_manual_dispatch_budget_v1/);
+ assert.match(sql,/approved_lines/);
+ assert.match(sql,/requested_by<>u/);
+ assert.doesNotMatch(sql,/insert into public\.(dispatches|dispatch_lines|inventory_movements)/i);
+});

@@ -6,6 +6,7 @@ import {saveSurveyWithTrace} from "@/app/survey-actions";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import {ManualBudgetApprovalRequired} from "@/lib/operational-integrity";
 import {validateManualDispatch,validateCampaignClose,integrityMessage} from "@/lib/operational-integrity-server";
 
 async function context(allowed:string[]) {
@@ -193,10 +194,31 @@ export async function createDispatchV1(input:{installationId:string;observations
  try{
  const {supabase}=await context(["Admin Total","Admin","Bodega"]);
  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.quantity)||l.quantity<=0))throw new Error("Despacha unidades comerciales completas, sin decimales.");
- await validateManualDispatch(supabase,input);
+ try{await validateManualDispatch(supabase,input);}catch(e){
+  if(!(e instanceof ManualBudgetApprovalRequired))throw e;
+  const b=e.budgetCase, reason=String(input.observations||"").trim()||"Despacho manual solicitado con saldo insuficiente.";
+  const {data,error}=await supabase.rpc("request_manual_dispatch_budget_v1",{p_installation:input.installationId,p_lines:input.lines,p_month:b.period,p_scope:b.scope,p_available:b.available,p_reason:reason});
+  if(error||!data)throw Error(integrityMessage(e)+" No se pudo guardar ni notificar la solicitud"+(error?.code==="PGRST202"?": la bandeja no está habilitada en esta base.":"."));
+  revalidatePath("/"); return {ok:true,id:String(data),pendingApproval:true,message:"Borrador enviado a Gerencia. No se reservó stock ni se emitió guía."};
+ }
  const {data,error}=await supabase.rpc("create_dispatch_reserved_v1",{p_installation_id:input.installationId,p_lines:input.lines,p_observations:input.observations||null});
- if(error)throw new Error(error.message);revalidatePath("/");return {ok:true,id:String(data),message:"Guía creada"};
- }catch(e){return {ok:false,id:null,message:integrityMessage(e)}}
+ if(error)throw new Error(error.message);revalidatePath("/");return {ok:true,id:String(data),pendingApproval:false,message:"Guía creada"};
+ }catch(e){return {ok:false,id:null,message:integrityMessage(e),pendingApproval:false};}
+}
+
+
+export async function listManualDispatchBudget(){
+ const {supabase}=await context(["Admin Total","Gerencia","Admin","Bodega"]);
+ const {data,error}=await supabase.rpc("list_manual_dispatch_budget_v1");
+ if(error?.code==="PGRST202")return {enabled:false,rows:[]};
+ if(error)throw Error(error.message);
+ return {enabled:true,rows:Array.isArray(data)?data:[]};
+}
+export async function decideManualDispatchBudget(input:{id:string;approve:boolean;reason:string;lines:{material_id:string;quantity:number}[]}){
+ const {supabase}=await context(["Admin Total","Gerencia"]);
+ const {data,error}=await supabase.rpc("decide_manual_dispatch_budget_v1",{p_request:input.id,p_approve:input.approve,p_reason:input.reason,p_edited_lines:input.approve?input.lines:null});
+ if(error||!data)throw Error(error?.message||"No se pudo confirmar la decisión.");
+ revalidatePath("/");
 }
 
 export async function transitionDispatchV1(dispatchId:string,status:string,reason?:string){
