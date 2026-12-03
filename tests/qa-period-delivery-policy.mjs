@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {checkPeriodDelivery as check,fingerprintDeliveryRequest as fp} from '../src/lib/period-delivery-policy.ts';
+const base={contract:'RC',period:'2026-04:2026-07',startMonth:'2026-04',endMonth:'2026-07',coverageMonths:4,budgetNetCents:15000,usedNetCents:0,catalogBySite:{A:['m'],B:['m'],C:['z']},maxByMaterial:{m:5},usedByMaterial:{}};
+const req=(lines,extra={})=>({contract:base.contract,period:base.period,id:'tanda-1',startMonth:base.startMonth,endMonth:base.endMonth,lines,...extra});
+const l=(site,units,material='m',unitNetCents=1000)=>({site,units,material,unitNetCents});
+const grant=(d,extra={})=>({contract:d.contract,period:d.period,requestId:d.id,requestFingerprint:fp(d),maxExtraNetCents:0,extraByMaterial:{},allowDifferentCoverage:false,...extra});
+test('cinco unidades totales ya son del cuatrimestre; no se multiplican',()=>{const r=check(base,req([l('A',5)]));assert.equal(r.allowed,true);assert.equal(r.netCents,5000)});
+test('la misma ruta puede redistribuir entre sedes autorizadas sin aumentar el total',()=>assert.equal(check(base,req([l('A',1),l('B',4)])).allowed,true));
+test('una sede sin material autorizado no recibe aunque sobre saldo',()=>assert.throws(()=>check(base,req([l('C',1)])),/no autorizado/));
+test('otra campaña usa el saldo del mismo período; un nuevo período comienza con otro saldo',()=>{const used={...base,usedByMaterial:{m:4}};assert.equal(check(used,req([l('B',1)])).allowed,true);assert.deepEqual(check(used,req([l('B',2)])).violations,['material_limit']);const p={...base,period:'2026-08:2026-11',startMonth:'2026-08',endMonth:'2026-11'};assert.equal(check(p,{...req([l('A',5)]),period:p.period,startMonth:p.startMonth,endMonth:p.endMonth}).allowed,true)});
+test('presupuesto bloquea sin mezclar contratos o períodos',()=>{const p={...base,budgetNetCents:2000,usedNetCents:1000};assert.deepEqual(check(p,req([l('A',2)])).violations,['budget']);assert.throws(()=>check(p,req([l('A',1)],{contract:'IPS'})),/otro contrato/);assert.throws(()=>check(p,req([l('A',1)],{endMonth:'2026-08'})),/fuera del período/)});
+test('un tramo corto requiere autorización incluso dentro del presupuesto',()=>{const d=req([l('A',1)],{endMonth:'2026-05'});assert.deepEqual(check(base,d).violations,['coverage']);assert.equal(check(base,d,grant(d,{allowDifferentCoverage:true})).allowed,true)});
+test('una autorización fija admite lo aprobado y no se traslada a otra guía o línea',()=>{const p={...base,budgetNetCents:5000};const d=req([l('A',6)]);const a=grant(d,{maxExtraNetCents:1000,extraByMaterial:{m:1}});assert.equal(check(p,d,a).allowed,true);assert.deepEqual(check(p,{...d,id:'otra-guía'},a).violations,['material_limit','budget']);assert.deepEqual(check(p,{...d,lines:[l('B',6)]},a).violations,['material_limit','budget'])});
+test('no admite fraccionamiento ni líneas duplicadas',()=>{assert.throws(()=>check(base,req([l('A',1.25)])),/enteras/);assert.throws(()=>check(base,req([l('A',1),l('A',1)])),/sin repetir/)});
