@@ -23,7 +23,9 @@ test("una guía por instalación conserva cliente y campaña y evita guías vac�
  assert.match(dispatch,/no se pueden generar guías vacías/);
 });
 test("consolidado multicliente identifica origen por columna",()=>{
- assert.match(printed,/new Set\(installations\.map\(s=>s\.client_name\)\)/);
+ assert.match(printed,/new Set\(chosen\.map\(s=>s\.client_name\)\)/);
+ assert.match(printed,/installations\.filter\(s=>s\.lines\.some\(l=>value\(s\.survey_id,l\.material_id\)>0\)\)/);
+ assert.match(printed,/materialsInPage\.filter\(\(\[id\]\)=>group\.some\(s=>value\(s\.survey_id,id\)>0\)\)/);
  assert.match(printed,/safe\(s\.client_name\).*safe\(s\.campaign_name\)/);
 });
 test("OC conserva tabla original también en móvil y A4 de impresión",()=>{
