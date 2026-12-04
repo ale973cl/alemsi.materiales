@@ -11,8 +11,8 @@ export function campaignCoverage(start:unknown,duration:unknown) {
  if(typeof start!=="string"||!/^20\d{2}-(0[1-9]|1[0-2])$/.test(start))return null;
  const months=validMonths(duration);if(months===null)return null;
  const [year,month]=start.split("-").map(Number);
- const end=new Date(Date.UTC(year,month-1+months,0));
+ const end=new Date(Date.UTC(year,month-2+months,1));
  const lastYear=end.getUTCFullYear(),lastMonth=end.getUTCMonth(),initial=coverageMonthsEs[month-1],final=coverageMonthsEs[lastMonth];
  const label=months===1?`${initial} de ${year}`:year===lastYear?`${initial} a ${final} de ${year}`:`${initial} de ${year} a ${final} de ${lastYear}`;
- return {startMonth:start,endMonth:end.toISOString().slice(0,7),endDate:end.toISOString().slice(0,10),label};
+ return {startMonth:start,endMonth:end.toISOString().slice(0,7),label};
 }

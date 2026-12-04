@@ -50,7 +50,7 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   const planningLeadDays=Number(formData.get("lead_days")||30);
   const coverageStartMonth=String(formData.get("coverage_start_month")||"");
   const coverage=campaignCoverage(coverageStartMonth,months);
-  const deliveryTemplate = String(formData.get("delivery_template") || "Abastecimiento {PERIODO} · {CLIENTE} · {INSTALACION}").trim();
+  const deliveryTemplate = String(formData.get("delivery_template") || "Entrega materiales {PERIODO} · {CLIENTE} · {INSTALACION}").trim();
   const installationIds = [...new Set(formData.getAll("installation_ids").map(value => String(value)).filter(Boolean))];
   if(!coverage)return {ok:false,message:"Selecciona el mes de inicio de cobertura."};
   const {error:periodNotEnabled}=await supabase.from("contract_materials").select("campaign_quantity_span_months").limit(0);
@@ -97,7 +97,7 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
     name,months,mode,planningLeadDays,coverageStartMonth,installationPeriodMatches:true,
     coverageEndMonth:coverage.endMonth,
     deliveryPeriod:coverage.label,
-    deliveryTemplate: deliveryTemplate || "Abastecimiento {PERIODO} · {CLIENTE} · {INSTALACION}",
+    deliveryTemplate: deliveryTemplate || "Entrega materiales {PERIODO} · {CLIENTE} · {INSTALACION}",
     clientCount: clientIds.length,
     regionCount: regions.length,
     regions,
