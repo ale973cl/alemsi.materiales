@@ -3,8 +3,34 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {validMonths} from "@/lib/campaign-plan";
+import {siteCampaignPeriod,siteCampaignPeriodName,type InstallationPeriodAssignment} from "@/lib/campaign-installation-period";
 
 export type CampaignCreateResult = { ok: boolean; message: string };
+
+async function periodRows(db:Awaited<ReturnType<typeof createClient>>,contractIds:string[]){
+ const list:InstallationPeriodAssignment[]=[];
+ if(!contractIds.length)return list;
+ for(let start=0;;start+=500){
+  const {data,error}=await db.from("contract_materials").select("id,contract_id,installation_id,material_id,authorized,authorized_qty,coverage_status,campaign_quantity_span_months,materials(active)").in("contract_id",contractIds).order("updated_at",{ascending:true,nullsFirst:true}).order("id",{ascending:false}).range(start,start+499);
+  if(error)throw Error(error.code==="42703"?"El Preview todavía no puede leer las periodicidades: falta habilitarlas en la base.":"No se pudieron verificar las periodicidades de las instalaciones.");
+  list.push(...((data||[]) as InstallationPeriodAssignment[]));if((data?.length||0)<500)break;
+ }
+ return list;
+}
+const rowsByContract=(rows:InstallationPeriodAssignment[])=>{const map=new Map<string,InstallationPeriodAssignment[]>();for(const row of rows){const list=map.get(row.contract_id)||[];list.push(row);map.set(row.contract_id,list)}return map};
+
+export async function loadInstallationCampaignPeriods(){
+ const db=await createClient();const {data:{user}}=await db.auth.getUser();
+ if(!user)return {periods:{},error:"La sesión expiró."};
+ const {data:p}=await db.from("user_profiles").select("role,active").eq("id",user.id).single();
+ if(!p?.active||!["Admin Total","Gerencia","Admin","Operaciones"].includes(p.role))return {periods:{},error:"Sin permiso para consultar periodicidades."};
+ const {data,error,count}=await db.from("installations").select("id,contract_id,contracts!inner(active)",{count:"exact"}).eq("active",true).eq("contracts.active",true);
+ if(error||count!==data?.length)return {periods:{},error:"No se pudo consultar la lista completa de instalaciones."};
+ try{
+  const grouped=rowsByContract(await periodRows(db,[...new Set((data||[]).map(s=>String(s.contract_id)))]));
+  return {periods:Object.fromEntries((data||[]).map(s=>[s.id,siteCampaignPeriod(grouped.get(s.contract_id)||[],s.id)])),error:null};
+ }catch(e){return {periods:{},error:e instanceof Error?e.message:"No se pudieron consultar las periodicidades."};}
+}
 
 export async function createRegionalCampaign(formData: FormData):Promise<CampaignCreateResult> {
   const supabase = await createClient();
@@ -29,7 +55,7 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(coverageStartMonth))return {ok:false,message:"Selecciona el mes de inicio de cobertura."};
   const {error:periodNotEnabled}=await supabase.from("contract_materials").select("campaign_quantity_span_months").limit(0);
   if(periodNotEnabled)return {ok:false,message:"La programación con vigencia aún no está habilitada en la base de este Preview."};
-  if (!name || !months || !["direct","survey"].includes(mode) || !Number.isInteger(planningLeadDays)||planningLeadDays<1||planningLeadDays>90||!installationIds.length) return {ok:false,message:"Completa el nombre, la periodicidad y selecciona instalaciones."};
+  if (!name || !months || months > 4 || !["direct","survey"].includes(mode) || !Number.isInteger(planningLeadDays)||planningLeadDays<1||planningLeadDays>90||!installationIds.length) return {ok:false,message:"Completa el nombre, la periodicidad y selecciona instalaciones."};
 
   const { data: installations, error: installationError } = await supabase
     .from("installations")
@@ -45,6 +71,11 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   // explícitamente el contrato de cada instalación; guardar el primero
   // produciría órdenes y consolidaciones vinculadas al contrato equivocado.
   const contractIds = [...new Set(installations.map((item: any) => String(item.contract_id)))];
+  try{
+    const groups=rowsByContract(await periodRows(supabase,contractIds));
+    const invalid=installations.find(site=>siteCampaignPeriod(groups.get(site.contract_id)||[],site.id)!==months);
+    if(invalid)return {ok:false,message:`${invalid.name} no está configurada como ${siteCampaignPeriodName(months)}. Ajusta la selección antes de guardar.`};
+  }catch(e){return {ok:false,message:e instanceof Error?e.message:"No se pudieron verificar las periodicidades."};}
   // Una campaña puede agrupar instalaciones de múltiples contratos.
   // En ese caso el contrato se resuelve por instalación; no se asigna
   // arbitrariamente el primero a toda la campaña.
@@ -63,7 +94,7 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   const clientIds = [...new Set(installations.map((item: any) => item.contracts?.client_id).filter(Boolean))];
   const regions = [...new Set(installations.map((item: any) => String(item.region || "Sin región").trim()))];
   const label = {
-    name,months,mode,planningLeadDays,coverageStartMonth,
+    name,months,mode,planningLeadDays,coverageStartMonth,installationPeriodMatches:true,
     deliveryPeriod,
     deliveryTemplate: deliveryTemplate || "Entrega {PERIODO} · {INSTALACION}",
     clientCount: clientIds.length,

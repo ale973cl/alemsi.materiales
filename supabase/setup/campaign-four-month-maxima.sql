@@ -94,6 +94,14 @@ begin
     case when v_mode='direct' then 'REQUERIMIENTO_DIRECTO: sin conteo físico; remanente cero supuesto' else 'PLANIFICACION_MENSUAL: sin conteo físico confirmado' end,
     case when v_mode='direct' then v_now else null end) returning id into v_survey;
   -- Resolve overrides BEFORE testing authorization; zero/exclusion wins over general.
+  if p_label->>'installationPeriodMatches'='true' and exists (
+    select 1 from (select distinct on (cm.material_id) cm.campaign_quantity_span_months,cm.authorized,cm.authorized_qty,cm.coverage_status,m.active
+     from public.contract_materials cm join public.materials m on m.id=cm.material_id
+     where cm.contract_id=v_site.contract_id and (cm.installation_id is null or cm.installation_id=v_site.id)
+     order by cm.material_id,(cm.installation_id is not null) desc,cm.updated_at desc nulls last,cm.id) e
+    where e.authorized and e.active and e.authorized_qty>0 and coalesce(e.coverage_status,'included') not in ('client_provided','not_included')
+      and e.campaign_quantity_span_months is distinct from v_months
+  ) then raise exception 'Instalación % no coincide con la periodicidad de la campaña',v_site.id; end if;
   with effective as (
     select distinct on (cm.material_id) cm.material_id,cm.authorized_qty,cm.campaign_quantity_span_months,cm.authorized,cm.coverage_status,m.current_net_price,m.active
     from public.contract_materials cm join public.materials m on m.id=cm.material_id
