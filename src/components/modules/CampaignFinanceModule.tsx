@@ -4,7 +4,7 @@ import DispatchContextSearch from "./DispatchContextSearch";
 import {contextTag,matchesDispatchContext,type DispatchTag,type DispatchContextRecord} from "@/lib/dispatch-search";
 import {useEffect,useState} from "react";
 import Link from "next/link";
-import {normalizedSearch,campaignPlan} from "@/lib/campaign-plan";
+import {normalizedSearch,campaignPlan,campaignCoverage} from "@/lib/campaign-plan";
 type Client={id:string;legal_name:string;rut?:string|null;contracts?:{id:string;name:string;net_budget?:number|null;active?:boolean}[]};
 type Campaign={id:string;label:string;status:string;campaign_installations?:{installation_id:string;installations?:{contracts?:{client_id:string}}}[]};
 type Line={id:string;name:string;unit?:string;maximum?:number|null;remainder?:number|null;required:number|null;price:number|null;delivered?:number|null};
@@ -15,7 +15,7 @@ type Row={periodicity:string;monthlyBudget:number|null;monthlyProjected:number|n
 const money=(v:number|null|undefined)=>v==null?"—":new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(v);
 const diff=(a:number|null,b:number|null)=>a===null||b===null?null:a-b;
 const shortDate=(value:string)=>Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat("es-CL",{dateStyle:"medium",timeZone:"America/Santiago"}).format(new Date(value)):"Sin fecha";
-function deliveryPeriod(label?:string){try{const p=JSON.parse(label||"{}");return typeof p.deliveryPeriod==="string"?p.deliveryPeriod.trim():""}catch{return ""}}
+function deliveryPeriod(label?:string){try{const p=JSON.parse(label||"{}");return campaignCoverage(p.coverageStartMonth,p.months)?.label||(typeof p.deliveryPeriod==="string"?p.deliveryPeriod.trim():"")}catch{return ""}}
 export default function CampaignFinanceModule({campaigns,clients}:{campaigns:Campaign[];clients:Client[]}){
  const [monthly,setMonthly]=useState<MonthlySummary|null>(null);
  const [id,setId]=useState(""),[query,setQuery]=useState(""),[campaignId,setCampaignId]=useState(""),[rows,setRows]=useState<Row[]>([]),[message,setMessage]=useState(""),[loading,setLoading]=useState(false),[open,setOpen]=useState(""),[siteOpen,setSiteOpen]=useState(""),[guideOpen,setGuideOpen]=useState(""),[page,setPage]=useState(0);

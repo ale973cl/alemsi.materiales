@@ -1,4 +1,5 @@
 "use server";
+import {campaignCoverage} from "@/lib/campaign-plan";
 
 import {headers} from "next/headers";
 import {revalidatePath} from "next/cache";
@@ -71,8 +72,9 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
   if(!alloc.length)throw new Error("No hay unidades comerciales completas disponibles para generar esta guía. La instalación queda pendiente de revisión o abastecimiento.");
 
   const info=campaignInfo(campaign?.label||"");
+  const coverage=campaignCoverage(info.coverageStartMonth,info.months);
   const template=String(info.deliveryTemplate||`${info.name||"Entrega"} · {INSTALACION}`);
-  const text=fillTemplate(template,{INSTALACION:installation?.name||"Instalación",PERIODO:info.deliveryPeriod||info.name||"",CLIENTE:client?.legal_name||"",CONTRATO:contract?.name||""});
+  const text=fillTemplate(template,{INSTALACION:installation?.name||"Instalación",PERIODO:coverage?.label||info.deliveryPeriod||info.name||"",CLIENTE:client?.legal_name||"",CONTRATO:contract?.name||""});
    const batch=input.batch?` · TANDA:${String(input.batch.id).slice(0,80)} · FECHA TANDA:${String(input.batch.createdAt).slice(0,32)} · CLIENTE TANDA:${String(input.batch.client).slice(0,160)} · CAMPAÑA TANDA:${String(input.batch.campaign).slice(0,160)} · INSTALACIONES TANDA:${input.batch.installations.map(x=>String(x).slice(0,80)).join(" | ").slice(0,700)}`:"";
    const differences=input.batch?.differenceNote?` · DIFERENCIA PREPARACIÓN:${String(input.batch.differenceNote).slice(0,500)}`:"";
    const observations=`CAMPAÑA:${survey.campaign_id} · ${text}${manual?" · PREPARACIÓN FÍSICA CONFIRMADA":""}${batch}${differences}`;

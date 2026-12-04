@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import {validMonths} from "@/lib/campaign-plan";
+import {campaignCoverage,validMonths} from "@/lib/campaign-plan";
 import {siteCampaignPeriod,siteCampaignPeriodName,type InstallationPeriodAssignment} from "@/lib/campaign-installation-period";
 
 export type CampaignCreateResult = { ok: boolean; message: string };
@@ -49,10 +49,10 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   const mode=String(formData.get("mode")||"survey");
   const planningLeadDays=Number(formData.get("lead_days")||30);
   const coverageStartMonth=String(formData.get("coverage_start_month")||"");
-  const deliveryPeriod = String(formData.get("delivery_period") || "").trim();
-  const deliveryTemplate = String(formData.get("delivery_template") || "Entrega {PERIODO} · {INSTALACION}").trim();
+  const coverage=campaignCoverage(coverageStartMonth,months);
+  const deliveryTemplate = String(formData.get("delivery_template") || "Abastecimiento {PERIODO} · {CLIENTE} · {INSTALACION}").trim();
   const installationIds = [...new Set(formData.getAll("installation_ids").map(value => String(value)).filter(Boolean))];
-  if(!/^20\d{2}-(0[1-9]|1[0-2])$/.test(coverageStartMonth))return {ok:false,message:"Selecciona el mes de inicio de cobertura."};
+  if(!coverage)return {ok:false,message:"Selecciona el mes de inicio de cobertura."};
   const {error:periodNotEnabled}=await supabase.from("contract_materials").select("campaign_quantity_span_months").limit(0);
   if(periodNotEnabled)return {ok:false,message:"La programación con vigencia aún no está habilitada en la base de este Preview."};
   if (!name || !months || months > 4 || !["direct","survey"].includes(mode) || !Number.isInteger(planningLeadDays)||planningLeadDays<1||planningLeadDays>90||!installationIds.length) return {ok:false,message:"Completa el nombre, la periodicidad y selecciona instalaciones."};
@@ -95,8 +95,9 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   const regions = [...new Set(installations.map((item: any) => String(item.region || "Sin región").trim()))];
   const label = {
     name,months,mode,planningLeadDays,coverageStartMonth,installationPeriodMatches:true,
-    deliveryPeriod,
-    deliveryTemplate: deliveryTemplate || "Entrega {PERIODO} · {INSTALACION}",
+    coverageEndMonth:coverage.endMonth,
+    deliveryPeriod:coverage.label,
+    deliveryTemplate: deliveryTemplate || "Abastecimiento {PERIODO} · {CLIENTE} · {INSTALACION}",
     clientCount: clientIds.length,
     regionCount: regions.length,
     regions,
