@@ -1,4 +1,5 @@
 "use client";
+import {OperationalBack} from "@/components/OperationalBack";
 import {useEffect,useMemo,useState} from "react";
 import InventoryCountTasks from "./InventoryCountTasks";
 import {movementDescription} from "@/lib/inventory-movement-description";
@@ -54,7 +55,7 @@ export default function InventoryModule({role,userId,onOpenMaterials}:{role:stri
  if(countMode)return <InventoryCountTasks role={role} userId={userId} onBack={()=>{setCountMode(false);void load()}} onApproved={()=>void load()}/>;
  if(selected){
   return <section className="panel inventory inventoryDetailPage">
-   <div className="inventoryDetailHead"><div><button type="button" className="simpleBack" onClick={()=>{setSelectedId(null);setCountMode(false);setMessage("")}}>← Inventario</button><h2>{selected.name}</h2><p>{selected.supplier_code||"Sin código"} · {selected.presentation||selected.unit||"Sin presentación"}</p></div><span className={selected.available<0?"catalogCount negative":"catalogCount"}>Disponible {qty(selected.available)}</span></div>
+   <div className="inventoryDetailHead"><div><OperationalBack depth={2}><button type="button" className="simpleBack" onClick={()=>{setSelectedId(null);setCountMode(false);setMessage("")}}>← Inventario</button></OperationalBack><h2>{selected.name}</h2><p>{selected.supplier_code||"Sin código"} · {selected.presentation||selected.unit||"Sin presentación"}</p></div><span className={selected.available<0?"catalogCount negative":"catalogCount"}>Disponible {qty(selected.available)}</span></div>
    {message&&<p className="note" role="status"><b>{message}</b></p>}
    <div className="inventorySummary"><span><small>Entradas</small><b>{loadingKardex?"…":qty(entries)}</b></span><span><small>Salidas</small><b>{loadingKardex?"…":qty(outputs)}</b></span><span><small>Saldo Kardex</small><b>{qty(selected.stock)}</b></span><span><small>Reservado</small><b>{qty(selected.reserved)}</b></span><span><small>Disponible</small><b>{qty(selected.available)}</b></span></div>
    <div className="inventoryDetailActions"><span>Último movimiento: <b>{loadingKardex?"Cargando…":dt(last)}</b></span></div>

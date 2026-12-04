@@ -1,4 +1,5 @@
 "use client";
+import {OperationalBack} from "@/components/OperationalBack";
 import DispatchContextSearch from "./DispatchContextSearch";
 import {contextTag,matchesDispatchContext,type DispatchTag,type DispatchContextRecord} from "@/lib/dispatch-search";
 import {useEffect,useState} from "react";
@@ -26,7 +27,7 @@ export default function CampaignFinanceModule({campaigns,clients}:{campaigns:Cam
  const choices=clients.filter(c=>(!allowed||allowed.has(c.id))&&clientRecords(c).some(r=>matchesDispatchContext(r,tags.filter(t=>t.kind==="campaign"),query)));
  const visible=rows.filter(r=>(!campaignId||r.id===campaignId)&&matchesDispatchContext({text:[r.name,r.contract,...r.sites.map(s=>s.name)].join(" "),tags:[]},[],query)),pages=Math.max(1,Math.ceil(choices.length/12)),pg=Math.min(page,pages-1);
  const choose=(client:string)=>{setId(client);setQuery("");setPage(0)};
- return <section className="panel financeWorkspace"><div className="financeHeading"><h2>{selected?selected.legal_name:"Expedientes financieros"}</h2></div>
+ return <section className="panel financeWorkspace">{selected&&<OperationalBack depth={2}><button type="button" onClick={()=>choose("")}>← Volver a clientes</button></OperationalBack>}<div className="financeHeading"><h2>{selected?selected.legal_name:"Expedientes financieros"}</h2></div>
  <DispatchContextSearch records={clients.flatMap(clientRecords)} tags={tags} query={query} onTags={v=>{const c=v.filter(t=>t.kind==="client").at(-1)?.id||"",k=v.filter(t=>t.kind==="campaign").at(-1)?.id||"";setId(c);setCampaignId(k);setPage(0)}} onQuery={v=>{setQuery(v);setPage(0)}} placeholder="Cliente, RUT o campaña"/>
 
  {!selected?<><div className="financeClientList">{choices.slice(pg*12,(pg+1)*12).map(c=>{const contracts=(c.contracts||[]).filter(k=>k.active!==false),budget=contracts.length&&contracts.every(k=>k.net_budget!=null)?contracts.reduce((a,k)=>a+Number(k.net_budget),0):null;return <button type="button" className="financeClientRow" key={c.id} onClick={()=>choose(c.id)}><span><b>{c.legal_name}</b><small>{contracts.length} contratos activos</small></span><span><small>Presupuesto mensual</small><b>{money(budget)}</b></span><span>Ver →</span></button>})}{!choices.length&&<p>Sin clientes coincidentes.</p>}</div><div className="campaignPagination"><span>{choices.length} clientes · {pg+1}/{pages}</span><button type="button" disabled={pg===0} onClick={()=>setPage(pg-1)}>Anterior</button><button type="button" disabled={pg+1>=pages} onClick={()=>setPage(pg+1)}>Siguiente</button></div></>:<>

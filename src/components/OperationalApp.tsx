@@ -6,6 +6,7 @@ import {isMonthlyPlan,isDirectPlan,campaignPlan} from "@/lib/campaign-plan";
 
 import Image from "next/image";
 import OperationsHome from "@/components/OperationsHome";
+import {OperationalBack,OperationalBackContext} from "@/components/OperationalBack";
 import OperationalInduction from "@/components/OperationalInduction";
 import type {HomeInsights} from "@/lib/home-insights";
 import type {BudgetReport} from "@/lib/material-budget-report";
@@ -50,6 +51,7 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
  const [isNavigating,startTransition]=useTransition();
  const allowed=Object.keys(titles);
  const tab=operationalView(initialTab);
+ const [backSlot,setBackSlot]=useState<HTMLSpanElement|null>(null);
  const [mobileMenuOpen,setMobileMenuOpen]=useState(false);
  const [selectedCampaignId,setSelectedCampaignId]=useState("");
  const [selectedSurveyInstallationId,setSelectedSurveyInstallationId]=useState("");
@@ -61,12 +63,12 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
  const canViewFinance=canManageMaterials||profile.role==="Finanzas";
  const currentLinks=(quickLinks[parent]||[]).filter(([id])=>["finanzas","presupuesto","vencimientos"].includes(id)?canViewFinance:(id!=="maestro"&&id!=="matriz")||canManageMaterials);
  const navTitle=titles[tab]||"Inicio";
- return <div className="portal simpleApp">
+ return <OperationalBackContext.Provider value={backSlot}><div className="portal simpleApp">
   <header className="portalTop simpleTop"><button type="button" className="mobileMenuToggle" aria-label={mobileMenuOpen?"Cerrar menú de navegación":"Abrir menú de navegación"} aria-expanded={mobileMenuOpen} aria-controls="alemsi-primary-nav" onClick={()=>setMobileMenuOpen(open=>!open)}>{mobileMenuOpen?"✕":"☰"}<span>Menú</span></button><button type="button" className="simpleLogoButton" onClick={()=>navigate("inicio")} aria-label="Ir al inicio"><Image src="/alemsi-logo.png" width={268} height={140} alt="ALEMSI" priority/></button><div className="simpleTopRight"><Link href="/terreno">Despacho en Terreno</Link><span>Control de materiales</span><form action={signOut}><button className="linkBtn">Salir</button></form></div></header>
   <div className="portalBody simpleBody"><aside id="alemsi-primary-nav" className={`simpleSidebar ${mobileMenuOpen?"mobileMenuOpen":""}`} aria-label="Navegación principal"><button type="button" data-tour-nav="inicio" className={tab==="inicio"?"nav active":"nav"} onClick={()=>navigate("inicio")}>Inicio</button>{mainNav.map(([id,name],i)=>id==="finanzas"&&!canViewFinance?null:<button type="button" key={id} data-tour-nav={id} className={parent===id?"nav active":"nav"} onClick={()=>navigate(id)}><span className="simpleNavNumber">0{i+1}</span>{name}</button>)}</aside>
-  <main id="alemsi-workspace" className="workspace simpleWorkspace">
+  <main id="alemsi-workspace" className="workspace simpleWorkspace"><style>{".operationalBackSlot{display:inline-flex}.operationalBackSlot:empty,.operationalPageActions:has(.operationalBackSlot > *) .operationalHomeBack,.operationalBackSlot:has(> [data-back-depth='3']) > :not([data-back-depth='3']),.operationalBackSlot:has(> [data-back-depth='2']) > [data-back-depth='1']{display:none}"}</style>
    {isNavigating&&<div className="navigationProgress" role="status" aria-live="polite"><span className="navigationProgressDot"/>Cargando vista…</div>}
-   <div className="simplePageHead"><div><p className="eyebrow">OPERACIÓN</p><h1>{navTitle}</h1></div><div className="operationalPageActions"><OperationalInduction key={profile.id+":"+tab} account={profile.id} view={tab} onNavigate={navigate}/>{tab!=="inicio"&&<button type="button" className="simpleBack" onClick={()=>navigate("inicio")}>← Inicio</button>}</div></div>
+   <div className="simplePageHead"><div><p className="eyebrow">OPERACIÓN</p><h1>{navTitle}</h1></div><div className="operationalPageActions"><OperationalInduction key={profile.id+":"+tab} account={profile.id} view={tab} onNavigate={navigate}/><span ref={setBackSlot} className="operationalBackSlot"/>{tab!=="inicio"&&<button type="button" className="simpleBack operationalHomeBack" onClick={()=>navigate("inicio")}>← Inicio</button>}</div></div>
    {currentLinks.length>0&&<nav className="simpleSubnav" aria-label="Vistas de trabajo">{currentLinks.map(([id,name])=><button key={id} type="button" className={tab===id?"active":""} onClick={()=>navigate(id)}>{name}</button>)}</nav>}
    <OperationalBoundary key={tab} view={navTitle}>
    {tab==="inicio"&&<><InventoryCountTasks role={profile.role} userId={profile.id} home onOpen={()=>startTransition(()=>router.push("/?vista=inventario&toma=1"))}/><OperationsHome summary={summary} insights={homeInsights} navigate={navigate}/></>}
@@ -89,7 +91,7 @@ export default function OperationalApp({initialTab,profile,summary,homeInsights,
   </main></div>
 <nav className="operationsMobileDock" aria-label="Accesos rápidos móviles">
 {([["inicio","Inicio","⌂"],["consolidado","Necesidades","▤"],["recepcion","Recepción","✓"],["entregas","Entregas","⇢"]] as const).map(([id,label,symbol])=><button key={id} type="button" className={tab===id?"active":""} onClick={()=>navigate(id)} aria-current={tab===id?"page":undefined} aria-label={label}><span aria-hidden="true" className="mobileDockSymbol">{symbol}</span><span>{label}</span></button>)}
-</nav></div>
+</nav></div></OperationalBackContext.Provider>
 }
 function Empty(){return <div className="empty"><b>Sin registros disponibles</b></div>}
 function SurveyCampaignSelector({campaigns,surveys,selectedCampaignId,selectedInstallationId,onOpen,onBack,onNextNeed}:{campaigns:any[];surveys:any[];selectedCampaignId:string;selectedInstallationId:string;onOpen:(campaignId:string,installationId?:string)=>void;onBack:()=>void;onNextNeed:()=>void}){
@@ -106,7 +108,7 @@ function SurveyCampaignSelector({campaigns,surveys,selectedCampaignId,selectedIn
   const saved=surveys.find((s:any)=>s.campaign_id===selected.id&&s.installation_id===selectedRow.installation_id);
   const completed=selectedRow.status==="Completada"||Boolean(saved);
   return <section className="panel surveySinglePage">
-   <div className="surveySingleHead"><div><button type="button" className="simpleBack" onClick={onBack}>← Instalaciones</button><h2>{selectedRow.installations?.name||"Instalación"}</h2><p>{selectedRow.installations?.contracts?.clients?.legal_name||"Cliente"} · {selectedRow.installations?.contracts?.name||"Contrato"} · {parseCampaignLabel(selected.label).name}</p></div><span className={"statePill "+(completed?"st-done":"st-available")}>{completed?"Completada":"Pendiente"}</span></div>
+   <div className="surveySingleHead"><div><OperationalBack depth={2}><button type="button" className="simpleBack" onClick={onBack}>← Instalaciones</button></OperationalBack><h2>{selectedRow.installations?.name||"Instalación"}</h2><p>{selectedRow.installations?.contracts?.clients?.legal_name||"Cliente"} · {selectedRow.installations?.contracts?.name||"Contrato"} · {parseCampaignLabel(selected.label).name}</p></div><span className={"statePill "+(completed?"st-done":"st-available")}>{completed?"Completada":"Pendiente"}</span></div>
    {!completed&&!isDirectPlan(selected.label)&&<div className="surveyRemoteAccess"><h3>Acceso remoto</h3><SurveyLinkControl campaignId={selected.id} installationId={selectedRow.installation_id} installationName={selectedRow.installations?.name||"Instalación"}/></div>}
    <SurveyInstallationForm key={selected.id+":"+selectedRow.installation_id} campaignId={selected.id} campaignLabel={selected.label} row={selectedRow} savedSurvey={saved} onClose={onBack} onNextNeed={onNextNeed}/>
   </section>;
@@ -128,7 +130,7 @@ function SurveyInstallationForm({campaignId,campaignLabel,row,savedSurvey,onClos
  const inFlight=useRef(false);
  const submit=async(fd:FormData)=>{if(inFlight.current||saved)return;inFlight.current=true;setSaving(true);setMessage("");try{const r=await saveSurveyWithTrace(fd);setMessage(r.corrected?"Conteo corregido. Carencia y consolidado actualizados.":"Levantamiento confirmado y enviado al consolidado.");setSaved(true);window.scrollTo({top:0,behavior:"smooth"})}catch(e:any){setMessage("No se pudo confirmar el guardado. Vuelve a instalaciones y verifica el estado antes de reintentar.");}finally{inFlight.current=false;setSaving(false)}};
  if(direct)return <section className="surveyEditor"><h3>Requerimiento directo · {campaignPlan(campaignLabel).months} meses</h3><div className="surveyMaterialList">{materials.map((x:any)=><article key={x.material_id}><span><b>{x.materials?.name||"Material"}</b><small>{x.materials?.presentation||x.materials?.unit||""}</small></span><b>{x.authorized_qty}</b></article>)}</div><button type="button" onClick={onNextNeed}>Ver necesidades →</button></section>;
- if(saved)return <div className="surveySavedNext"><span><small>Levantamiento guardado</small><b>{message}</b></span><button type="button" onClick={onClose}>Volver a instalaciones</button><button type="button" onClick={onNextNeed}>Ver necesidades →</button></div>;
+ if(saved)return <div className="surveySavedNext"><span><small>Levantamiento guardado</small><b>{message}</b></span><button type="button" onClick={onNextNeed}>Ver necesidades →</button></div>;
  return <div className="surveyEditor surveyEditorStandalone"><div className="surveyEditorTitle"><h3>{correction?"Editar conteo":"Registrar conteo"}</h3></div>{materials.length?<form action={submit}><input type="hidden" name="campaign_id" value={campaignId}/><input type="hidden" name="installation_id" value={row.installation_id}/><input type="hidden" name="lines" value={JSON.stringify(lines)}/><div className="surveyMaterialList">{materials.map((x:any)=>{const rem=Number(remainders[x.material_id]||0);return <article key={x.material_id}><span><b>{x.materials?.name||"Material"}</b><small>{x.materials?.presentation||x.materials?.unit||""} · Máximo del período: {x.authorized_qty}</small></span><label>Remanente físico<input type="number" min="0" step="any" value={rem} onChange={e=>setRemainders(c=>({...c,[x.material_id]:Number(e.target.value)}))}/></label></article>})}</div>{correction&&<label className="surveyCorrectionReason"><b>Justificación de la corrección</b><textarea name="justification" required value={justification} onChange={e=>setJustification(e.target.value)} rows={3}/></label>}{message&&<p className="note"><b>{message}</b></p>}<div className="surveyEditorActions"><button type="button" className="secondary" onClick={onClose} disabled={saving}>Cancelar</button><button disabled={saving}>{saving?"Guardando…":correction?"Guardar corrección":"Confirmar levantamiento"}</button></div></form>:<Empty/>}</div>;
 }
 function parseCampaignLabel(label:string){try{const v=JSON.parse(label);return typeof v?.name==="string"?v:{name:label}}catch{return{name:label}}}

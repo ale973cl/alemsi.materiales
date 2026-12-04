@@ -1,4 +1,5 @@
 "use client";
+import {OperationalBack} from "@/components/OperationalBack";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState,useTransition} from "react";
@@ -173,7 +174,7 @@ function BatchPreparationWorkspace({suggestions,busy,close,confirm}:{suggestions
  const pageSize=8,sitePages=Math.max(1,Math.ceil(matching.length/pageSize)),materialPages=Math.max(1,Math.ceil(matchingMaterials.length/pageSize)),sp=Math.min(sitePage,sitePages-1),mp=Math.min(materialPage,materialPages-1);
  const confirmSite=(s:Suggestion)=>{setChecked(c=>({...c,[s.survey_id]:true}));setEditing("");};
  return <div className="batchPrep">
-  <header className="batchPrepHeader"><div><h2>Preparación de tanda</h2><small>{distinctClients} clientes · {distinctCampaigns} campañas · {suggestions.length} instalaciones</small></div><button type="button" className="batchSecondary" disabled={busy} onClick={close}>← Volver</button></header>
+  <header className="batchPrepHeader"><div><h2>Preparación de tanda</h2><small>{distinctClients} clientes · {distinctCampaigns} campañas · {suggestions.length} instalaciones</small></div><OperationalBack depth={2}><button type="button" className="batchSecondary" disabled={busy} onClick={close}>← Volver</button></OperationalBack></header>
   <div className="batchPrepSummary"><div><small>Confirmadas</small><b>{confirmed}/{suggestions.length}</b></div><div><small>Productos para cargar</small><b>{preparedCatalog.length}</b></div><div><small>Unidades preparadas</small><b>{total}</b></div></div>
   <div className="batchPrepProgress" role="progressbar" aria-label="Instalaciones confirmadas" aria-valuemin={0} aria-valuemax={Math.max(1,suggestions.length)} aria-valuenow={confirmed}><span style={{width:(suggestions.length?confirmed/suggestions.length*100:0)+"%"}}/></div>
   <div className="batchPrepToolbar"><div className="batchPrepTabs" role="group" aria-label="Vista de preparación"><button type="button" className="batchSecondary" aria-pressed={view==="sites"} onClick={()=>setView("sites")}>Instalaciones ({suggestions.length})</button><button type="button" className="batchSecondary" aria-pressed={view==="materials"} onClick={()=>setView("materials")}>Consolidado ({preparedCatalog.length})</button></div><button type="button" className="batchSecondary" disabled={busy||!total} onClick={()=>{if(!printPreparationConsolidated(suggestions,prepared))alert("Habilita las ventanas emergentes para imprimir.");}}>Imprimir consolidado para bodega</button></div>
