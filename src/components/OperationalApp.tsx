@@ -42,8 +42,7 @@ const quickLinks:Record<string,[string,string][]>={
  consolidado:[["consolidado","Consolidado por campaña"],["compraDirecta","Compra directa"],["compras","Cotizaciones y OC"],["recepcion","Recepción"]],
  finanzas:[["finanzas","Consumo por campaña"],["presupuesto","Compras facturadas"],["vencimientos","Vencimientos"]],
  inventario:[["inventario","Existencias"],["maestro","Maestro de materiales"],["preparacion","Preparación"]],
- entregas:[["entregas","Guías y entregas"]],
- clientes:[["clientes","Maestros y configuración"]]
+ entregas:[["entregas","Guías y entregas"]]
 };
 const parentOf=(tab:string)=>tab==="levantamientos"||tab==="matriz"?"campañas":tab==="compras"||tab==="recepcion"||tab==="compraDirecta"?"consolidado":tab==="presupuesto"||tab==="vencimientos"?"finanzas":tab==="preparacion"||tab==="maestro"?"inventario":tab;
 export default function OperationalApp({initialTab,profile,summary,homeInsights,budgetReport,campaigns,activeCampaigns,consolidatedSurveys,orders,dispatches,materialCatalog,materialCatalogSourceCount,materialCatalogError,masterMaterialCatalog,clientInstallations,masterClientInstallations,users}:Props){
