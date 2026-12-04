@@ -1,4 +1,4 @@
-export type CampaignPlan={quantityBasis?:"monthly";months?:number;mode?:"direct"|"survey";periodicity?:string;name?:string;planningLeadDays?:number};
+export type CampaignPlan={quantityBasis?:"monthly";months?:number;coverageStartMonth?:string;mode?:"direct"|"survey";periodicity?:string;name?:string;planningLeadDays?:number};
 export function campaignPlan(label:string):CampaignPlan{try{return JSON.parse(label)||{}}catch{return{}}}
 export function isMonthlyPlan(label:string){return campaignPlan(label).quantityBasis==="monthly";}
 export function isDirectPlan(label:string){const p=campaignPlan(label);return p.quantityBasis==="monthly"&&p.mode==="direct";}
