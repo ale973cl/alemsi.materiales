@@ -100,3 +100,25 @@ test("QA-R01 conserva 8/48/16 y el estado cambia con el saldo, no con texto fijo
  }
  assert.equal(supplyDisplayState(null),null);
 });
+
+import {parseSupplyScope,supplyNeedsHref,confirmedSupplyForSite} from '../src/lib/supply-scope.ts';
+const qaCampaignScopeId="11111111-1111-4111-8111-111111111111", qaOtherCampaignScopeId="22222222-2222-4222-8222-222222222222",qaSiteScopeId="33333333-3333-4333-8333-333333333333";
+test("la navegación individual conserva instalación y campaña",()=>{
+ const url=new URL(supplyNeedsHref(qaCampaignScopeId,qaSiteScopeId),"https://example.test");
+ assert.deepEqual(parseSupplyScope(url.searchParams.get("campana"),url.searchParams.get("instalacion")),{kind:"site",campaignId:qaCampaignScopeId,installationId:qaSiteScopeId});
+});
+test("el acceso masivo omite instalación y es distinto del individual",()=>{
+ const url=new URL(supplyNeedsHref(qaCampaignScopeId),"https://example.test");
+ assert.equal(url.searchParams.has("instalacion"),false);
+ assert.deepEqual(parseSupplyScope(url.searchParams.get("campana"),undefined),{kind:"campaign",campaignId:qaCampaignScopeId});
+});
+test("de treinta instalaciones, la vista individual no incluye las otras 29",()=>{
+ const rows=Array.from({length:30},(_,i)=>({id:i,campaign_id:qaCampaignScopeId,installation_id:i===0?qaSiteScopeId:"otra-"+i,status:"Confirmada"}));
+ rows.push({...rows[0],id:30,campaign_id:qaOtherCampaignScopeId},{...rows[0],id:31,status:"Pendiente"});
+ assert.deepEqual(confirmedSupplyForSite(rows,{kind:"site",campaignId:qaCampaignScopeId,installationId:qaSiteScopeId}).map(r=>r.id),[0]);
+ assert.equal(confirmedSupplyForSite(rows,{kind:"site",campaignId:qaCampaignScopeId,installationId:"inexistente"}).length,0);
+});
+test("una sede inválida nunca se interpreta como toda la campaña",()=>{
+ for(const site of ["","a",[qaSiteScopeId]])assert.deepEqual(parseSupplyScope(qaCampaignScopeId,site),{kind:"invalid"});
+ assert.deepEqual(parseSupplyScope(undefined,qaSiteScopeId),{kind:"invalid"});
+});

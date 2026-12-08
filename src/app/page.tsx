@@ -1,3 +1,4 @@
+import {parseSupplyScope} from "@/lib/supply-scope";
 import {operationalView} from "@/lib/operational-view";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -84,9 +85,10 @@ const loadDispatches=(supabase:any)=>supabase.from("dispatches")
  .select("id,campaign_id,installation_id,guide_number,internal_number,status,observations,parent_dispatch_id,recipient_name,recipient_email,recipient_phone,recipient_rut,recipient_role,recipient_signature,created_at,prepared_at,ready_at,in_transit_at,dispatched_at,delivered_at,cancelled_at,cancellation_reason,email_status,storage_status,complementary_dispatches:dispatches!parent_dispatch_id(id,status,internal_number,guide_number),delivery_route_dispatches(delivery_routes(status)),installations(id,name,address,region,city,commune,delivery_contact_name,delivery_email,delivery_phone,contracts(id,name,code,clients(id,legal_name,rut))),dispatch_lines(id,material_id,required_qty,delivered_qty,pending_qty,materials(id,family,name,supplier_code,presentation,unit))")
  .order("created_at",{ascending:false});
 
-export default async function Page({searchParams}:{searchParams:Promise<{vista?:string}>}){
- const {vista}=await searchParams;
+export default async function Page({searchParams}:{searchParams:Promise<{vista?:string;campana?:string|string[];instalacion?:string|string[]}>}){
+ const {vista,campana,instalacion}=await searchParams;
  const view=operationalView(vista);
+ const supplyScope=view==="consolidado"?parseSupplyScope(campana,instalacion):undefined;
  const supabase=await createClient();
  const {data:{user}}=await supabase.auth.getUser();
  if(!user)redirect("/login");
@@ -161,7 +163,11 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
  }
 
  if(view==="consolidado"||view==="compras"||view==="preparacion"){
-  const surveys=await loadConfirmedSurveys(supabase);consolidatedSurveys=surveys.data||[];
+  const query=loadConfirmedSurveys(supabase);
+  if(supplyScope?.kind==="site")query.eq("campaign_id",supplyScope.campaignId).eq("installation_id",supplyScope.installationId);
+  const surveys=supplyScope?.kind==="invalid"?{data:[],error:null}:await query;
+  if(supplyScope?.kind==="site"&&surveys.error)throw new Error("No se pudieron cargar las necesidades de esta instalación");
+  consolidatedSurveys=surveys.data||[];
   if(view==="preparacion"){const d=await loadDispatches(supabase);dispatches=d.data||[]}
  }
 
@@ -231,7 +237,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   else budgetReport=buildBudgetReport({contracts:contracts.data||[],receipts:receipts.data||[],lines:lines.data||[],purchaseLines:purchaseLines.data||[],supplyLines:supplyLines.data||[],runs:runs.data||[]});
  }
 
- return <OperationalApp key={view} initialTab={view} profile={profile} summary={summary} homeInsights={homeInsights} budgetReport={budgetReport}
+ return <OperationalApp key={view} initialTab={view} supplyScope={supplyScope} profile={profile} summary={summary} homeInsights={homeInsights} budgetReport={budgetReport}
   campaigns={campaigns} activeCampaigns={activeCampaigns} consolidatedSurveys={consolidatedSurveys}
   orders={[]} dispatches={dispatches} audit={[]}
   materialCatalog={materialCatalog} materialCatalogSourceCount={materialCatalogSourceCount} materialCatalogError={materialCatalogError}

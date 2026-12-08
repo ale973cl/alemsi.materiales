@@ -295,3 +295,4 @@
 - La guía 392 se conserva como respaldo. No se cambiaron cantidades, saldos, datos del maestro ni campañas. Validación autenticada del Preview pendiente.
 - Planificación separa Abiertas y Cerradas, mantiene Matriz de materiales aparte y muestra Levantamientos únicamente dentro de las campañas abiertas que lo requieren.
 - Candidato Abastecimiento: necesidades visibles con compra pendiente cero; muestra borradores, OC emitidas por recibir y stock a partir del saldo. QA-R01 tiene 2 borradores y 0 recepciones verificados. El Preview requiere validación autenticada.
+- Candidato `work/abastecimiento-alcance-necesidades`: Planificación enlaza explícitamente a toda la campaña; el paso desde una sede consulta únicamente su requerimiento confirmado. La consulta por sede no cambia saldos ni permite emitir OC. Pendiente recorrido autenticado en Preview.
