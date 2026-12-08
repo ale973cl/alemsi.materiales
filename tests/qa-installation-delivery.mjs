@@ -17,3 +17,14 @@ test("una sede por ID, preserva campaña original y excluye otra sede del mismo 
  assert.equal(result.length,1);assert.deepEqual(result[0].guides.map(g=>[g.id,g.campaign_id,g.campaignName]),[["own","shared","Campaña común"],["manual",null,null]]);
  assert.equal(result[0].historical.length,1);assert.equal(result[0].historical[0].quantity,4);
 });
+
+import {readFileSync} from "node:fs";
+test("Planificación separa estados y reserva Levantamientos al contexto de campaña",()=>{
+ const app=readFileSync(new URL("../src/components/OperationalApp.tsx",import.meta.url),"utf8");
+ const campaigns=readFileSync(new URL("../src/components/modules/CampaignsModule.tsx",import.meta.url),"utf8");
+ assert.match(app,/campañas:\[\["campañas","Campañas"\],\["matriz","Matriz de materiales"\]\]/);
+ assert.match(campaigns,/c\.status===listStatus/);
+ assert.match(campaigns,/selectedCampaign\.status==="Abierta"&&!isDirectPlan\(selectedCampaign\.label\)&&<button[^>]+>/);
+ assert.match(campaigns,/\?"Ver requerimiento":/);
+ assert.doesNotMatch(campaigns,/RegistryGuideReview|Guía 392/);
+});

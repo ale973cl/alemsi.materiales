@@ -293,3 +293,4 @@
 ## Historial por cliente e instalación — 2026-12-08
 - Candidato en `work/clientes-historial-entregas`, base `19a511e`. Campañas ya no muestra el bloque fijo de Galvarino. La ficha del contrato muestra sus guías y referencias históricas dentro de una única fila por sede.
 - La guía 392 se conserva como respaldo. No se cambiaron cantidades, saldos, datos del maestro ni campañas. Validación autenticada del Preview pendiente.
+- Planificación separa Abiertas y Cerradas, mantiene Matriz de materiales aparte y muestra Levantamientos únicamente dentro de las campañas abiertas que lo requieren.
