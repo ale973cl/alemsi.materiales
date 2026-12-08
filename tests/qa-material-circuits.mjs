@@ -84,3 +84,19 @@ test("Enter avanza una celda, siguiente página o instalación sin saltos",()=>{
 
 import {matrixMaterialVisible} from "../src/lib/material-profile-effective.ts";
 test("excepción local de dos plumeros no aparece ni se autoriza en otras catorce instalaciones",()=>{const ids=Array.from({length:15},(_,i)=>"site-"+i);const s=matrixMaterialScope([{material_id:"plumero",installation_id:ids[0],authorized:true,authorized_qty:2}],"plumero",ids);const q={plumero:s.quantities};assert.equal(matrixMaterialVisible("plumero",ids[0],[],q),true);for(const id of ids.slice(1)){assert.equal(matrixMaterialVisible("plumero",id,[],q),false);assert.equal(q.plumero[id],"");}assert.equal(matrixMaterialVisible("plumero",ids[1],["plumero"],q),true);});
+
+import {supplyDisplayState} from '../src/lib/campaign-supply-balance.ts';
+test("QA-R01 conserva 8/48/16 y el estado cambia con el saldo, no con texto fijo",()=>{
+ for(const q of [8,48,16]){
+  const row=(covered,stock,incoming,draftIncoming)=>({...supplyBalance(q,covered,stock,0,incoming),draftIncoming});
+  assert.equal(supplyDisplayState(row(0,0,0,0)),"Por comprar");
+  const draft=row(0,0,q,q);
+  assert.equal(draft.purchaseRequired,0);assert.equal(draft.available,0);assert.equal(draft.required,q);
+  assert.equal(supplyDisplayState(draft),"OC en borrador");
+  assert.equal(supplyDisplayState(row(0,0,q,0)),"Solicitado · por recibir");
+  assert.equal(supplyDisplayState(row(0,q/2,q/2,0)),"Solicitado · por recibir");
+  assert.equal(supplyDisplayState(row(0,q,0,0)),"Disponible en bodega");
+  assert.equal(supplyDisplayState(row(q,0,0,0)),"Cubierto por guías");
+ }
+ assert.equal(supplyDisplayState(null),null);
+});
