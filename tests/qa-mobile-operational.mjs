@@ -9,9 +9,10 @@ test("barra móvil conserva rutas y navegación principal",()=>{
  assert.match(app,/aria-current=\{tab===id\?"page":undefined\}/);
  assert.match(app,/mainNav\.map/);
 });
-test("nueve acciones móviles usan la misma navegación que escritorio",()=>{
- for(const key of ['campañas','levantamientos','consolidado','compras','recepcion','inventario','preparacion','entregas','clientes'])
+test("acciones móviles usan la misma navegación que escritorio y no tienen levantamiento genérico",()=>{
+ for(const key of ['campañas','consolidado','compras','recepcion','inventario','preparacion','entregas','clientes'])
   assert.match(home,new RegExp('"'+key+'","'));
+ assert.doesNotMatch(home,/["\x27]levantamientos["\x27],["\x27]Levantamientos["\x27]/);
  assert.match(home,/operationsActionsGrid/);
  assert.doesNotMatch(home,/operationsMobileTasks|operationsMobileMetrics|operationsHomeDetail/);
 });

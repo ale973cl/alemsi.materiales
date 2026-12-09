@@ -9,3 +9,4 @@
 - 2026-12-09: El perfil Gerencia puede registrar una guía solo si integra su ruta activa asignada; el rol de la cuenta y los permisos para otras rutas no se modifican.
 - 2026-12-09: El sobrante de una entrega parcial anterior en la misma ruta se puede usar en otra parada dentro de su autorización. Motivo y origen quedan solo en auditoría; la guía del cliente muestra lo entregado y no se genera una guía adicional.
 - 2026-12-09: «Guías en proceso» solo cuenta antes de salida. Al pasar a «En tránsito», la guía cuenta exclusivamente en esa otra etapa, tanto en Inicio como en el desglose.
+- 2026-12-09: El indicador de levantamientos en Inicio es una acción, no un indicador permanente. Aparece solo si hay trabajo pendiente de una campaña abierta con levantamiento.

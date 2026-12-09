@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Indicador contextual — 2026-12-09
+- Inicio cuenta levantamientos pendientes solo en campañas abiertas no directas. Oculta ese indicador y el gráfico si no hay trabajo pendiente. Una sola campaña abre su levantamiento directamente. Se retira solo el contador de correos de Inicio.
+
 ## Contadores disjuntos de Entregas — 2026-12-09
 - Inicio separa las guías antes de salida de las que están en tránsito. Mismo criterio para indicadores y seguimiento agrupado; sin escrituras ni cambios de permisos.
 

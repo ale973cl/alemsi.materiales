@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {openSurveyCampaignIds} from "../src/lib/campaign-plan.ts";
 import {dispatchInProcessStatuses,dispatchInTransitStatus,summarizeDeliveries} from "../src/lib/home-insights.ts";
 const get=(f)=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 const page=get("src/app/page.tsx"),ui=get("src/components/OperationsHome.tsx"),lib=get("src/lib/home-insights.ts");
@@ -41,4 +42,12 @@ test("una guía sale de proceso al entrar a tránsito, sin duplicarse",()=>{
  assert.match(page,/countStatuses\(supabase,"dispatches",dispatchInProcessStatuses\)/);
  assert.match(page,/count\(supabase,"dispatches",\["status",dispatchInTransitStatus\]\)/);
  assert.match(ui,/Guías en tránsito/);
+});
+
+test("Inicio excluye campañas directas y cerradas del indicador de levantamiento",()=>{
+ const label=mode=>JSON.stringify({quantityBasis:"monthly",mode});
+ assert.deepEqual(openSurveyCampaignIds([{id:"d",status:"Abierta",label:label("direct")},{id:"c",status:"Cerrada",label:label("survey")}]),[]);
+ assert.deepEqual(openSurveyCampaignIds([{id:"s",status:"Abierta",label:label("survey")},{id:"l",status:"Abierta",label:"Campaña histórica con levantamiento"}]),["s","l"]);
+ assert.match(page,/\.eq\("status","Pendiente"\)\.in\("campaign_id",ids\)/);
+ assert.match(ui,/openSurveyCampaign\(surveyIds\[0\]\)/);
 });

@@ -3,7 +3,7 @@ import {useRouter} from "next/navigation";
 
 import {useEffect,useState} from "react";
 import {sumMaterialBudgets,type GroupKey,type HomeInsights} from "@/lib/home-insights";
-type SummaryKey="clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"inTransitDispatches"|"financePending"|"emailPending";
+type SummaryKey="clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"inTransitDispatches"|"financePending";
 type Summary=Record<SummaryKey,number|null>;
 type Metric={key:SummaryKey;title:string;hint:string;destination:string};
 const workload:Metric[]=[
@@ -13,17 +13,16 @@ const workload:Metric[]=[
  {key:"partialReceipts",title:"Recepciones parciales",hint:"Recepción incompleta",destination:"recepcion"},
  {key:"openDispatches",title:"Guías en proceso",hint:"Pendientes de salida",destination:"entregas"},
  {key:"inTransitDispatches",title:"Guías en tránsito",hint:"En ruta, sin entrega registrada",destination:"entregas"},
- {key:"emailPending",title:"Correos pendientes",hint:"Mensajes en cola",destination:"clientes"},
 ];
 const catalog:Metric[]=[
  {key:"clients",title:"Clientes activos",hint:"Maestro de clientes",destination:"clientes"},
  {key:"installations",title:"Instalaciones activas",hint:"Sedes registradas",destination:"clientes"},
  {key:"materials",title:"Materiales activos",hint:"Productos del maestro",destination:"inventario"},
 ];
-const actions=[["campañas","Campañas"],["levantamientos","Levantamientos"],["consolidado","Ver necesidades"],["compras","Órdenes de compra"],["recepcion","Registrar factura"],["inventario","Consultar stock"],["preparacion","Preparar materiales"],["entregas","Entregas y guías"],["clientes","Clientes e instalaciones"],["finanzas","Finanzas"],["presupuesto","Compras facturadas"]] as const;
+const actions=[["campañas","Campañas"],["consolidado","Ver necesidades"],["compras","Órdenes de compra"],["recepcion","Registrar factura"],["inventario","Consultar stock"],["preparacion","Preparar materiales"],["entregas","Entregas y guías"],["clientes","Clientes e instalaciones"],["finanzas","Finanzas"],["presupuesto","Compras facturadas"]] as const;
 const money=(value:number)=>new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(value);
 const display=(value:number|null)=>value===null?"—":new Intl.NumberFormat("es-CL").format(value);
-export default function OperationsHome({summary,insights,navigate}:{summary:Summary;insights:HomeInsights;navigate:(next:string)=>void}){
+export default function OperationsHome({summary,insights,navigate,openSurveyCampaign}:{summary:Summary;insights:HomeInsights;navigate:(next:string)=>void;openSurveyCampaign?:(id:string)=>void}){
  const [group,setGroup]=useState<GroupKey>("client");
  const [showAllContracts,setShowAllContracts]=useState(false);
  const [showMobileAnalysis,setShowMobileAnalysis]=useState(false),[tourGraphs,setTourGraphs]=useState(false);
@@ -31,21 +30,28 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
  const budgetTotals=insights.budgets===null?null:sumMaterialBudgets(insights.budgets);
  const rows=insights.deliveries?.groups[group]||[];
  const router=useRouter();
- const max=Math.max(1,...workload.map(item=>summary[item.key]??0));
- const incomplete=Object.values(summary).some(value=>value===null);
+ const surveyIds=insights.surveyCampaignIds??[];
+ const visibleWorkload=workload.filter(item=>item.key!=="pendingSurveys"||(surveyIds.length>0&&(summary.pendingSurveys??0)>0));
+ const openMetric=(item:Metric)=>{
+  if(item.key!=="pendingSurveys"){navigate(item.destination);return;}
+  if(surveyIds.length===1&&openSurveyCampaign){openSurveyCampaign(surveyIds[0]);return;}
+  navigate("campañas");
+ };
+ const max=Math.max(1,...visibleWorkload.map(item=>summary[item.key]??0));
+ const incomplete=visibleWorkload.some(item=>summary[item.key]===null)||catalog.some(item=>summary[item.key]===null)||(surveyIds.length>0&&summary.pendingSurveys===null);
  return <div className="operationsDashboard">
   <div className="operationsDashboardIntro"><div><h2>Indicadores</h2></div><button type="button" onClick={()=>router.refresh()} className="operationsRefresh" aria-label="Actualizar indicadores">Actualizar</button></div>
 
   {incomplete&&<p className="operationsDataWarning" role="status">—: indicador no disponible.</p>}
   <section aria-label="Indicadores de operación" className="operationsKpiGrid">
-   {workload.map(item=><button key={item.key} data-tour-home={item.key} data-tour-value={summary[item.key]===null?"Sin dato disponible":display(summary[item.key])} type="button" className="operationsKpi" onClick={()=>navigate(item.destination)} aria-label={item.title+": "+(summary[item.key]===null?"sin datos":display(summary[item.key]))+". Abrir módulo"}><span className="operationsKpiLabel">{item.title}</span><strong>{display(summary[item.key])}</strong><span className="operationsKpiAction" aria-hidden="true">→</span></button>)}
+   {visibleWorkload.map(item=><button key={item.key} data-tour-home={item.key} data-tour-value={summary[item.key]===null?"Sin dato disponible":display(summary[item.key])} type="button" className="operationsKpi" onClick={()=>openMetric(item)} aria-label={item.title+": "+(summary[item.key]===null?"sin datos":display(summary[item.key]))+". Abrir módulo"}><span className="operationsKpiLabel">{item.title}</span><strong>{display(summary[item.key])}</strong><span className="operationsKpiAction" aria-hidden="true">→</span></button>)}
    {([["Guías conformes",insights.deliveries?.delivered??null],["Con incidencias",insights.deliveries?.incident??null],["Guías registradas",insights.deliveries?.total??null]] as const).map(([label,value])=><button key={label} data-tour-home={label==="Guías conformes"?"delivered":label==="Con incidencias"?"incident":"totalGuides"} data-tour-value={value===null?"Sin dato disponible":display(value)} type="button" className="operationsKpi" onClick={()=>navigate("entregas")} aria-label={label+": "+display(value)}><span className="operationsKpiLabel">{label}</span><strong>{display(value)}</strong><span className="operationsKpiAction" aria-hidden="true">→</span></button>)}
   </section>
   {insights.deliveries?.truncated&&<p className="operationsDataWarning" role="status">Seguimiento: 1.000 movimientos más recientes.</p>}
   <div className="operationsDashboardColumns">
    <section id="operations-workload-chart" className={"operationsChart operationsGraph"+((showMobileAnalysis||tourGraphs)?" mobileGraphExpanded":"")} aria-labelledby="operations-chart-title"><div className="operationsSectionHeading"><h3 id="operations-chart-title">Carga de trabajo por etapa</h3></div>
 
-   <div className="operationsBars" role="list">{workload.map(item=>{const value=summary[item.key];const pct=value===null?0:Math.max(0,Math.min(100,value/max*100));return <div className="operationsBarRow" role="listitem" key={item.key}><div className="operationsBarMeta"><span>{item.title}</span><b>{display(value)}</b></div><div className="operationsBarTrack" role="img" aria-label={item.title+": "+(value===null?"sin datos":display(value))}><span style={{width:pct+"%"}}/></div></div>})}</div>
+   <div className="operationsBars" role="list">{visibleWorkload.map(item=>{const value=summary[item.key];const pct=value===null?0:Math.max(0,Math.min(100,value/max*100));return <div className="operationsBarRow" role="listitem" key={item.key}><div className="operationsBarMeta"><span>{item.title}</span><b>{display(value)}</b></div><div className="operationsBarTrack" role="img" aria-label={item.title+": "+(value===null?"sin datos":display(value))}><span style={{width:pct+"%"}}/></div></div>})}</div>
    </section>
    <section className="operationsActions" aria-labelledby="operations-actions-title"><div className="operationsSectionHeading"><h3 id="operations-actions-title">Accesos de trabajo</h3></div><div className="operationsActionsGrid">{actions.map(([id,title])=><button type="button" key={id} data-tour-action={id} onClick={()=>navigate(id)}><b>{title}</b><span aria-hidden="true">→</span></button>)}</div></section>
   </div>

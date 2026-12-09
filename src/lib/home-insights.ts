@@ -4,6 +4,7 @@ export type MaterialBudget={id:string;client:string;contract:string;netBudget:nu
 export type HomeInsights={
  deliveries: {total:number;delivered:number;inProgress:number;inTransit:number;incident:number;truncated:boolean;groups:Record<GroupKey,DeliveryGroup[]>}|null;
  budgets:MaterialBudget[]|null;
+ surveyCampaignIds?:string[];
 };
 type DispatchInput={id:string;campaign_id?:string|null;status:string;created_at:string;delivered_at?:string|null;observations?:string|null;installations?:any};
 type CampaignInput={id:string;label:string};

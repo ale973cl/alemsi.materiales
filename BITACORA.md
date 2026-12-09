@@ -1,5 +1,9 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-09 · Arauco · work/inicio-levantamiento-contextual
+- Las tres campañas abiertas actuales son directas. Inicio ya no muestra levantamientos sin tareas, ni un acceso genérico fuera de campaña. El botón abre la ficha de levantamiento o el listado de campañas si corresponde. Se retira el contador de correo de Inicio sin tocar el envío.
+- Sin cambios de datos, permisos o producción.
+
 ## 2026-12-09 · Arauco · work/entregas-contadores-exclusivos
 - Caso observado: 10 guías en tránsito y ninguna antes de salida; el contador anterior las agrupaba. Se separan ambas etapas en Inicio y seguimiento sin alterar guías ni saldos. Incluye regresión de paso preparación → tránsito → entregada.
 
