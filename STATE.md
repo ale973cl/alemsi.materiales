@@ -1,5 +1,9 @@
 # STATE — ALEMSI Materiales
 
+## Cotejo y retorno de recepción — 2026-12-09
+- Rama candidata `work/recepcion-cotejo-y-retorno` basada en `3eebe48`, conserva la separación de guía histórica y la consulta de campaña/sede. Bloquea la pantalla de faltantes mientras el documento sea incompatible, incompleto o ya registrado en el historial cargado. Recepción contra OC vuelve a pendientes; el botón Recepción reinicia su vista en un clic. No se modifican órdenes, inventario, ponderado ni producción.
+- Pendiente: validar en sesión real; la restricción de una factura por OC y el histórico explícito de costos en Kardex no cambian en este paso.
+
 ## Conteo físico — 2026-11-30
 - Log de Preview: `Indica el motivo del ajuste` cuando el motivo tiene menos de cinco caracteres; la interfaz solo comprobaba que no estuviera vacío. Se alinea validación y se retorna un resultado de error en español en vez de lanzar errores esperados al cliente.
 - Se conserva cálculo de diferencia, movimiento y auditoría; entrada vacía no equivale a cero y se evita doble envío simultáneo desde la pantalla. Pruebas de regresión con Supabase simulado en `qa-inventory-master.mjs`; sin escrituras remotas ni cambios en Production. Validación autenticada y concurrencia entre sesiones no certificadas.

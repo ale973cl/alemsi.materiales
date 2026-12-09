@@ -199,3 +199,14 @@ test('V3 se habilita solo en Preview con identidad de Supabase de pruebas',()=>{
 import {paymentDueDate,validateReceiptPayment} from "../src/lib/receipt-method.ts";
 test("condición de pago y vencimiento comercial se conservan sin inventar fecha SII",()=>{assert.equal(paymentDueDate("2026-11-30","Crédito",30),"2026-12-30");assert.equal(paymentDueDate("2026-11-30","Contado",30),"2026-11-30");assert.equal(validateReceiptPayment("2026-11-30","Crédito",30,"2027-01-15").payment_due,"2027-01-15");assert.equal(validateReceiptPayment("2026-11-30","Sin confirmar",0,"").payment_due,null);assert.throws(()=>validateReceiptPayment("2026-11-30","Crédito",-1,""));});
 test("recepción manual y Gemini son excluyentes y comparten confirmación",async()=>{for(const name of ["ConnectedReceiptModule","ReceiptNoOcPanel"]){const s=await readFile(new URL("../src/components/modules/"+name+".tsx",import.meta.url),"utf8");assert.match(s,/method==="gemini"&&<InvoiceReader compact/);assert.match(s,/method&&\(method==="manual"\|\|readReady\)/);assert.match(s,/ReceiptPaymentFields/);}});
+
+test('cotejo previo distingue RUT ajeno, documento duplicado y folio nuevo',async()=>{
+ const {receiptDocumentCheck}=await import('../src/lib/receipt-document-check.ts');
+ const known=[{issuer_rut:'78519120K',document_type:'Factura',document_folio:'900004'}];
+ assert.equal(receiptDocumentCheck('78.519.120-K','79.722.860-5','Factura','900004',known),'wrong-supplier');
+ assert.equal(receiptDocumentCheck('78.519.120-k','78519120K','Factura',' 900004 ',known),'duplicate');
+ assert.equal(receiptDocumentCheck('78.519.120-K','78519120K','Factura','900009',known),null);
+ assert.equal(receiptDocumentCheck('79.722.860-5','797228605','Factura','900004',known),null);
+ assert.equal(receiptDocumentCheck('','78519120K','Factura','900004',known),'missing-issuer');
+ assert.equal(receiptDocumentCheck('78519120K','78519120K','Factura','',known),'missing-folio');
+});

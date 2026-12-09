@@ -1,5 +1,12 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-09 · Arauco · work/recepcion-cotejo-y-retorno
+- Objetivo: evitar decisiones de faltantes con un documento que no corresponde y volver a OC pendientes en un clic.
+- Hecho: cotejo detiene el formulario si el RUT no corresponde o el folio ya aparece registrado para el mismo emisor y tipo; el guardado existente sigue siendo la protección final. Al confirmar con OC o pulsar Recepción se muestra la lista de pendientes. El ingreso existente conserva la asociación OC/campaña. El campo de días permite borrar el cero.
+- Archivos: ConnectedReceiptModule, ReceiptPaymentFields, OperationalApp, API de contexto de recepción, receipt-document-check y qa-receipt-integrity.
+- Pruebas: casos de RUT distinto, duplicado normalizado, otro proveedor con el mismo folio, folio nuevo e identificación incompleta. Pendiente: prueba autenticada de la pantalla en Preview.
+- Nota para Claude: no se migró la base. Varios folios por OC y el costo antes/después en Kardex siguen pendientes; no reutilizar una factura para demostrar recepción parcial.
+
 ## 2026-12-08 · Arauco · work/clientes-historial-entregas
 - Objetivo: separar la guía histórica de la operación de Campañas.
 - Hecho: el historial del contrato distingue guías operativas por campaña y referencias históricas. La guía 392 se enlaza solo desde Galvarino en el período documentado. Sin escrituras a la base.

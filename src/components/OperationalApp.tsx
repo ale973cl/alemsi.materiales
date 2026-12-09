@@ -57,7 +57,8 @@ export default function OperationalApp({initialTab,supplyScope,profile,summary,h
  const [selectedCampaignId,setSelectedCampaignId]=useState("");
  const [selectedSurveyInstallationId,setSelectedSurveyInstallationId]=useState("");
  useEffect(()=>{const sync=()=>{const params=new URLSearchParams(window.location.search);setSelectedCampaignId(params.get("campana")||"");setSelectedSurveyInstallationId(params.get("instalacion")||"")};sync();window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync)},[initialTab]);
- const navigate=(next:string)=>{setMobileMenuOpen(false);if(!allowed.includes(next)||next===tab)return;const url=next==="inicio"?"/":`/?vista=${encodeURIComponent(next)}`;startTransition(()=>router.push(url,{scroll:true}))};
+ const [receiptReset,setReceiptReset]=useState(0);
+ const navigate=(next:string)=>{setMobileMenuOpen(false);if(!allowed.includes(next))return;if(next===tab){if(next==="recepcion"){const url=new URL(window.location.href);if(url.searchParams.has("oc")){url.searchParams.delete("oc");window.history.replaceState(window.history.state,"",url);}setReceiptReset(value=>value+1);}return;}const url=next==="inicio"?"/":`/?vista=${encodeURIComponent(next)}`;startTransition(()=>router.push(url,{scroll:true}))};
  const openSurveyScreen=(campaignId:string,installationId="")=>{const q=new URLSearchParams({vista:"levantamientos"});if(campaignId)q.set("campana",campaignId);if(installationId)q.set("instalacion",installationId);if(tab==="levantamientos"){setSelectedCampaignId(campaignId);setSelectedSurveyInstallationId(installationId);window.history.pushState({view:"levantamientos",campaignId,installationId},"",`/?${q.toString()}`);window.scrollTo({top:0,behavior:"instant"});return}startTransition(()=>router.push(`/?${q.toString()}`,{scroll:true}))};
  const parent=parentOf(tab);
  const canManageMaterials=["Admin Total","Gerencia","Admin"].includes(profile.role);
@@ -84,7 +85,7 @@ export default function OperationalApp({initialTab,supplyScope,profile,summary,h
    {tab==="maestro"&&(canManageMaterials?<MaterialsCatalogModule rows={masterMaterialCatalog.filter(m=>m.active!==false)} sourceCount={materialCatalogSourceCount} error={materialCatalogError}/>:<section className="panel"><h2>Acceso restringido</h2><p>La administración del maestro de materiales requiere un perfil autorizado.</p></section>)}
    {tab==="compras"&&<ConsolidatedSupplyModule key="documents" surveys={consolidatedSurveys} initialView="documents" dedicated/>}
    {tab==="compraDirecta"&&<ConsolidatedSupplyModule key="direct" surveys={[]} initialView="new" dedicated/>}
-   {tab==="recepcion"&&<ConnectedReceiptModule role={profile.role}/>}
+   {tab==="recepcion"&&<ConnectedReceiptModule role={profile.role} resetRequest={receiptReset}/>}
    {tab==="finanzas"&&(canViewFinance?<CampaignFinanceModule campaigns={campaigns} clients={clientInstallations}/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
    {tab==="vencimientos"&&(canViewFinance?<AcSupplierCredits/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
    {tab==="presupuesto"&&(canViewFinance?<MaterialBudgetModule report={budgetReport} standalone/>:<section className="panel"><h2>Acceso restringido</h2><p>El control presupuestario requiere un perfil autorizado.</p></section>)}
