@@ -15,7 +15,7 @@ import GuideConfigurationSimulation from "@/components/modules/GuideConfiguratio
 
 type Installation={id:string;name:string;address?:string|null;region?:string|null;city?:string|null;commune?:string|null;surface_m2?:number|null;collaborator_count?:number|null;delivery_contact_name?:string|null;delivery_email?:string|null;general_email?:string|null;delivery_phone?:string|null;phone?:string|null;active?:boolean};
 type Contract={id:string;name:string;code?:string|null;net_budget?:number|null;installations:Installation[]};
-export type ClientInstallationGroup={id:string;legal_name:string;rut?:string|null;business_center?:string|null;contracts:Contract[]};
+export type ClientInstallationGroup={id:string;legal_name:string;rut?:string|null;business_center?:string|null;business_center_id?:string|null;contracts:Contract[]};
 type Assignment={campaign_quantity_span_months?:number|null;id?:string;material_id:string;installation_id?:string|null;authorized:boolean;authorized_qty:number;source_quantity?:number|null;source_reference?:string|null;notes?:string|null;manually_overridden?:boolean};
 type ProfileMaterial={id:string;family?:string|null;name:string;presentation?:string|null;unit?:string|null;supplier_code?:string|null;current_net_price?:number|null};
 type HistorySummary={count:number;total_qty:number;average_qty:number;max_qty:number;total_net:number;periods:any[]};

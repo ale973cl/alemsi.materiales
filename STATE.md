@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Maestro de centros de negocio — 2026-12-09
+- Maestro con titular por RUT y selector en Clientes; no modifica la ruta ni la propiedad tributaria de facturas. Conserva las etiquetas históricas hasta una asignación autorizada. Migración aditiva sin aplicar en base compartida.
+
 ## Regreso al inicio del módulo — 2026-12-09
 - Pulsar de nuevo un botón del menú principal cierra el detalle local, limpia el contexto del enlace y vuelve al inicio del módulo. Recepción mantiene el retorno en un clic. Sin cambios en datos, roles ni producción.
 

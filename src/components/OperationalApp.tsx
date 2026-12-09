@@ -36,7 +36,9 @@ import DispatchContextSearch from "@/components/modules/DispatchContextSearch";
 import {contextTag,installationSearchContext,matchesDispatchContext,type DispatchTag,type DispatchContextRecord} from "@/lib/dispatch-search";
 import MaterialsCatalogModule from "@/components/modules/MaterialsCatalogModule";
 type MasterMaterialRow=MaterialCatalogRow&{active?:boolean};type MasterClientGroup=ClientInstallationGroup&{active?:boolean};
-type Props={initialTab?:string;supplyScope?:SupplyScope;profile:any;homeInsights:HomeInsights;budgetReport:BudgetReport|null;summary:Record<"clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"inTransitDispatches"|"financePending",number|null>;campaigns:any[];activeCampaigns:any[];consolidatedSurveys:any[];orders:any[];dispatches:any[];audit:any[];materialCatalog:MaterialCatalogRow[];materialCatalogSourceCount:number;materialCatalogError?:string|null;masterMaterialCatalog:MasterMaterialRow[];clientInstallations:ClientInstallationGroup[];masterClientInstallations:MasterClientGroup[];users:UserProfileRow[]};
+import type {BusinessCenter} from "@/lib/business-centers";
+
+type Props={businessCenters?:BusinessCenter[]|null;initialTab?:string;supplyScope?:SupplyScope;profile:any;homeInsights:HomeInsights;budgetReport:BudgetReport|null;summary:Record<"clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"inTransitDispatches"|"financePending",number|null>;campaigns:any[];activeCampaigns:any[];consolidatedSurveys:any[];orders:any[];dispatches:any[];audit:any[];materialCatalog:MaterialCatalogRow[];materialCatalogSourceCount:number;materialCatalogError?:string|null;masterMaterialCatalog:MasterMaterialRow[];clientInstallations:ClientInstallationGroup[];masterClientInstallations:MasterClientGroup[];users:UserProfileRow[]};
 const titles=operationalTitles;
 const mainNav=[["campañas","Planificación"],["consolidado","Abastecimiento"],["inventario","Bodega"],["entregas","Entregas"],["finanzas","Finanzas"],["clientes","Administración"]] as const;
 const quickLinks:Record<string,[string,string][]>={
@@ -47,7 +49,7 @@ const quickLinks:Record<string,[string,string][]>={
  entregas:[["entregas","Guías y entregas"]]
 };
 const parentOf=(tab:string)=>tab==="levantamientos"||tab==="matriz"?"campañas":tab==="compras"||tab==="recepcion"||tab==="compraDirecta"?"consolidado":tab==="presupuesto"||tab==="vencimientos"?"finanzas":tab==="preparacion"||tab==="maestro"?"inventario":tab;
-export default function OperationalApp({initialTab,supplyScope,profile,summary,homeInsights,budgetReport,campaigns,activeCampaigns,consolidatedSurveys,orders,dispatches,materialCatalog,materialCatalogSourceCount,materialCatalogError,masterMaterialCatalog,clientInstallations,masterClientInstallations,users}:Props){
+export default function OperationalApp({businessCenters=null,initialTab,supplyScope,profile,summary,homeInsights,budgetReport,campaigns,activeCampaigns,consolidatedSurveys,orders,dispatches,materialCatalog,materialCatalogSourceCount,materialCatalogError,masterMaterialCatalog,clientInstallations,masterClientInstallations,users}:Props){
  const router=useRouter();
  const [isNavigating,startTransition]=useTransition();
  const allowed=Object.keys(titles);
@@ -77,7 +79,7 @@ export default function OperationalApp({initialTab,supplyScope,profile,summary,h
    {currentLinks.length>0&&<nav className="simpleSubnav" aria-label="Vistas de trabajo">{currentLinks.map(([id,name])=><button key={id} type="button" className={tab===id?"active":""} onClick={()=>navigate(id)}>{name}</button>)}</nav>}
    <OperationalBoundary key={tab} view={navTitle}><Fragment key={moduleReset}>
    {tab==="inicio"&&<><InventoryCountTasks role={profile.role} userId={profile.id} home onOpen={()=>startTransition(()=>router.push("/?vista=inventario&toma=1"))}/><OperationsHome summary={summary} insights={homeInsights} navigate={navigate} openSurveyCampaign={openSurveyScreen}/></>}
-   {tab==="clientes"&&<MastersModule role={profile.role} materials={masterMaterialCatalog} materialSourceCount={materialCatalogSourceCount} materialError={materialCatalogError} clients={masterClientInstallations} campaigns={campaigns} users={users} currentUserId={profile.id}/>}
+   {tab==="clientes"&&<MastersModule businessCenters={businessCenters} role={profile.role} materials={masterMaterialCatalog} materialSourceCount={materialCatalogSourceCount} materialError={materialCatalogError} clients={masterClientInstallations} campaigns={campaigns} users={users} currentUserId={profile.id}/>}
    {tab==="campañas"&&<CampaignsModule campaigns={campaigns} clients={clientInstallations} onOpenSurveys={(campaignId,installationId)=>openSurveyScreen(campaignId,installationId||"")}/>}
    {tab==="matriz"&&(canManageMaterials?<ClientInstallationsModule clients={clientInstallations} role={profile.role} planningOnly/>:<section className="panel"><h2>Acceso restringido</h2><p>La configuración de máximos requiere un perfil autorizado.</p></section>)}
    {tab==="levantamientos"&&<SurveyCampaignSelector campaigns={activeCampaigns} surveys={consolidatedSurveys} selectedCampaignId={selectedCampaignId} selectedInstallationId={selectedSurveyInstallationId} onOpen={(campaignId,installationId)=>openSurveyScreen(campaignId,installationId||"")} onBack={()=>openSurveyScreen(selectedCampaignId)} onNextNeed={()=>{if(selectedCampaignId&&selectedSurveyInstallationId)startTransition(()=>router.push(supplyNeedsHref(selectedCampaignId,selectedSurveyInstallationId),{scroll:true}))}}/>}

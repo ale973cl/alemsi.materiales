@@ -1,5 +1,8 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-09 · Arauco · work/administracion-centros-negocio
+- Agrega un catálogo de centros y su selector por cliente, con RUT validado y permisos por rol. No crea centros reales ni cambia recepciones. Pendiente: activar migración, confirmar el tratamiento contable por receptor y verificar el recorrido autenticado.
+
 ## 2026-12-09 · Arauco · work/navegacion-regreso-modulo
 - Corregido el clic repetido de todo el menú principal: se limpia la sede/campaña/cliente de la URL y se reinicia la vista del módulo. Regresión cubre todos los módulos principales sin tocar la acción de Recepción.
 

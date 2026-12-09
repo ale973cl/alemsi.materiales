@@ -3,6 +3,7 @@ import {operationalView} from "@/lib/operational-view";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import OperationalApp from "@/components/OperationalApp";
+import type {BusinessCenter} from "@/lib/business-centers";
 import {openSurveyCampaignIds} from "@/lib/campaign-plan";
 import {dispatchInProcessStatuses,dispatchInTransitStatus,summarizeDeliveries,type HomeInsights} from "@/lib/home-insights";
 import {buildBudgetReport,type BudgetReport} from "@/lib/material-budget-report";
@@ -114,6 +115,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
  let clientInstallations:any[]=[];
  let masterClientInstallations:any[]=[];
  let users:any[]=[];
+ let businessCenters:BusinessCenter[]|null=null;
 
  if(view==="inicio"){
   const values=await Promise.all([
@@ -207,7 +209,16 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
    ...catalogResult.rows.map((row:any)=>({...row,active:true})),
    ...(inactiveResult.data||[]).map((row:any)=>({id:row.id,family:row.family,supplier:null,supplier_code:row.supplier_code,product:row.name,presentation:row.presentation,unit:row.unit,net_value:row.current_net_price,availability:0,duplicate_count:1,active:false}))
   ];
-  masterClientInstallations=clientsResult.data||[];campaigns=campaignResult.data||[];users=usersResult.data||[];
+  masterClientInstallations=clientsResult.data||[];
+  if(["Admin Total","Gerencia","Admin"].includes(profile.role)){
+   const [centers,links]=await Promise.all([supabase.from("business_centers").select("id,name,rut").order("name"),supabase.from("clients").select("id,business_center_id").not("business_center_id","is",null)]);
+   if(!centers.error&&!links.error){
+    businessCenters=centers.data||[];
+    const byClient=new Map((links.data||[]).map((row:{id:string;business_center_id:string})=>[row.id,row.business_center_id]));
+    masterClientInstallations=masterClientInstallations.map(row=>({...row,business_center_id:byClient.get(row.id)??null}));
+   }
+  }
+  campaigns=campaignResult.data||[];users=usersResult.data||[];
  }
 
  if(view==="maestro"&&["Admin Total","Gerencia","Admin"].includes(profile.role)){
@@ -248,7 +259,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   else budgetReport=buildBudgetReport({contracts:contracts.data||[],receipts:receipts.data||[],lines:lines.data||[],purchaseLines:purchaseLines.data||[],supplyLines:supplyLines.data||[],runs:runs.data||[]});
  }
 
- return <OperationalApp key={view} initialTab={view} supplyScope={supplyScope} profile={profile} summary={summary} homeInsights={homeInsights} budgetReport={budgetReport}
+ return <OperationalApp key={view} initialTab={view} supplyScope={supplyScope} profile={profile} summary={summary} businessCenters={businessCenters} homeInsights={homeInsights} budgetReport={budgetReport}
   campaigns={campaigns} activeCampaigns={activeCampaigns} consolidatedSurveys={consolidatedSurveys}
   orders={[]} dispatches={dispatches} audit={[]}
   materialCatalog={materialCatalog} materialCatalogSourceCount={materialCatalogSourceCount} materialCatalogError={materialCatalogError}

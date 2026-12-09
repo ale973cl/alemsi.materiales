@@ -1,3 +1,4 @@
+import {normalizeBusinessCenterRut} from "../src/lib/business-centers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -69,4 +70,16 @@ test("Inicio muestra el conteo de levantamientos solo si hay trabajo aplicable",
  assert.doesNotMatch(render([],3),/Levantamientos pendientes/);
  assert.doesNotMatch(render(["abierta"],0),/Levantamientos pendientes/);
  assert.match(render(["abierta"],3),/Levantamientos pendientes: 3/);
+});
+
+test("centros de negocio validan RUT y usan un selector de IDs",()=>{
+ assert.equal(normalizeBusinessCenterRut("0.001 - 9"),"1-9");
+ assert.equal(normalizeBusinessCenterRut("1-8"),null);
+ assert.equal(normalizeBusinessCenterRut("1-9x"),null);
+ assert.match(read("src/components/modules/ClientsMasterView.tsx"),/<select name="business_center_id"/);
+ assert.match(read("src/app/client-structure-actions.ts"),/from\("business_centers"\)\.select\("id,name"\)\.eq\("id",id\)/);
+ const sql=read("supabase/migrations/20261209175500_business_centers_master.sql");
+ assert.match(sql,/enable row level security/);
+ assert.match(sql,/rut text not null unique/);
+ assert.match(sql,/on delete restrict/);
 });
