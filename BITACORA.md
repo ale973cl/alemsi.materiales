@@ -1,5 +1,10 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-09 · Arauco · work/entregas-sobrante-ruta
+- Formulario con ajuste opcional, saldo confirmado por la base y justificación interna. El registro usa la firma y el flujo actual. Consume sobrantes de paradas anteriores dentro de la misma ruta, campaña y contrato, sin doble consumo ni movimiento nuevo de bodega.
+- Probado en PostgreSQL aislado: una parcial deja saldo, dos guías lo consumen una sola vez, exceso/usuario ajeno/sin motivo/presupuesto insuficiente se bloquean; motivo privado e inventario intacto.
+- Pendiente: activación aislada y validación del formulario y la guía exterior; no aplicar a la base compartida sin autorización independiente.
+
 ## 2026-12-09 · Arauco · work/entregas-permiso-asignado
 - Objetivo: alinear el permiso de registro con la asignación de la ruta.
 - Hecho: habilitar Gerencia en la acción de registro y en el RPC; permanece la validación de asignación de cada guía. No se altera el rol personal ni el flujo de stock.

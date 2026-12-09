@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Sobrante de ruta — 2026-12-09
+- Candidato: completar una guía con sobrante real de una parada anterior de la misma ruta, campaña y contrato. Límite de instalación vigente, sin nueva guía y sin cambiar stock de bodega. Origen y motivo solo en auditoría. Migración en revisión; no aplicada a la base compartida.
+
 ## Permiso de registro de entrega — 2026-12-09
 - El perfil Gerencia puede registrar una guía de su propia ruta activa; no se cambia el rol de Luis ni se otorga acceso a rutas ajenas. La acción y el RPC deben desplegarse juntos. Migración sin aplicar a la base que usa producción. Pendiente: guardado autenticado y PDF con la migración activa en un entorno de prueba.
 

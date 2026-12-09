@@ -84,7 +84,14 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
   return{ok:true,id:String(dispatchId),allocated:alloc.length,partial:stillPending>0,pendingUnits:stillPending};
 }
 
-export async function registerDeliveryWithEmail(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;lines:{line_id:string;delivered_qty:number}[]}){
+export async function listDeliveryCarryover(dispatchId:string){
+  const {supabase}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
+  const {data,error}=await supabase.rpc("list_delivery_carryover_v1",{p_dispatch_id:dispatchId});
+  if(error){if(error.code==="PGRST202")return {};throw new Error(error.message);}
+  return Object.fromEntries((data||[]).map((row:{line_id:string;available:number|string})=>[row.line_id,Number(row.available)]));
+}
+
+export async function registerDeliveryWithEmail(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;carryoverReason?:string;lines:{line_id:string;delivered_qty:number}[]}){
   // The delivery RPC checks route assignment; Gerencia has no cross-route exception.
   const {supabase,user,profile}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
   const email=String(input.recipientEmail||"").trim().toLowerCase();
@@ -92,7 +99,11 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
 
   if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.delivered_qty)||l.delivered_qty<0))throw new Error("Entrega únicamente unidades comerciales completas, sin decimales.");
   // El cierre físico es la operación principal. Si esto falla, no se continúa.
-  const {data:status,error}=await supabase.rpc("register_dispatch_delivery_v2",{p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null});
+  const args={p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null};
+  const reason=input.carryoverReason?.trim();
+  const {data:status,error}=reason
+   ? await supabase.rpc("register_dispatch_delivery_carryover_v1",{...args,p_carryover_reason:reason})
+   : await supabase.rpc("register_dispatch_delivery_v2",args);
   if(error)throw new Error(error.message);
 
   // El saldo físico queda fuera de stock hasta la regularización transaccional.
