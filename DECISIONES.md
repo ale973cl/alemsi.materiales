@@ -8,3 +8,4 @@
 - 2026-12-09: Una ruta preparada no desaparece antes de salir: En entrega la muestra como Pendiente de salida a perfiles autorizados, con su responsable. La visibilidad no modifica permisos ni estado. En Preparación, las comunas provienen de las instalaciones disponibles bajo el filtro de campaña/cliente.
 - 2026-12-09: El perfil Gerencia puede registrar una guía solo si integra su ruta activa asignada; el rol de la cuenta y los permisos para otras rutas no se modifican.
 - 2026-12-09: El sobrante de una entrega parcial anterior en la misma ruta se puede usar en otra parada dentro de su autorización. Motivo y origen quedan solo en auditoría; la guía del cliente muestra lo entregado y no se genera una guía adicional.
+- 2026-12-09: «Guías en proceso» solo cuenta antes de salida. Al pasar a «En tránsito», la guía cuenta exclusivamente en esa otra etapa, tanto en Inicio como en el desglose.

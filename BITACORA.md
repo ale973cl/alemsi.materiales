@@ -1,5 +1,8 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-09 · Arauco · work/entregas-contadores-exclusivos
+- Caso observado: 10 guías en tránsito y ninguna antes de salida; el contador anterior las agrupaba. Se separan ambas etapas en Inicio y seguimiento sin alterar guías ni saldos. Incluye regresión de paso preparación → tránsito → entregada.
+
 ## 2026-12-09 · Arauco · work/entregas-sobrante-ruta
 - Formulario con ajuste opcional, saldo confirmado por la base y justificación interna. El registro usa la firma y el flujo actual. Consume sobrantes de paradas anteriores dentro de la misma ruta, campaña y contrato, sin doble consumo ni movimiento nuevo de bodega.
 - Probado en PostgreSQL aislado: una parcial deja saldo, dos guías lo consumen una sola vez, exceso/usuario ajeno/sin motivo/presupuesto insuficiente se bloquean; motivo privado e inventario intacto.

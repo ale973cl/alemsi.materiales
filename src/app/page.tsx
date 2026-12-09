@@ -3,7 +3,7 @@ import {operationalView} from "@/lib/operational-view";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import OperationalApp from "@/components/OperationalApp";
-import {summarizeDeliveries,type HomeInsights} from "@/lib/home-insights";
+import {dispatchInProcessStatuses,dispatchInTransitStatus,summarizeDeliveries,type HomeInsights} from "@/lib/home-insights";
 import {buildBudgetReport,type BudgetReport} from "@/lib/material-budget-report";
 
 const MATERIAL_CATALOG_VIEWS=["material_master_catalog"] as const;
@@ -101,7 +101,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
 
  let budgetReport:BudgetReport|null=null;
  let homeInsights:HomeInsights={deliveries:null,budgets:null};
- let summary:Record<"clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"financePending"|"emailPending",number|null>={clients:0,installations:0,materials:0,openCampaigns:0,pendingSurveys:0,openPOs:0,partialReceipts:0,openDispatches:0,financePending:0,emailPending:0};
+ let summary:Record<"clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"inTransitDispatches"|"financePending"|"emailPending",number|null>={clients:0,installations:0,materials:0,openCampaigns:0,pendingSurveys:0,openPOs:0,partialReceipts:0,openDispatches:0,inTransitDispatches:0,financePending:0,emailPending:0};
  let campaigns:any[]=[];
  let activeCampaigns:any[]=[];
  let consolidatedSurveys:any[]=[];
@@ -119,9 +119,9 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
    count(supabase,"clients",["active","true"]),count(supabase,"installations",["active","true"]),count(supabase,"materials",["active","true"]),
    count(supabase,"campaigns",["status","Abierta"]),count(supabase,"campaign_installations",["status","Pendiente"]),
    count(supabase,"purchase_orders",["status","Emitida"]),count(supabase,"receipts",["status","Parcial"]),
-   countStatuses(supabase,"dispatches",["Borrador","Pendiente","En preparación","Listo para despacho","En tránsito"]),count(supabase,"finance_movements",["status","Pendiente"]),count(supabase,"email_queue",["status","Pendiente"])
+   countStatuses(supabase,"dispatches",dispatchInProcessStatuses),count(supabase,"dispatches",["status",dispatchInTransitStatus]),count(supabase,"finance_movements",["status","Pendiente"]),count(supabase,"email_queue",["status","Pendiente"])
   ]);
-  summary={clients:values[0],installations:values[1],materials:values[2],openCampaigns:values[3],pendingSurveys:values[4],openPOs:values[5],partialReceipts:values[6],openDispatches:values[7],financePending:values[8],emailPending:values[9]};
+  summary={clients:values[0],installations:values[1],materials:values[2],openCampaigns:values[3],pendingSurveys:values[4],openPOs:values[5],partialReceipts:values[6],openDispatches:values[7],inTransitDispatches:values[8],financePending:values[9],emailPending:values[10]};
   const [contractResult,campaignResult,deliveriesResult]=await Promise.all([
    supabase.from("contracts").select("id,name,net_budget,clients(id,legal_name)").eq("active",true).limit(500),
    supabase.from("campaigns").select("id,label").limit(1000),

@@ -3,7 +3,7 @@ import {useRouter} from "next/navigation";
 
 import {useEffect,useState} from "react";
 import {sumMaterialBudgets,type GroupKey,type HomeInsights} from "@/lib/home-insights";
-type SummaryKey="clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"financePending"|"emailPending";
+type SummaryKey="clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"inTransitDispatches"|"financePending"|"emailPending";
 type Summary=Record<SummaryKey,number|null>;
 type Metric={key:SummaryKey;title:string;hint:string;destination:string};
 const workload:Metric[]=[
@@ -11,7 +11,8 @@ const workload:Metric[]=[
  {key:"pendingSurveys",title:"Levantamientos pendientes",hint:"Instalaciones por levantar",destination:"levantamientos"},
  {key:"openPOs",title:"Órdenes emitidas",hint:"OC con estado Emitida",destination:"compras"},
  {key:"partialReceipts",title:"Recepciones parciales",hint:"Recepción incompleta",destination:"recepcion"},
- {key:"openDispatches",title:"Guías en proceso",hint:"Preparación y tránsito",destination:"entregas"},
+ {key:"openDispatches",title:"Guías en proceso",hint:"Pendientes de salida",destination:"entregas"},
+ {key:"inTransitDispatches",title:"Guías en tránsito",hint:"En ruta, sin entrega registrada",destination:"entregas"},
  {key:"emailPending",title:"Correos pendientes",hint:"Mensajes en cola",destination:"clientes"},
 ];
 const catalog:Metric[]=[
@@ -54,7 +55,7 @@ export default function OperationsHome({summary,insights,navigate}:{summary:Summ
 
    {insights.deliveries===null?<p role="status">Sin datos de entregas.</p>:<>
     <div className="operationsGroupControl"><label htmlFor="operations-group">Agrupar por</label><select id="operations-group" value={group} onChange={e=>setGroup(e.target.value as GroupKey)}><option value="client">Cliente</option><option value="campaign">Campaña</option><option value="period">Mes de movimiento</option></select><button type="button" onClick={()=>navigate("entregas")}>Abrir entregas →</button></div>
-    <div className="operationsGroupRows">{rows.length===0?<p>Sin guías registradas.</p>:rows.map(row=><div className="operationsGroupRow" key={row.id}><div className="operationsGroupName"><b>{row.label}</b><span>{row.total} guía(s) · {row.delivered} conformes · {row.inProgress} en proceso · {row.incident} con incidencias</span></div><div className="operationsSegments" role="img" aria-label={row.label+": "+row.delivered+" conformes, "+row.inProgress+" en proceso, "+row.incident+" con incidencias"}>{row.delivered>0&&<span className="segmentsDone" style={{width:row.delivered/row.total*100+"%"}}/>}{row.inProgress>0&&<span className="segmentsPending" style={{width:row.inProgress/row.total*100+"%"}}/>}{row.incident>0&&<span className="segmentsIncident" style={{width:row.incident/row.total*100+"%"}}/>}</div></div>)}</div>
+    <div className="operationsGroupRows">{rows.length===0?<p>Sin guías registradas.</p>:rows.map(row=><div className="operationsGroupRow" key={row.id}><div className="operationsGroupName"><b>{row.label}</b><span>{row.total} guía(s) · {row.delivered} conformes · {row.inProgress} en proceso · {row.inTransit} en tránsito · {row.incident} con incidencias</span></div><div className="operationsSegments" role="img" aria-label={row.label+": "+row.delivered+" conformes, "+row.inProgress+" en proceso, "+row.inTransit+" en tránsito, "+row.incident+" con incidencias"}>{row.delivered>0&&<span className="segmentsDone" style={{width:row.delivered/row.total*100+"%"}}/>}{row.inProgress>0&&<span className="segmentsPending" style={{width:row.inProgress/row.total*100+"%"}}/>}{row.inTransit>0&&<span className="segmentsTransit" style={{width:row.inTransit/row.total*100+"%"}}/>}{row.incident>0&&<span className="segmentsIncident" style={{width:row.incident/row.total*100+"%"}}/>}</div></div>)}</div>
    </>}
   </section>
   <section className="operationsTracking" aria-labelledby="operations-budgets-title">

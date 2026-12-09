@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Contadores disjuntos de Entregas — 2026-12-09
+- Inicio separa las guías antes de salida de las que están en tránsito. Mismo criterio para indicadores y seguimiento agrupado; sin escrituras ni cambios de permisos.
+
 ## Sobrante de ruta — 2026-12-09
 - Candidato: completar una guía con sobrante real de una parada anterior de la misma ruta, campaña y contrato. Límite de instalación vigente, sin nueva guía y sin cambiar stock de bodega. Origen y motivo solo en auditoría. Migración en revisión; no aplicada a la base compartida.
 
