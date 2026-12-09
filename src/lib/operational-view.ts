@@ -2,9 +2,10 @@ export const operationalTitles:Record<string,string>={inicio:"Inicio",clientes:"
 export function operationalView(value:unknown){return typeof value==="string"&&Object.prototype.hasOwnProperty.call(operationalTitles,value)?value:"inicio";}
 
 // A primary module can be re-entered without a new server view.
+const operationalRootViews=new Set(["inicio","campañas","consolidado","inventario","entregas","finanzas","clientes"]);
 export function operationalModuleReentry(current:string,next:string,href:string):URL|null{
- if(current!==next||(next!=="clientes"&&next!=="finanzas"))return null;
+ if(current!==next||!operationalRootViews.has(next))return null;
  const url=new URL(href);
- for(const key of ["campana","cliente","instalacion"])url.searchParams.delete(key);
+ for(const key of ["campana","cliente","instalacion","toma"])url.searchParams.delete(key);
  return url;
 }

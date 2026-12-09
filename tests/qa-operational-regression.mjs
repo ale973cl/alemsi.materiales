@@ -5,16 +5,16 @@ import {operationalModuleReentry,operationalTitles,operationalView} from "../src
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const app=read("src/components/OperationalApp.tsx"),page=read("src/app/page.tsx"),dispatch=read("src/components/modules/DispatchDeliveryModule.tsx"),supply=read("src/components/modules/ConsolidatedSupplyModule.tsx");
 const views=Object.keys(operationalTitles);
-test("volver a pulsar Administración o Finanzas reinicia su detalle sin afectar Recepción",()=>{
- for(const view of ["finanzas","clientes"]){
-  const r=operationalModuleReentry(view,view,"https://example.test/?vista="+view+"&campana=c&instalacion=i&cliente=x&prueba=1");
-  assert.equal(r.search,"?vista="+view+"&prueba=1");
+test("volver a pulsar un módulo principal reinicia su detalle sin afectar Recepción",()=>{
+ for(const view of ["inicio","campañas","consolidado","inventario","entregas","finanzas","clientes"]){
+  const r=operationalModuleReentry(view,view,"https://example.test/?vista="+view+"&campana=c&instalacion=i&cliente=x&toma=1&prueba=1");
+  assert.deepEqual([...r.searchParams],[["vista",view],["prueba","1"]]);
  }
  assert.equal(operationalModuleReentry("finanzas","clientes","https://example.test"),null);
  assert.equal(operationalModuleReentry("recepcion","recepcion","https://example.test/?oc=x"),null);
  assert.match(app,/setModuleReset\(value=>value\+1\)/);
- assert.match(app,/<MastersModule key=\{moduleReset\}/);
- assert.match(app,/<CampaignFinanceModule key=\{moduleReset\}/);
+ assert.match(app,/<Fragment key=\{moduleReset\}/);
+ assert.match(app,/router\.replace\(root\.pathname\+root\.search\+root\.hash/);
 });
 test("navegación sincroniza vista y datos del servidor",()=>{assert.match(app,/const tab=operationalView\(initialTab\)/);assert.doesNotMatch(app,/\[tab,setTab\]/);assert.match(page,/OperationalApp key=\{view\} initialTab=\{view\}/);for(const v of views)assert.ok(app.includes('tab==="'+v+'"'));});
 for(const invalid of [undefined,null,"","constructor","__proto__","otra",[],{},15])test("vista inválida "+String(invalid)+" cae en Inicio",()=>assert.equal(operationalView(invalid),"inicio"));
