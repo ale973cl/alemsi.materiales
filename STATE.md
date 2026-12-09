@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Seguimiento de rutas — 2026-12-09
+- Rama candidata `work/entregas-seguimiento-rutas` sobre `984750d`. Una ruta preparada entra en la pestaña En entrega con el estado visual Pendiente de salida y su responsable. El permiso para iniciarla no cambia. Preparación filtra sus comunas por el contexto seleccionado. Sin cambios de base ni producción.
+
 ## Cotejo y retorno de recepción — 2026-12-09
 - Rama candidata `work/recepcion-cotejo-y-retorno` basada en `3eebe48`, conserva la separación de guía histórica y la consulta de campaña/sede. Bloquea la pantalla de faltantes mientras el documento sea incompatible, incompleto o ya registrado en el historial cargado. Recepción contra OC vuelve a pendientes; el botón Recepción reinicia su vista en un clic. No se modifican órdenes, inventario, ponderado ni producción.
 - Pendiente: validar en sesión real; la restricción de una factura por OC y el histórico explícito de costos en Kardex no cambian en este paso.

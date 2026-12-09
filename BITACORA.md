@@ -1,5 +1,12 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-09 · Arauco · work/entregas-seguimiento-rutas
+- Objetivo: mostrar al supervisor la ruta preparada aunque la entregue otra persona; conservar comunas según la campaña en Preparación.
+- Hecho: tras marcar preparada, En entrega muestra Pendiente de salida con el responsable. Solo quien entrega conserva Iniciar ruta; la operación no cambia por visualizar. Preparación deriva comunas del contexto filtrado sin encerrar el selector al primer filtro de comuna.
+- Archivos: DispatchDeliveryModule, DeliveryRoutesModule y qa-dispatch-mobile.
+- Probado: ruta de diez paradas y responsable cotejados en la base sin cambios; pruebas del contrato de vistas y del filtro contextual. Pendiente: confirmar ambas vistas con sesión real.
+- Nota para Claude: el consolidado de preparación y la hoja de ruta aún no se unifican; no confundir visibilidad de una ruta con iniciar el despacho.
+
 ## 2026-12-09 · Arauco · work/recepcion-cotejo-y-retorno
 - Objetivo: evitar decisiones de faltantes con un documento que no corresponde y volver a OC pendientes en un clic.
 - Hecho: cotejo detiene el formulario si el RUT no corresponde o el folio ya aparece registrado para el mismo emisor y tipo; el guardado existente sigue siendo la protección final. Al confirmar con OC o pulsar Recepción se muestra la lista de pendientes. El ingreso existente conserva la asociación OC/campaña. El campo de días permite borrar el cero.
