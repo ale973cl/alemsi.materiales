@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {validateReceiptDraft} from '../src/lib/receipt-validation.ts';
 import {receiptTransactionsEnabled,receiptConfirmationStatus} from '../src/lib/receipt-transactions.ts';
-import {detectReceiptMime,inspectReceiptFile,MAX_RECEIPT_FILE_BYTES} from '../src/lib/receipt-file.ts';
+import {detectReceiptMime,inspectReceiptFile,MAX_RECEIPT_FILE_BYTES,prepareReceiptUpload,readReceiptAnalysisResponse} from '../src/lib/receipt-file.ts';
 const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const line={material_id:id(10),received_qty:2,actual_unit_net:100};
 const draft={documentType:'Factura',folio:'123',date:'2026-11-17',net:200,vat:38,total:238,lines:[line],withOrder:false,reason:'Compra urgente'};
@@ -184,7 +184,7 @@ test('archivo real: PDF con MIME vacío/binario se acepta, HTML renombrado se re
  assert.equal(detectReceiptMime(Uint8Array.from([0,1,2,3,4,5])),null);
  await assert.rejects(inspectReceiptFile(new Blob(['<html>no es PDF</html>'],{type:'application/pdf'})),/contenido no corresponde/i);
  await assert.rejects(inspectReceiptFile(new Blob([],{type:'application/pdf'})),/vacío/i);
- await assert.rejects(inspectReceiptFile(new Blob([new Uint8Array(MAX_RECEIPT_FILE_BYTES+1)],{type:'application/pdf'})),/8 MB/);
+ await assert.rejects(inspectReceiptFile(new Blob([new Uint8Array(MAX_RECEIPT_FILE_BYTES+1)],{type:'application/pdf'})),/4 MB/);
 });
 
 test('V3 se habilita solo en Preview con identidad de Supabase de pruebas',()=>{
@@ -209,4 +209,33 @@ test('cotejo previo distingue RUT ajeno, documento duplicado y folio nuevo',asyn
  assert.equal(receiptDocumentCheck('79.722.860-5','797228605','Factura','900004',known),null);
  assert.equal(receiptDocumentCheck('','78519120K','Factura','900004',known),'missing-issuer');
  assert.equal(receiptDocumentCheck('78519120K','78519120K','Factura','',known),'missing-folio');
+});
+
+test('carga móvil: conserva el PDF con firma válida y respeta el presupuesto multipart',async()=>{
+ const bytes=new Uint8Array(MAX_RECEIPT_FILE_BYTES);
+ bytes.set(Buffer.from('%PDF-1.4\n'));
+ const input=new File([bytes],'factura.pdf',{type:'application/octet-stream'});
+ const ready=await prepareReceiptUpload(input,()=>assert.fail('un PDF no se convierte'));
+ assert.equal(ready.mime,'application/pdf');assert.equal(ready.optimized,false);assert.equal(ready.file.size,input.size);
+ const form=new FormData();form.set('receipt_id',id(900)); form.set('file',ready.file);
+ assert.ok((await new Response(form).arrayBuffer()).byteLength<4_500_000);
+ await assert.rejects(prepareReceiptUpload(new File([bytes,'x'],'exceso.pdf')),/PDF supera 4 MB/);
+});
+test('carga móvil optimiza fotos grandes y HEIC decodificable, y no envía formatos rechazados',async()=>{
+ const jpeg=Uint8Array.from([255,216,255,224,0,16]);
+ const jpegSmall=new File([jpeg],'camera.jpg',{type:'image/jpeg'});
+ assert.equal((await prepareReceiptUpload(jpegSmall,()=>assert.fail('foto pequeña no debe perder calidad'))).optimized,false);
+ const big=new File([jpeg,new Uint8Array(MAX_RECEIPT_FILE_BYTES)],'camera.JPG',{type:'image/jpeg'});
+ const ready=await prepareReceiptUpload(big,async()=>jpegSmall);
+ assert.equal(ready.file.name,'camera-optimizada.jpg');assert.equal(ready.mime,'image/jpeg');assert.equal(ready.optimized,true);
+ const heic=new File([Uint8Array.from([0,0,0,24]),Buffer.from('ftypheic000000000000')],'camera.HEIC',{type:'image/heic'});
+ assert.equal((await prepareReceiptUpload(heic,async()=>jpegSmall)).optimized,true);
+ await assert.rejects(prepareReceiptUpload(new File(['<html>'],'falso.jpg'),()=>assert.fail('no decodificar contenido desconocido')),/No se pudo abrir esta foto/);
+ await assert.rejects(prepareReceiptUpload(heic,async()=>{throw Error('HEIC no disponible')}),/HEIC no disponible/);
+});
+test('errores de lectura: 413 y respuesta no JSON muestran mensajes útiles',async()=>{
+ await assert.rejects(readReceiptAnalysisResponse(new Response('<html>413</html>',{status:413})),/límite de carga/i);
+ await assert.rejects(readReceiptAnalysisResponse(new Response('<html>502</html>',{status:502})),/ingreso manual/i);
+ await assert.rejects(readReceiptAnalysisResponse(Response.json({error:'Servicio de lectura temporalmente limitado'},{status:429})),/temporalmente limitado/i);
+ assert.deepEqual(await readReceiptAnalysisResponse(Response.json({extracted:{lines:[]},ok:true})),{extracted:{lines:[]},ok:true});
 });

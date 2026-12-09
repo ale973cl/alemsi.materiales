@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Recepción móvil · 2026-12-09
+- JPG/PNG/WebP que superan el límite se preparan como JPEG antes de enviarlas; HEIC/HEIF solo se convierte si el navegador la puede leer. PDF se conserva sin modificar, hasta 4 MB. No cambia el guardado de inventario, el modelo de permisos ni la base. Pendiente: prueba física en iPhone/Android y guardado de una recepción en QA.
+
 ## RUT receptor en Recepción — 2026-12-09
 - Una factura solo ingresa si su RUT receptor pertenece a un centro registrado. El servidor y la base validan el guardado con o sin OC. No divide bodega ni reclasifica históricos. Migración no aplicada en base compartida.
 

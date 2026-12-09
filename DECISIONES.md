@@ -16,3 +16,4 @@
 
 - 2026-12-09: Activación gradual del RUT receptor. Las versiones que aún no capturan el dato no se bloquean; el corte global requiere que el formulario activo lo incluya y que estén cargados los centros permitidos.
 - 2026-12-09: El maestro de centros no es requisito de puesta en marcha: con cero centros se acepta un RUT receptor válido. Con uno o más, se exige coincidencia con el maestro.
+- 2026-12-09: Recepción admite hasta 4 MB por documento antes del envío multipart. Una foto grande puede guardarse como copia optimizada, identificada como tal en la pantalla; los PDF no se modifican. Si el formato no se puede abrir, se ofrece JPG/PDF o el ingreso manual.

@@ -1,5 +1,8 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-09 · Arauco · work/recepcion-foto-movil
+- Corrige exceso de tamaño en captura móvil y da salida clara a 413/errores no JSON. Mismo archivo preparado para OCR y respaldo con/sin OC, sin modificar PDFs válidos. Pruebas focalizadas: PDF intacto, presupuesto multipart, JPG, HEIC decodificable, errores; tipado sin errores. Pendiente: recorrido móvil y confirmación en QA. No se modificó producción ni la base.
+
 ## 2026-12-09 · Arauco · Recepción sin centros configurados
 - Activada la regla inicial: el maestro vacío acepta un receptor válido; al agregar el primer centro se exige coincidencia. Probado con/sin OC y sin afectar la versión anterior ni datos históricos.
 
