@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Permiso de registro de entrega — 2026-12-09
+- El perfil Gerencia puede registrar una guía de su propia ruta activa; no se cambia el rol de Luis ni se otorga acceso a rutas ajenas. La acción y el RPC deben desplegarse juntos. Migración sin aplicar a la base que usa producción. Pendiente: guardado autenticado y PDF con la migración activa en un entorno de prueba.
+
 ## Seguimiento de rutas — 2026-12-09
 - Rama candidata `work/entregas-seguimiento-rutas` sobre `984750d`. Una ruta preparada entra en la pestaña En entrega con el estado visual Pendiente de salida y su responsable. El permiso para iniciarla no cambia. Preparación filtra sus comunas por el contexto seleccionado. Sin cambios de base ni producción.
 

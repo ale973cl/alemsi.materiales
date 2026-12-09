@@ -85,7 +85,8 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
 }
 
 export async function registerDeliveryWithEmail(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;lines:{line_id:string;delivered_qty:number}[]}){
-  const {supabase,user,profile}=await ctx(["Admin Total","Admin","Bodega","Supervisora"]);
+  // The delivery RPC checks route assignment; Gerencia has no cross-route exception.
+  const {supabase,user,profile}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
   const email=String(input.recipientEmail||"").trim().toLowerCase();
   if(!email||!email.includes("@"))throw new Error("Ingresa el correo de la persona que recibe");
 

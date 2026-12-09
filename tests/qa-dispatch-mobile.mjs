@@ -21,3 +21,21 @@ test("Preparación ofrece comunas del contexto filtrado y no de toda la base",()
  assert.match(ui,/scopedSuggestions=suggestions.filter\(s=>matchesDispatchContext\(suggestionContext\(s\),prepContextTags,searchQuery\)\)/);
  assert.match(ui,/communeOptions=isPreparation\?communesOf\(scopedSuggestions.flatMap/);
 });
+
+test("Gerencia puede confirmar desde el formulario sin quedar bloqueada por la acción",()=>{
+ const actions=read("src/app/dispatch-actions.ts");
+ const start=actions.indexOf("export async function registerDeliveryWithEmail");
+ const end=actions.indexOf("export async function createComplementaryDispatch",start);
+ const registration=actions.slice(start,end);
+ assert.match(registration,/ctx\(\["Admin Total","Admin","Bodega","Supervisora","Gerencia"\]\)/);
+ assert.match(registration,/supabase\.rpc\("register_dispatch_delivery_v2"/);
+ assert.doesNotMatch(actions.slice(end),/ctx\(\[[^\]]*"Gerencia"/);
+});
+test("Gerencia no puede registrar guías fuera de su ruta activa",()=>{
+ const sql=read("supabase/migrations/20261209162000_allow_assigned_gerencia_delivery.sql");
+ assert.match(sql,/where id=u and active/);
+ assert.match(sql,/v_role not in \('Admin Total','Admin','Bodega','Supervisora','Gerencia'\)/);
+ assert.match(sql,/x\.dispatch_id=p_dispatch_id and r\.status in \('En tránsito','Parcialmente entregada'\) and \(r\.delivery_assignee_id=u or v_role in \('Admin Total','Admin','Bodega'\)\)/);
+ assert.match(sql,/v_d\.status<>'En tránsito'/);
+ assert.match(sql,/v_qty>v_required/);
+});

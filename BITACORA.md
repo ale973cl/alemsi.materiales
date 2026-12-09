@@ -1,5 +1,13 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-09 · Arauco · work/entregas-permiso-asignado
+- Objetivo: alinear el permiso de registro con la asignación de la ruta.
+- Hecho: habilitar Gerencia en la acción de registro y en el RPC; permanece la validación de asignación de cada guía. No se altera el rol personal ni el flujo de stock.
+- Archivos: dispatch-actions, migración SQL, qa-dispatch-mobile, STATE y DECISIONES.
+- Probado: en PostgreSQL de prueba, el asignado registra con firma y auditoría; otro usuario, ruta no iniciada, perfil inactivo, excedente y doble confirmación no escriben otra entrega.
+- Pendiente: validación autenticada del guardado y del PDF; no aplicar a producción sin autorización.
+- Nota para Claude: el proyecto QA existente no tiene el esquema de rutas ni el RPC. Los códigos de operario son otro alcance.
+
 ## 2026-12-09 · Arauco · work/entregas-seguimiento-rutas
 - Objetivo: mostrar al supervisor la ruta preparada aunque la entregue otra persona; conservar comunas según la campaña en Preparación.
 - Hecho: tras marcar preparada, En entrega muestra Pendiente de salida con el responsable. Solo quien entrega conserva Iniciar ruta; la operación no cambia por visualizar. Preparación deriva comunas del contexto filtrado sin encerrar el selector al primer filtro de comuna.
