@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Regreso al inicio del módulo — 2026-12-09
+- Pulsar de nuevo Administración o Finanzas cierra el detalle local, limpia el contexto del enlace y vuelve al inicio del módulo. Recepción mantiene el retorno en un clic. Sin cambios en datos, roles ni producción.
+
 ## Indicador contextual — 2026-12-09
 - Inicio cuenta levantamientos pendientes solo en campañas abiertas no directas. Oculta ese indicador y el gráfico si no hay trabajo pendiente. Una sola campaña abre su levantamiento directamente. Se retira solo el contador de correos de Inicio.
 

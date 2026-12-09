@@ -1,5 +1,8 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-09 · Arauco · work/navegacion-regreso-modulo
+- Corregido el clic repetido de Administración y Finanzas: se limpia la sede/campaña/cliente de la URL y se reinicia la vista del módulo. Regresión cubre ambos sin tocar la acción de Recepción.
+
 ## 2026-12-09 · Arauco · work/inicio-levantamiento-contextual
 - Las tres campañas abiertas actuales son directas. Inicio ya no muestra levantamientos sin tareas, ni un acceso genérico fuera de campaña. El botón abre la ficha de levantamiento o el listado de campañas si corresponde. Se retira el contador de correo de Inicio sin tocar el envío.
 - Sin cambios de datos, permisos o producción.

@@ -1,5 +1,5 @@
 "use client";
-import {operationalTitles,operationalView} from "@/lib/operational-view";
+import {operationalModuleReentry,operationalTitles,operationalView} from "@/lib/operational-view";
 import OperationalBoundary from "@/components/OperationalBoundary";
 import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
 import {isMonthlyPlan,isDirectPlan,campaignPlan} from "@/lib/campaign-plan";
@@ -58,7 +58,8 @@ export default function OperationalApp({initialTab,supplyScope,profile,summary,h
  const [selectedSurveyInstallationId,setSelectedSurveyInstallationId]=useState("");
  useEffect(()=>{const sync=()=>{const params=new URLSearchParams(window.location.search);setSelectedCampaignId(params.get("campana")||"");setSelectedSurveyInstallationId(params.get("instalacion")||"")};sync();window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync)},[initialTab]);
  const [receiptReset,setReceiptReset]=useState(0);
- const navigate=(next:string)=>{setMobileMenuOpen(false);if(!allowed.includes(next))return;if(next===tab){if(next==="recepcion"){const url=new URL(window.location.href);if(url.searchParams.has("oc")){url.searchParams.delete("oc");window.history.replaceState(window.history.state,"",url);}setReceiptReset(value=>value+1);}return;}const url=next==="inicio"?"/":`/?vista=${encodeURIComponent(next)}`;startTransition(()=>router.push(url,{scroll:true}))};
+ const [moduleReset,setModuleReset]=useState(0);
+ const navigate=(next:string)=>{setMobileMenuOpen(false);if(!allowed.includes(next))return;if(next===tab){const root=operationalModuleReentry(tab,next,window.location.href);if(root){if(root.href!==window.location.href)window.history.replaceState(window.history.state,"",root);setModuleReset(value=>value+1);window.scrollTo({top:0,behavior:"instant"});return;}if(next==="recepcion"){const url=new URL(window.location.href);if(url.searchParams.has("oc")){url.searchParams.delete("oc");window.history.replaceState(window.history.state,"",url);}setReceiptReset(value=>value+1);}return;}const url=next==="inicio"?"/":`/?vista=${encodeURIComponent(next)}`;startTransition(()=>router.push(url,{scroll:true}))};
  const openSurveyScreen=(campaignId:string,installationId="")=>{const q=new URLSearchParams({vista:"levantamientos"});if(campaignId)q.set("campana",campaignId);if(installationId)q.set("instalacion",installationId);if(tab==="levantamientos"){setSelectedCampaignId(campaignId);setSelectedSurveyInstallationId(installationId);window.history.pushState({view:"levantamientos",campaignId,installationId},"",`/?${q.toString()}`);window.scrollTo({top:0,behavior:"instant"});return}startTransition(()=>router.push(`/?${q.toString()}`,{scroll:true}))};
  const parent=parentOf(tab);
  const canManageMaterials=["Admin Total","Gerencia","Admin"].includes(profile.role);
@@ -76,7 +77,7 @@ export default function OperationalApp({initialTab,supplyScope,profile,summary,h
    {currentLinks.length>0&&<nav className="simpleSubnav" aria-label="Vistas de trabajo">{currentLinks.map(([id,name])=><button key={id} type="button" className={tab===id?"active":""} onClick={()=>navigate(id)}>{name}</button>)}</nav>}
    <OperationalBoundary key={tab} view={navTitle}>
    {tab==="inicio"&&<><InventoryCountTasks role={profile.role} userId={profile.id} home onOpen={()=>startTransition(()=>router.push("/?vista=inventario&toma=1"))}/><OperationsHome summary={summary} insights={homeInsights} navigate={navigate} openSurveyCampaign={openSurveyScreen}/></>}
-   {tab==="clientes"&&<MastersModule role={profile.role} materials={masterMaterialCatalog} materialSourceCount={materialCatalogSourceCount} materialError={materialCatalogError} clients={masterClientInstallations} campaigns={campaigns} users={users} currentUserId={profile.id}/>}
+   {tab==="clientes"&&<MastersModule key={moduleReset} role={profile.role} materials={masterMaterialCatalog} materialSourceCount={materialCatalogSourceCount} materialError={materialCatalogError} clients={masterClientInstallations} campaigns={campaigns} users={users} currentUserId={profile.id}/>}
    {tab==="campañas"&&<CampaignsModule campaigns={campaigns} clients={clientInstallations} onOpenSurveys={(campaignId,installationId)=>openSurveyScreen(campaignId,installationId||"")}/>}
    {tab==="matriz"&&(canManageMaterials?<ClientInstallationsModule clients={clientInstallations} role={profile.role} planningOnly/>:<section className="panel"><h2>Acceso restringido</h2><p>La configuración de máximos requiere un perfil autorizado.</p></section>)}
    {tab==="levantamientos"&&<SurveyCampaignSelector campaigns={activeCampaigns} surveys={consolidatedSurveys} selectedCampaignId={selectedCampaignId} selectedInstallationId={selectedSurveyInstallationId} onOpen={(campaignId,installationId)=>openSurveyScreen(campaignId,installationId||"")} onBack={()=>openSurveyScreen(selectedCampaignId)} onNextNeed={()=>{if(selectedCampaignId&&selectedSurveyInstallationId)startTransition(()=>router.push(supplyNeedsHref(selectedCampaignId,selectedSurveyInstallationId),{scroll:true}))}}/>}
@@ -86,7 +87,7 @@ export default function OperationalApp({initialTab,supplyScope,profile,summary,h
    {tab==="compras"&&<ConsolidatedSupplyModule key="documents" surveys={consolidatedSurveys} initialView="documents" dedicated/>}
    {tab==="compraDirecta"&&<ConsolidatedSupplyModule key="direct" surveys={[]} initialView="new" dedicated/>}
    {tab==="recepcion"&&<ConnectedReceiptModule role={profile.role} resetRequest={receiptReset}/>}
-   {tab==="finanzas"&&(canViewFinance?<CampaignFinanceModule campaigns={campaigns} clients={clientInstallations}/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
+   {tab==="finanzas"&&(canViewFinance?<CampaignFinanceModule key={moduleReset} campaigns={campaigns} clients={clientInstallations}/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
    {tab==="vencimientos"&&(canViewFinance?<AcSupplierCredits/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
    {tab==="presupuesto"&&(canViewFinance?<MaterialBudgetModule report={budgetReport} standalone/>:<section className="panel"><h2>Acceso restringido</h2><p>El control presupuestario requiere un perfil autorizado.</p></section>)}
    {tab==="preparacion"&&<CampaignPendingModule surveys={consolidatedSurveys} dispatches={dispatches}/>}
