@@ -1,7 +1,7 @@
 # Bitácora — ALEMSI Materiales
 
 ## 2026-12-09 · Arauco · work/recepcion-rut-receptor
-- Distingue emisor y receptor en formulario, OCR y guardado. Vínculo de la factura con su centro comprador, sin particiones de inventario ni cambios en histórico.
+- Distingue emisor y receptor en formulario, OCR y guardado. Vínculo de la factura con su centro comprador, sin particiones de inventario ni cambios en histórico. Activación gradual: el Preview nuevo aplica la regla; los despliegues anteriores no se bloquean al no declarar el dato todavía.
 - Probado con las funciones canónicas de confirmación: receptor inválido no mueve stock con/sin OC; dos compradores autorizados comparten inventario y el reintento no duplica.
 
 ## 2026-12-09 · Arauco · work/administracion-centros-negocio

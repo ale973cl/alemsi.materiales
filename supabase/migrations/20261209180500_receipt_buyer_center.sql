@@ -1,4 +1,5 @@
--- Validate the purchaser without allocating or partitioning physical stock.
+-- Staged rollout: current Preview opts in with the recipient key; legacy clients can still receive.
+-- Do not enforce this on old deploys until their UI supports the recipient field.
 alter table public.receipts add column billing_recipient_rut text;
 alter table public.receipts add column purchasing_center_id uuid references public.business_centers(id) on delete restrict;
 
@@ -26,8 +27,7 @@ begin
    return new;
   end if;
  end if;
- if coalesce(new.document_type,'Factura')='Factura' then
-  if nullif(btrim(new.billing_recipient_rut),'') is null then raise exception 'Confirma el RUT receptor que figura en la factura.'; end if;
+ if coalesce(new.document_type,'Factura')='Factura' and new.billing_recipient_rut is not null then
   select c.id into center_id from public.business_centers c where c.rut=new.billing_recipient_rut for key share;
   if center_id is null then raise exception 'El RUT receptor de la factura no pertenece a un centro de negocio registrado.'; end if;
   new.purchasing_center_id:=center_id;
@@ -59,6 +59,10 @@ begin
  select role into v_role from public.user_profiles where id=v_user and active;
  if v_user is null or v_role is null or v_role not in ('Admin Total','Admin','Bodega','Finanzas','Gerencia') then raise exception 'No autorizado'; end if;
  if v_po is not null and v_role not in ('Admin Total','Admin','Bodega') then raise exception 'No autorizado para recepción contra OC'; end if;
+ if p_document ? 'billing_recipient_rut' and p_document->>'document_type'='Factura'
+  and nullif(btrim(p_document->>'billing_recipient_rut'),'') is null then
+  raise exception 'Confirma el RUT receptor que figura en la factura.';
+ end if;
  if jsonb_typeof(p_lines) is distinct from 'array' then raise exception 'Detalle inválido'; end if;
  if jsonb_array_length(p_lines) not between 1 and 500 then raise exception 'Detalle vacío o excesivo'; end if;
  if v_net is null or v_vat is null or v_total is null or least(v_net,v_vat,v_total)<0 or
