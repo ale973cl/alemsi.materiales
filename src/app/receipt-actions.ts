@@ -1,6 +1,7 @@
 "use server";
 import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
+import {verifyReceiptBuyer} from "@/lib/receipt-business-center";
 import {receiptConfirmationStatus} from "@/lib/receipt-transactions";
 import {isClosedPurchaseOrder,isCancelledPurchaseOrder} from "@/lib/purchase-order-balance";
 import {validateReceiptPayment} from "@/lib/receipt-method";
@@ -36,8 +37,9 @@ export async function registerPurchaseOrderReceipt(formData:FormData){
  const payment=validateReceiptPayment(documentDate,formData.get("payment_condition"),formData.get("payment_days"),formData.get("payment_due"));
  const supplierRut=String(formData.get("supplier_rut")||"").trim();
  if(!supplierRut)throw new Error("Confirma el RUT del emisor que figura en la factura antes de guardar.");
+ const billingRecipientRut=await verifyReceiptBuyer(supabase,documentType,formData.get("billing_recipient_rut"));
  const {data:confirmed,error:confirmedError}=await supabase.rpc("confirm_receipt_once_v3",{
-  p_document:{purchase_order_id:purchaseOrderId,supplier_rut:supplierRut,document_type:documentType,document_folio:documentFolio,document_date:documentDate,document_net:documentNet,vat_amount:documentVat,document_total:documentTotal,shipping_condition:shippingCondition,freight_net:shippingCondition==="Por pagar"?freightNet:0,observation,pending_resolution:pendingResolution,...payment},
+  p_document:{billing_recipient_rut:billingRecipientRut,purchase_order_id:purchaseOrderId,supplier_rut:supplierRut,document_type:documentType,document_folio:documentFolio,document_date:documentDate,document_net:documentNet,vat_amount:documentVat,document_total:documentTotal,shipping_condition:shippingCondition,freight_net:shippingCondition==="Por pagar"?freightNet:0,observation,pending_resolution:pendingResolution,...payment},
   p_lines:lines
  });
  if(confirmedError||!confirmed?.id)throw new Error(confirmedError?.message||"No se pudo confirmar recepción e inventario. La operación se ha revertido.");

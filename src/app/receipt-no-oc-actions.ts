@@ -1,6 +1,7 @@
 "use server";
 import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
+import {verifyReceiptBuyer} from "@/lib/receipt-business-center";
 import {receiptConfirmationStatus} from "@/lib/receipt-transactions";
 import {validateReceiptPayment} from "@/lib/receipt-method";
 import {validateReceiptDraft} from "@/lib/receipt-validation";
@@ -59,7 +60,8 @@ export async function registerReceiptWithoutOrder(formData:FormData){
  const invoiceRut=String(formData.get("supplier_rut")||"").trim();
  const cleanRut=(x:string)=>x.toUpperCase().replace(/[^0-9K]/g,"");
  if(!invoiceRut||cleanRut(invoiceRut)!==cleanRut(supplier.rut||""))throw new Error("RUT del emisor de factura distinto del proveedor seleccionado.");
- const {data:result,error}=await supabase.rpc("confirm_receipt_once_v3",{p_document:{supplier_id:supplierId,supplier_rut:invoiceRut,document_type:documentType,document_folio:folio,document_date:date,document_net:net,vat_amount:vat,document_total:total,no_oc_reason:reason,shipping_condition:shipping,freight_net:shipping==="Por pagar"?freight:0,observation:notes,...paymentData},p_lines:lines});
+ const billingRecipientRut=await verifyReceiptBuyer(supabase,documentType,formData.get("billing_recipient_rut"));
+ const {data:result,error}=await supabase.rpc("confirm_receipt_once_v3",{p_document:{billing_recipient_rut:billingRecipientRut,supplier_id:supplierId,supplier_rut:invoiceRut,document_type:documentType,document_folio:folio,document_date:date,document_net:net,vat_amount:vat,document_total:total,no_oc_reason:reason,shipping_condition:shipping,freight_net:shipping==="Por pagar"?freight:0,observation:notes,...paymentData},p_lines:lines});
  if(error||!result?.id)throw new Error(error?.message||"No se pudo confirmar compra sin OC ni ingresar inventario.");
  revalidatePath("/");return{ok:true as const,id:String(result.id),inventory_updated:true,status:String(result.status||"Confirmada sin OC")};
  }catch(error){

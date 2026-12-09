@@ -12,3 +12,4 @@
 - 2026-12-09: El indicador de levantamientos en Inicio es una acción, no un indicador permanente. Aparece solo si hay trabajo pendiente de una campaña abierta con levantamiento.
 - 2026-12-09: Volver a pulsar un botón del menú principal debe regresar al inicio de su módulo en un clic, sin conservar el detalle ni filtros de navegación.
 - 2026-12-09: El centro de negocio tiene su propio RUT de titular y se asocia al cliente por selección. El RUT del receptor identifica la compra; recibir en stock general no reparte automáticamente las facturas ni el IVA entre clientes.
+- 2026-12-09: Una factura solo ingresa a bodega común si el RUT receptor corresponde a un centro registrado. El emisor sigue validándose aparte contra el proveedor.

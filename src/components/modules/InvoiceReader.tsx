@@ -4,7 +4,7 @@ import {invoiceUnitNet} from "@/lib/invoice-reconciliation";
 import {inspectReceiptFile,type ReceiptMime} from "@/lib/receipt-file";
 
 export type ExtractedInvoice={
- supplier_name?:string|null;supplier_rut?:string|null;document_type?:string|null;folio?:string|null;date?:string|null;
+ supplier_name?:string|null;supplier_rut?:string|null;recipient_rut?:string|null;document_type?:string|null;folio?:string|null;date?:string|null;
  net?:number|null;vat?:number|null;total?:number|null;payment_condition?:string|null;payment_days?:number|null;
  lines?:{description:string;supplier_code?:string|null;quantity?:number|null;unit?:string|null;unit_net?:number|null;line_net?:number|null}[];
  warnings?:string[];

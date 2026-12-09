@@ -3,6 +3,7 @@ import {useEffect,useMemo,useState} from "react";
 import InvoiceReader,{type ExtractedInvoice} from "./InvoiceReader";
 import ReceiptMethodChoice from "./ReceiptMethodChoice";
 import ReceiptPaymentFields from "./ReceiptPaymentFields";
+import {normalizeBusinessCenterRut} from "@/lib/business-centers";
 import {paymentDueDate,type ReceiptMethod} from "@/lib/receipt-method";
 import {invoiceUnitNet,matchInvoiceLine} from "@/lib/invoice-reconciliation";
 import {createSupplierForReceipt,registerReceiptWithoutOrder} from "@/app/receipt-no-oc-actions";
@@ -15,6 +16,7 @@ const normalizeRut=(s:string)=>s.toUpperCase().replace(/[^0-9K]/g,"");
 export default function ReceiptNoOcPanel({suppliers,materials,onDone,role,receiptConfirmation}:{suppliers:Supplier[];materials:Material[];onDone:()=>Promise<void>;role:string;receiptConfirmation:{enabled:boolean;reason:string}}){
  const [localSuppliers,setLocalSuppliers]=useState<Supplier[]>(suppliers),[addingSupplier,setAddingSupplier]=useState(false),[supplierName,setSupplierName]=useState(""),[supplierRut,setSupplierRut]=useState(""),[supplierSaving,setSupplierSaving]=useState(false);
  useEffect(()=>setLocalSuppliers(suppliers),[suppliers]);
+ const [billingRecipientRut,setBillingRecipientRut]=useState("");
  const [supplierId,setSupplierId]=useState(""),[invoiceRut,setInvoiceRut]=useState(""),[type,setType]=useState("Factura"),[folio,setFolio]=useState(""),[date,setDate]=useState(""),[net,setNet]=useState(0),[vat,setVat]=useState(0),[total,setTotal]=useState(0);
  const [reason,setReason]=useState(""),[shipping,setShipping]=useState("Incluido"),[freight,setFreight]=useState(0),[notes,setNotes]=useState("");
  const [method,setMethod]=useState<ReceiptMethod>(""),[readReady,setReadReady]=useState(false);
@@ -23,6 +25,7 @@ export default function ReceiptNoOcPanel({suppliers,materials,onDone,role,receip
  const supplier=localSuppliers.find(s=>s.id===supplierId);
  const linesNet=useMemo(()=>lines.reduce((sum,l)=>sum+Math.max(0,l.received_qty)*Math.max(0,l.actual_unit_net),0),[lines]);
  const onExtract=(v:ExtractedInvoice)=>{setReadReady(true);
+  setBillingRecipientRut(v.recipient_rut||"");
   if(v.supplier_rut){setInvoiceRut(v.supplier_rut);const match=localSuppliers.find(s=>normalizeRut(s.rut||"")===normalizeRut(v.supplier_rut||""));if(match)setSupplierId(match.id)}
   if(v.document_type&&["Factura","Boleta","Guía de despacho","Otro"].includes(v.document_type))setType(v.document_type);
   if(v.folio)setFolio(v.folio);
@@ -50,12 +53,13 @@ export default function ReceiptNoOcPanel({suppliers,materials,onDone,role,receip
   setStatus("");
   if(!method||(method==="gemini"&&!readReady))return;
   if(!receiptConfirmation.enabled){setStatus(receiptConfirmation.reason);return}
+  if(type==="Factura"&&!normalizeBusinessCenterRut(billingRecipientRut)){setStatus("Confirma el RUT receptor de la factura.");return;}
   if(!supplierId){setStatus("Selecciona un proveedor. Si falta, regístralo primero en el Maestro de Proveedores.");return}
   if(!invoiceRut.trim()||normalizeRut(invoiceRut)!==normalizeRut(supplier?.rut||"")){setStatus("El RUT de la factura debe corresponder al proveedor seleccionado.");return}
   if(lines.some(l=>!l.material_id)||!lines.length){setStatus("Vincula todos los productos recibidos con el Maestro ALEMSI.");return}
   if(Math.abs(linesNet-net)>1){setStatus(`Neto de productos (${currency(linesNet)}) distinto del neto documento (${currency(net)}). Revisa cantidades y valores.`);return}
   const fd=new FormData();
-  const data:Record<string,string>={supplier_id:supplierId,supplier_rut:invoiceRut,document_type:type,document_folio:folio,document_date:date,document_net:String(net),document_vat:String(vat),document_total:String(total),shipping_condition:shipping,freight_net:String(freight),no_oc_reason:reason,payment_condition:payment,payment_days:String(days),payment_due:due||paymentDueDate(date,payment,days)||"",observation:notes,lines:JSON.stringify(lines)};
+  const data:Record<string,string>={supplier_id:supplierId,supplier_rut:invoiceRut,billing_recipient_rut:billingRecipientRut,document_type:type,document_folio:folio,document_date:date,document_net:String(net),document_vat:String(vat),document_total:String(total),shipping_condition:shipping,freight_net:String(freight),no_oc_reason:reason,payment_condition:payment,payment_days:String(days),payment_due:due||paymentDueDate(date,payment,days)||"",observation:notes,lines:JSON.stringify(lines)};
   for(const [k,v] of Object.entries(data))fd.set(k,v);
   setBusy(true);
   try{
@@ -71,10 +75,11 @@ export default function ReceiptNoOcPanel({suppliers,materials,onDone,role,receip
  return <section className="receiptNoOc" style={{border:"1px solid #c8dce8",borderRadius:12,padding:16,background:"#fff"}}>
   <h3>Recepción sin orden de compra</h3>
   <p>Registra un documento recibido sin OC previa. La compra debe justificarse. Tras validar la factura y recepción física, una sola confirmación ingresa inventario. No registra pagos.</p>
-  <ReceiptMethodChoice method={method} disabled={busy} onChange={m=>{if(method&&!window.confirm("Cambiar modalidad descartará los datos ingresados. ¿Continuar?"))return;setMethod(m);setReadReady(false);setFile(null);setSupplierId("");setInvoiceRut("");setFolio("");setDate("");setNet(0);setVat(0);setTotal(0);setLines([{material_id:"",received_qty:1,actual_unit_net:0}]);setPayment("Sin confirmar");setDays(0);setDue("");setReason("");setNotes("");setStatus("")}}/>
+  <ReceiptMethodChoice method={method} disabled={busy} onChange={m=>{if(method&&!window.confirm("Cambiar modalidad descartará los datos ingresados. ¿Continuar?"))return;setMethod(m);setBillingRecipientRut("");setReadReady(false);setFile(null);setSupplierId("");setInvoiceRut("");setFolio("");setDate("");setNet(0);setVat(0);setTotal(0);setLines([{material_id:"",received_qty:1,actual_unit_net:0}]);setPayment("Sin confirmar");setDays(0);setDue("");setReason("");setNotes("");setStatus("")}}/>
   {method==="gemini"&&<InvoiceReader compact onExtract={onExtract} onFile={f=>{setFile(f);setReadReady(false)}}/>}
   {method&&(method==="manual"||readReady)&&<>
   <h4>{method==="manual"?"Ingreso manual sin OC":"Cotejo de factura leída sin OC"}</h4>
+  {method&&type==="Factura"&&<label>RUT receptor de la factura<input value={billingRecipientRut} onChange={e=>setBillingRecipientRut(e.target.value)} placeholder="RUT de quien compra"/></label>}
   <label style={{display:"block",margin:"8px 0"}}>RUT del emisor de la factura<input value={invoiceRut} onChange={e=>setInvoiceRut(e.target.value)} placeholder="RUT obligatorio"/></label>{invoiceRut&&supplier&&normalizeRut(invoiceRut)!==normalizeRut(supplier.rut||"")&&<p className="warning">Factura de proveedor diferente al seleccionado. No se puede confirmar.</p>}
   {["Admin Total","Admin","Gerencia"].includes(role)&&<div style={{margin:"10px 0"}}>
    <button type="button" onClick={()=>setAddingSupplier(v=>!v)}>{addingSupplier?"Cancelar alta proveedor":"+ Registrar proveedor nuevo"}</button>

@@ -1,5 +1,9 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-09 · Arauco · work/recepcion-rut-receptor
+- Distingue emisor y receptor en formulario, OCR y guardado. Vínculo de la factura con su centro comprador, sin particiones de inventario ni cambios en histórico.
+- Probado con las funciones canónicas de confirmación: receptor inválido no mueve stock con/sin OC; dos compradores autorizados comparten inventario y el reintento no duplica.
+
 ## 2026-12-09 · Arauco · work/administracion-centros-negocio
 - Agrega un catálogo de centros y su selector por cliente, con RUT validado y permisos por rol. No crea centros reales ni cambia recepciones. Pendiente: activar migración, confirmar el tratamiento contable por receptor y verificar el recorrido autenticado.
 

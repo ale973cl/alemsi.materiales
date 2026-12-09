@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## RUT receptor en Recepción — 2026-12-09
+- Una factura solo ingresa si su RUT receptor pertenece a un centro registrado. El servidor y la base validan el guardado con o sin OC. No divide bodega ni reclasifica históricos. Migración no aplicada en base compartida.
+
 ## Maestro de centros de negocio — 2026-12-09
 - Maestro con titular por RUT y selector en Clientes; no modifica la ruta ni la propiedad tributaria de facturas. Conserva las etiquetas históricas hasta una asignación autorizada. Migración aditiva sin aplicar en base compartida.
 
