@@ -79,3 +79,8 @@ Alejandro confirmó PDF → prompt copiado de la interfaz → CSV → carga en A
 - «Marcar preparada» exige confirmar «Confirmo que revisé físicamente todos los materiales y cantidades del consolidado de esta ruta». Solo se verificó el consolidado digital. No se confirmó la revisión física, no se inició la ruta ni se registró receptor o firma. No se enviaron correos.
 
 - Tras la aprobación de Alejandro para simular la revisión de carga, se reabrió y recargó el consolidado. La ruta de prueba ya mostraba **Preparada** y mantuvo ese estado; no se repitió la acción. Solo se cotejó la carga digital: 1 lija y 1 envase. No se inició la ruta ni se registró despacho, entrega o firma; no se enviaron correos.
+
+## Salida simulada y control de correo
+
+- Solo la ruta de prueba de GI0071 pasó de Pendiente de salida a **En tránsito**. Se abrió «Registrar esta entrega» y se comprobó que la guía complementaria muestra una lija y un envase, tal como indica el consolidado. No se registró entrega, firma ni correo.
+- El formulario no muestra una opción para guardar sin correo. Revisión de solo lectura del commit desplegado `2a561da`: `registerDeliveryWithEmail` en `src/app/dispatch-actions.ts` exige un correo e intenta encolarlo después de registrar; `src/lib/email-queue.ts` omite por completo la cola si los datos contienen la marca QA-R01, que puede ir en el nombre del receptor ficticio porque se incluye en los datos del respaldo. No se usó sin confirmar la excepción a la instrucción de probar sin etiquetas.
