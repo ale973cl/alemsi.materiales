@@ -77,3 +77,5 @@ Alejandro confirmó PDF → prompt copiado de la interfaz → CSV → carga en A
 - GI0071 cambió de Borrador a **En preparación**. Se asignó una ruta de prueba con una sola parada, «Villarrica · prueba complementaria GI0071».
 - En el [consolidado de la ruta](https://alemsi-materiales.vercel.app/rutas/63f50ffe-598d-437a-a115-bd1003423c4a/consolidado) coinciden los dos materiales con el saldo de GI0068: 1 lija y 1 envase de mantenedor VIVA WK-635 LPU de 1 L. Total: 2 unidades comerciales.
 - «Marcar preparada» exige confirmar «Confirmo que revisé físicamente todos los materiales y cantidades del consolidado de esta ruta». Solo se verificó el consolidado digital. No se confirmó la revisión física, no se inició la ruta ni se registró receptor o firma. No se enviaron correos.
+
+- Tras la aprobación de Alejandro para simular la revisión de carga, se reabrió y recargó el consolidado. La ruta de prueba ya mostraba **Preparada** y mantuvo ese estado; no se repitió la acción. Solo se cotejó la carga digital: 1 lija y 1 envase. No se inició la ruta ni se registró despacho, entrega o firma; no se enviaron correos.
