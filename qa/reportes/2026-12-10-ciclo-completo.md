@@ -109,3 +109,8 @@ Alejandro confirmó PDF → prompt copiado de la interfaz → CSV → carga en A
 ## Asignación de prueba a centros de negocio
 
 - Con aprobación de Alejandro, por Administración → Clientes → Editar datos se guardó **SERNATUR y Subsecretaría del Deporte → ALEMSI Servicios** y **JUNJI y Dirección del Trabajo → Luis Díaz**. Se verificó el nombre del centro en la ficha posterior al guardado para cada uno. Se usaron los dos centros activos existentes. No se crearon centros, facturas ni movimientos de stock. No se ha verificado todavía el agrupamiento de reportes ni el flujo de compra con cada RUT.
+
+## Navegación de Administración: cliente, contrato e instalación
+
+- Reproduje en Dirección del Trabajo, sin guardar datos: Clientes → ficha → Abrir → Editar contrato. El contrato salta a una vista distinta con dos botones de guardado: «Guardar nombre» y «Guardar monto». El encabezado conserva «Editar datos», que vuelve al editor del cliente (razón social, RUT y centro), no a los datos del contrato. «Materiales contrato» abre la matriz por instalación con presupuesto solo de referencia. La fila tiene además «Editar» y «Materiales»: el primero lleva a datos de sede sin periodicidad visible; el segundo abre materiales de esa sede.
+- Criterio de Alejandro: unificar centro y datos del cliente, datos del contrato, presupuesto mensual y acceso a sus materiales en una sola ficha, con secciones visibles, acciones inequívocas y retorno al mismo contexto. La periodicidad no es global al contrato: se configura directamente en cada instalación, junto a sus materiales y máximos. No se cambiaron código ni datos durante la verificación.
