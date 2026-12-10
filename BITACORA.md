@@ -90,4 +90,6 @@
 
 ## 2026-12-10 · Arauco · Pestañas dentro de la instalación
 - Rama `work/clientes-ficha-unificada`, código `2af7637`. La lista del contrato ofrece una sola entrada por sede. Al abrirla aparecen Datos de la instalación, Materiales y periodicidad e Historial y excepciones. El presupuesto sigue a nivel contrato; no cambia la selección de materiales ni la forma de guardarlos. Se avisa antes de descartar ediciones no guardadas. No se modificaron datos ni producción.
-- Archivo: `src/components/modules/ClientInstallationsModule.tsx`. Comprobado en código: una acción por instalación, tres pestañas internas, ID de sede conservado al abrir la matriz y selector de materiales intacto. Falta verificar con sesión iniciada en [Preview](https://alemsi-materiales-3ilxy3fkm-alemsi.vercel.app/?vista=clientes), incluidas dos sedes y ancho móvil.
+- Archivo: `src/components/modules/ClientInstallationsModule.tsx`. Comprobado en código: una acción por instalación, tres pestañas internas, ID de sede conservado al abrir la matriz y selector de materiales intacto. Falta verificar con sesión iniciada en [Preview](https://alemsi-materiales-dj1h27a8t-alemsi.vercel.app/?vista=clientes), incluidas dos sedes y ancho móvil.
+
+- Primer build detenido por una prueba estática que buscaba el botón anterior. En `aec937e` se actualizó la prueba para verificar el ingreso a la ficha y la sede correcta al abrir la matriz. El enlace anterior quedó reemplazado por el Preview de esa corrección.
