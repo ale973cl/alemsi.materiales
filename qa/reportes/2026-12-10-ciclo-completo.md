@@ -1,6 +1,6 @@
 # QA operativo ALEMSI Materiales V1 · 10-12-2026
 
-**Estado: CSV generado; falta verificar su carga. Circuito no certificado.** Producción: [ALEMSI Materiales](https://alemsi-materiales.vercel.app/) en [`main@2a561da`](https://github.com/ale973cl/alemsi.materiales/commit/2a561dafc17fe40d920367ecfc788e77251d820f). El despliegue actual de Vercel mostró ese SHA y el dominio público. Se leyeron el método v6, PORTAFOLIO, STATE, DECISIONES, BITACORA e historial; las observaciones operativas de este informe son por interfaz, sin SQL, consola ni API de la app.
+**Estado: fase 4 parcial; circuito no certificado.** La sección de continuación al final reemplaza el estado de la prevalidación. Producción: [ALEMSI Materiales](https://alemsi-materiales.vercel.app/) en [`main@2a561da`](https://github.com/ale973cl/alemsi.materiales/commit/2a561dafc17fe40d920367ecfc788e77251d820f). El despliegue actual de Vercel mostró ese SHA y el dominio público. Se leyeron el método v6, PORTAFOLIO, STATE, DECISIONES, BITACORA e historial; las observaciones operativas de este informe son por interfaz, sin SQL, consola ni API de la app.
 
 | Fase · paso | Resultado | Clics desde la vista indicada | Tiempo | Error exacto / evidencia |
 |---|---|---:|---|---|
@@ -44,3 +44,23 @@ En tránsito: Pucón, Loncoche, Edificio Consistorial, Gorbea, Pitrufquén, Cara
 
 ## Continuación: extracción con el prompt de ALEMSI
 Alejandro confirmó PDF → prompt copiado de la interfaz → CSV → carga en ALEMSI. Se usaron para la prueba preliminar las bases técnicas y administrativas disponibles de Aseo Nacional 2026, Comercial Santa Elena S.A. CSV UTF-8 separado por punto y coma, 15 columnas, 10 filas de instalaciones. Las bases identifican el licitante, el servicio y los sitios; no documentan RUT del cliente ni centros de costo. Se dejaron en blanco los campos no acreditados; el prompt no incluye columna de centro de costo. Se intentó cargar en «Seleccionar CSV único». Chrome rechazó la selección por falta de acceso a URLs de archivo de la extensión. ALEMSI no recibió el archivo: no hay resultado de vista previa ni registros creados.
+
+## Continuación: operación desde ALEMSI
+
+| Fase | Resultado verificado |
+|---|---|
+| 1 | Cuatro CSV entregados al usuario y cuatro clientes visibles en ALEMSI: SERNATUR, JUNJI, Subsecretaría del Deporte y Dirección del Trabajo (16 instalaciones). Alejandro realizó la carga. No se verificó asociación 2+2 a centros de negocio. |
+| 2 | Matrices guardadas con cantidades positivas de las planillas: Deporte 17, SERNATUR 17, Centro Logístico JUNJI 17 y Dirección Regional JUNJI 19. Dirección del Trabajo no configurada. Presupuestos no ajustados. Toma física: «Toma física aún no habilitada». Stock base mediante recepción manual sin OC `Otro 91002610`: 10 artículos de 0 a 6, neto 118.506, IVA 22.516, total 141.022 CLP. El primer intento dio «Fecha del documento inválida»; al reingresar la fecha el documento quedó confirmado. |
+| 3 | Campaña «Abastecimiento Temuco · diciembre 2026 a marzo 2027», 4 instalaciones de 3 clientes, 4 levantamientos completados. Carencia 70×90: 6+8+24+12 − 4 remanentes = 46; 46 − 28 libres = 18 por comprar. La camiseta 50×60 mostraba necesidad 17 − 6 = 11. Esponja: 38 − 6 = 32. |
+| 4 · OC | Dos borradores creados sin correo: OC-20261210-851634 (Vanni, 18 paquetes, CLP 13.590 netos) y OC-20261210-C82C1C (La Estrella, 11 paquetes, CLP 28.237 netos). Esponja pendiente, sin proveedor primario. |
+| 4 · A completa | Ingreso manual ficticio 91002611: 18/18, «Recepción confirmada, inventario ingresado. Estado Conforme, faltante 0». |
+| 4 · B exceso | Ingreso manual ficticio 91002612: 12 frente a 11. Pantalla «Excedente +1»; servidor «La cantidad recibida excede el saldo de la línea de la OC». No se guardó el folio ni ingresó stock. |
+| 4 · C parcial | Ingreso manual ficticio 91002613: 6/11; se eligió «Nueva OC otro proveedor». «Recepción confirmada, inventario ingresado. Estado Con diferencia, faltante 5». Falta completar la reasignación y un nuevo ingreso de 5. |
+| 4 · PDF/OCR | No validado: casos A, B y C fueron por ingreso manual, no se adjuntaron PDF. |
+| 5–6 | Pendientes despacho, firma, retornos, sobrantes, cierre y auditoría final. No se enviaron correos. |
+
+### Conciliación de bodega
+- Inicio verificado: 609; tras el documento base: 669; tras 18 paquetes Vanni y 6 La Estrella: 693 esperadas y observadas, sin reservas.
+- Bolsa Vanni 70×90: 28 +18 = 46 observadas. Camiseta 50×60: 0 +6 stock base +6 parcial = 12 observadas. Excedente rechazado, delta 0.
+- Inventario inicial: bolsa camiseta 50×60, cloro 5 L, desengrasante 1 L, WK-100 1 L, esponja abrasiva, lavaloza 1 L y 5 L, mantenedor concentrado 1 L, paño amarillo y trapero amarillo: cada uno +6 unidades comerciales. La camiseta luego recibe +6 adicionales.
+- Registros nuevos: 1 recepción de stock inicial, 1 campaña, 4 levantamientos, 2 OC, 2 recepciones con OC. Se dejó sin confirmar una línea de compra de esponja y sin resolver el proveedor de la reasignación. 
