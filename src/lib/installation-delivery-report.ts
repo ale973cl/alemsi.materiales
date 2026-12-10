@@ -1,8 +1,9 @@
 import {santiagoDate} from "./central-calendar.ts";
-export const FINAL_DELIVERY_STATES=["Entregado conforme","Entrega con observaciones","Entrega parcial","Entrega parcial regularizada","Entregado","Rechazado/No entregado"];
+import {deliveryLineCost,financeDeliveryStates,type FinanceDispatchLine} from "./dispatch-finance-cost.ts";
+export const FINAL_DELIVERY_STATES=financeDeliveryStates;
 export type Site={id:string;name:string};
 export type Allocation={installation_id:string;allocated_net:number|string|null};
-export type Line={id:string;delivered_qty:number|string|null;materials:{current_net_price:number|string|null}|{current_net_price:number|string|null}[]|null};
+export type Line={id:string}&FinanceDispatchLine;
 export type Dispatch={id:string;installation_id:string;status:string;delivered_at:string|null;dispatch_lines:Line[]};
 const numeric=(v:unknown)=>v===null||v===undefined||v===""?null:Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
 export function installationDeliveryReport(sites:Site[],allocations:Allocation[],dispatches:Dispatch[],from:string,to:string){
@@ -16,8 +17,8 @@ export function installationDeliveryReport(sites:Site[],allocations:Allocation[]
    if(unique.has(d.id))throw Error("Guía duplicada en informe");unique.add(d.id);
    if(!d.delivered_at||!Number.isFinite(Date.parse(d.delivered_at))){undated++;continue;}
    const m=santiagoDate(new Date(d.delivered_at)).slice(0,7);if(m<from||m>to)continue;
-   guideCount++;
-   for(const l of d.dispatch_lines){if(seenLines.has(l.id))throw Error("Línea de entrega duplicada");seenLines.add(l.id);const q=numeric(l.delivered_qty);if(q===null){missingPrices++;continue;}if(q===0)continue;lines++;const mat=Array.isArray(l.materials)?l.materials[0]:l.materials,price=numeric(mat?.current_net_price);if(price===null){missingPrices++;continue;}net+=q*price;}
+   guideCount++;if(!d.dispatch_lines.length)missingPrices++;
+   for(const l of d.dispatch_lines){if(seenLines.has(l.id))throw Error("Línea de entrega duplicada");seenLines.add(l.id);const cost=deliveryLineCost(l);if(cost.net===null){missingPrices++;continue;}if(cost.qty===0)continue;lines++;net+=cost.net;}
   }
   return{installationId:site.id,installationName:site.name,allocation,guideCount,lines,missingPrices,undated,deliveredReferenceNet:missingPrices||undated?null:net};
  });

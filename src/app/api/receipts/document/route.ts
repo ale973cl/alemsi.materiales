@@ -25,13 +25,25 @@ export async function POST(request:NextRequest){
  if(!receipt)return NextResponse.json({error:"Recepción inexistente"},{status:404});
  // V3 confirms stock before uploading the original; accept only the same user, soon after confirmation.
  if(String(receipt.received_by)!==String(ctx.userId))return NextResponse.json({error:"Solo quien registró esta recepción puede adjuntar su factura."},{status:403});
- const registeredAt=receipt.received_at?Date.parse(receipt.received_at):NaN;
- if(receipt.inventory_posted&&(!Number.isFinite(registeredAt)||Date.now()-registeredAt>30*60*1000||registeredAt>Date.now()+60*1000))
-  return NextResponse.json({error:"La recepción ya está confirmada. Solo es posible adjuntar su factura durante los 30 minutos siguientes al registro."},{status:409});
- const {error}=await ctx.supabase!.storage.from(BUCKET).upload(`${id}/original`,Buffer.from(await file.arrayBuffer()),{contentType:detectedMime,upsert:false,cacheControl:"3600"});
- if(error)return NextResponse.json({error:"No se pudo almacenar la factura. Verifica que el depósito privado receipt-documents esté configurado."},{status:503});
- await ctx.supabase!.from("activity_log").insert({actor_id:ctx.userId,module:"Recepción",action:"Adjuntar factura original",entity_table:"receipts",entity_id:id,new_data:{content_type:detectedMime,size:file.size}});
- return NextResponse.json({ok:true,stored:true,inventory_updated:Boolean(receipt.inventory_posted)});
+ const path=id+"/original", bucket=ctx.supabase!.storage.from(BUCKET);
+ const exists=async()=>Boolean((await bucket.createSignedUrl(path,30)).data?.signedUrl);
+ let alreadyStored=await exists();
+ if(!alreadyStored){
+  const registeredAt=receipt.received_at?Date.parse(receipt.received_at):NaN;
+  if(receipt.inventory_posted&&(!Number.isFinite(registeredAt)||Date.now()-registeredAt>30*60*1000||registeredAt>Date.now()+60*1000))
+   return NextResponse.json({error:"La recepción ya está confirmada. Solo es posible adjuntar su factura durante los 30 minutos siguientes al registro."},{status:409});
+  const {error}=await bucket.upload(path,Buffer.from(await file.arrayBuffer()),{contentType:detectedMime,upsert:false,cacheControl:"3600"});
+  if(error){alreadyStored=await exists();if(!alreadyStored)return NextResponse.json({error:"No se pudo almacenar la factura. Reintenta el adjunto sin volver a registrar la recepción."},{status:503});}
+ }
+ const match={module:"Recepción",action:"Adjuntar factura original",entity_table:"receipts",entity_id:id};
+ const {data:logs,error:lookupError}=await ctx.supabase!.from("activity_log").select("entity_id").match(match).limit(1);
+ const auditRetry=()=>NextResponse.json({error:"Respaldo conservado; reintenta para confirmar el registro del adjunto."},{status:503});
+ if(lookupError)return auditRetry();
+ if(!logs?.length){
+  const {error}=await ctx.supabase!.from("activity_log").insert({actor_id:ctx.userId,...match,new_data:alreadyStored?{recovered:true}:{content_type:detectedMime,size:file.size}});
+  if(error&&error.code!=="23505")return auditRetry();
+ }
+ return NextResponse.json({ok:true,stored:true,already_stored:alreadyStored,inventory_updated:false});
 }
 export async function GET(request:NextRequest){
  const ctx=await context();if(ctx.error)return ctx.error;

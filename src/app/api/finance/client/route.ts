@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
+import {financeSnapshotColumns} from "@/lib/dispatch-finance-cost";
 import {createClient} from "@/lib/supabase/server";
 import {buildClientFinanceReport,buildMonthlyBudgetSummary} from "@/lib/finance-client-report";
 import {santiagoDate} from "@/lib/central-calendar";
@@ -14,7 +15,7 @@ export async function GET(req:NextRequest){
   const [m,s,d]=await Promise.all([
    db.from("campaign_installations").select("campaign_id,installation_id,status,campaigns(id,label,status,created_at)",{count:"exact"}).in("installation_id",ids),
    db.from("surveys").select("campaign_id,installation_id,status,survey_lines(material_id,authorized_qty,physical_remainder,shortage_qty,unit_net_price,materials(name,unit))",{count:"exact"}).in("installation_id",ids),
-   db.from("dispatches").select("id,campaign_id,installation_id,guide_number,internal_number,status,delivered_at,observations,dispatch_lines(material_id,required_qty,delivered_qty,materials(name,current_net_price))",{count:"exact"}).in("installation_id",ids).neq("status","Anulado")
+   db.from("dispatches").select(`id,campaign_id,installation_id,guide_number,internal_number,status,delivered_at,observations,dispatch_lines(material_id,required_qty,delivered_qty,materials(name),${financeSnapshotColumns})`,{count:"exact"}).in("installation_id",ids).neq("status","Anulado")
   ]);
   const campaigns=buildClientFinanceReport(contracts,sites,check(m),check(s),check(d),santiagoDate());
   return NextResponse.json({campaigns,monthlySummary:buildMonthlyBudgetSummary(campaigns)});

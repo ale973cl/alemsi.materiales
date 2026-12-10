@@ -28,7 +28,8 @@ test("Gerencia puede confirmar desde el formulario sin quedar bloqueada por la a
  const end=actions.indexOf("export async function createComplementaryDispatch",start);
  const registration=actions.slice(start,end);
  assert.match(registration,/ctx\(\["Admin Total","Admin","Bodega","Supervisora","Gerencia"\]\)/);
- assert.match(registration,/supabase\.rpc\("register_dispatch_delivery_v2"/);
+ assert.match(registration,/supabase\.rpc\("register_dispatch_delivery_outbox_v1"/);
+ assert.match(read("supabase/migrations/20261210213000_delivery_signed_outbox.sql"),/public\.register_dispatch_delivery_v2\(p_dispatch_id,p_lines/);
  assert.doesNotMatch(actions.slice(end),/ctx\(\[[^\]]*"Gerencia"/);
 });
 test("Gerencia no puede registrar guías fuera de su ruta activa",()=>{

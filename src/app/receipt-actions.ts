@@ -44,7 +44,7 @@ export async function registerPurchaseOrderReceipt(formData:FormData){
   p_lines:lines
  });
  if(confirmedError||!confirmed?.id)throw new Error(confirmedError?.message||"No se pudo confirmar recepción e inventario. La operación se ha revertido.");
- revalidatePath("/");return{ok:true as const,id:String(confirmed.id),inventory_posted:true,status:String(confirmed.status||"Conforme"),outstanding:Number(confirmed.outstanding||0),keptOpen:confirmed.keptOpen===true};
+ revalidatePath("/");return{ok:true as const,id:String(confirmed.id),inventory_posted:true,status:String(confirmed.status||"Conforme"),outstanding:Number(confirmed.outstanding||0),keptOpen:confirmed.keptOpen===true,alreadyPosted:confirmed.alreadyPosted===true};
  }catch(error){
   const detail=error instanceof Error?error.message:"Error inesperado";
   console.error("receipt_confirm_failed",{message:detail.slice(0,240)});

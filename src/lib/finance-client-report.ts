@@ -7,7 +7,7 @@ const sum=(xs:any[],f:(x:any)=>number|null)=>{let t=0;for(const x of xs){const n
 const periodicity=(months:number|null)=>months===null?"Sin periodicidad":({1:"Mensual",2:"Bimestral",3:"Trimestral",4:"Cuatrimestral",6:"Semestral"} as Record<number,string>)[months]??`${months} meses`;
 const average=(amount:number|null,months:number|null)=>amount===null||months===null?null:amount/months;
 const moneyDelta=(budget:number|null,planned:number|null)=>budget===null||planned===null?null:Math.round((budget-planned)*100)/100;
-const finalStates=["Entregado conforme","Entrega con observaciones","Entrega parcial","Entrega parcial regularizada","Rechazado/No entregado"];
+import {deliveryLineCost,financeDeliveryFinal,totalFinanceCosts} from "./dispatch-finance-cost.ts";
 export function buildClientFinanceReport(contracts:any[],sites:any[],memberships:any[],surveys:any[],guides:any[],today:string){
  const byContract=new Map(contracts.map(x=>[x.id,x])),bySite=new Map(sites.map(x=>[x.id,x]));
  const surveyMap=new Map(surveys.map(s=>[s.campaign_id+":"+s.installation_id,s]));
@@ -21,7 +21,7 @@ export function buildClientFinanceReport(contracts:any[],sites:any[],memberships
   const survey=surveyMap.get(c.id+":"+s.id),confirmed=survey?.status==="Confirmada";
   const lines=(survey?.survey_lines||[]).map((l:any)=>({id:l.material_id,name:first(l.materials)?.name||"Material",unit:first(l.materials)?.unit||"",maximum:val(l.authorized_qty),remainder:confirmed&&p.mode!=="direct"?val(l.physical_remainder):null,required:confirmed?val(l.shortage_qty):null,price:val(l.unit_net_price)}));
   const projected=lines.length?sum(lines,l=>l.maximum===null||l.price===null?null:l.maximum*l.price):null,required=confirmed&&lines.length?sum(lines,l=>l.required===null||l.price===null?null:l.required*l.price):null;
-  const docs=(docMap.get(c.id+":"+s.id)||[]).map(d=>{const final=!!d.delivered_at&&finalStates.includes(d.status),items=(d.dispatch_lines||[]).map((l:any)=>({id:l.material_id,name:first(l.materials)?.name||"Material",required:val(l.required_qty),delivered:final?val(l.delivered_qty):null,price:val(first(l.materials)?.current_net_price)}));return{id:d.id,number:d.internal_number||d.guide_number||"Guía",status:d.status,date:d.delivered_at,final,net:final?sum(items,l=>l.delivered===null||l.delivered>0&&l.price===null?null:l.delivered*(l.price??0)):null,items}});
+  const docs=(docMap.get(c.id+":"+s.id)||[]).map(d=>{const final=financeDeliveryFinal(d),items=(d.dispatch_lines||[]).map((l:any)=>{const cost=final?deliveryLineCost(l):null;return {id:l.material_id,name:first(l.materials)?.name||"Material",required:val(l.required_qty),delivered:cost?.qty??null,price:cost?.price??null,unit:cost?.unit??null,costVersion:cost?.version??null,net:cost?.net??null,clientId:cost?.clientId??null,centerId:cost?.centerId??null,centerName:cost?.centerName??null};});return{id:d.id,number:d.internal_number||d.guide_number||"Guía",status:d.status,date:d.delivered_at,final,net:final&&items.length?totalFinanceCosts(items.map((l:{net:number|null})=>l.net)):null,items}});
   const delivered=sum(docs.filter(d=>d.final),d=>d.net);
   const lastDate=docs.filter(d=>d.final&&d.date&&d.status!=="Rechazado/No entregado"&&d.items.some((l:{delivered:number|null})=>(l.delivered??0)>0)).map(d=>String(d.date).slice(0,10)).sort().at(-1);
   const next=lastDate&&months&&latest.get(s.id)?.id===c.id?nextSupplyDate(lastDate,months):null,days=next?daysUntil(next,today):null,lead=Number.isInteger(p.planningLeadDays)&&p.planningLeadDays!>=1&&p.planningLeadDays!<=90?p.planningLeadDays!:30;

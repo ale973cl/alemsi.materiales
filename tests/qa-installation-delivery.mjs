@@ -1,6 +1,7 @@
+import "./qa-dispatch-signed-evidence.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {installationDeliveryReport} from "../src/lib/installation-delivery-report.ts";
 const sites=[{id:"1",name:"Temuco"},{id:"2",name:"Angol"}],alloc=[{installation_id:"1",allocated_net:10000}];
-const line=(id,q,p)=>({id,delivered_qty:q,materials:{current_net_price:p}});
+const line=(id,q,p)=>({id,delivered_qty:q,dispatch_line_finance_snapshots:{quantity:q,unit:"pack",unit_net:p,cost_version:1}});
 const guide=(id,site,status,at,lines)=>({id,installation_id:site,status,delivered_at:at,dispatch_lines:lines});
 test("consulta real por instalación cuenta solo entregado y parcial, no preparado",()=>{const d=[guide("a","1","Entrega parcial","2026-04-30T18:00:00Z",[line("1",2,2000)]),guide("b","1","Entregado conforme","2026-05-01T02:00:00Z",[line("2",1,2000)]),guide("c","1","En preparación","2026-04-15T18:00:00Z",[line("3",100,2000)]),guide("d","2","Entregado conforme","2026-04-30T18:00:00Z",[line("4",1,8000)])];const r=installationDeliveryReport(sites,alloc,d,"2026-04","2026-04");assert.equal(r[0].deliveredReferenceNet,6000);assert.equal(r[0].guideCount,2);assert.equal(r[1].deliveredReferenceNet,8000);assert.equal(r[1].allocation,null);});
 test("precio faltante o guía sin fecha no produce falso cero",()=>{assert.equal(installationDeliveryReport(sites,alloc,[guide("a","1","Entregado conforme","2026-04-01T14:00:00Z",[line("1",2,null)])],"2026-04","2026-04")[0].deliveredReferenceNet,null);assert.equal(installationDeliveryReport(sites,alloc,[guide("a","1","Entrega parcial",null,[line("1",2,500)])],"2026-04","2026-04")[0].deliveredReferenceNet,null);});

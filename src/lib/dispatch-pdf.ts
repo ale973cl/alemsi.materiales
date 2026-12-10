@@ -2,6 +2,7 @@ import "server-only";
 import {readFile} from "node:fs/promises";
 import path from "node:path";
 import {PDFDocument,StandardFonts,rgb,type PDFFont,type PDFPage} from "pdf-lib";
+import {DispatchSignatureError,readDispatchSignature} from "./dispatch-signature.ts";
 
 export type DispatchPdfLine={code?:string|null;product:string;family?:string|null;presentation?:string|null;unit?:string|null;quantity:number};
 export type DispatchPdfInput={guideNumber:string;internalNumber?:string|null;client:string;clientRut?:string|null;contract:string;installation:string;address?:string|null;observations?:string|null;responsible?:string|null;recipientName?:string|null;recipientRut?:string|null;recipientRole?:string|null;recipientEmail?:string|null;createdAt?:string|null;deliveredAt?:string|null;signature?:string|null;lines:DispatchPdfLine[]};
@@ -35,6 +36,16 @@ export async function generarGuiaPdf(input:DispatchPdfInput){
  }
  ensure(128);y-=7;page.drawRectangle({x:margin,y:y-38,width,height:38,borderColor:LINE,borderWidth:.55});page.drawText("Campaña / período de entrega",{x:margin+6,y:y-11,size:6.5,font:bold,color:MUTED});wrap(campaign(input.observations),regular,7,width-12).slice(0,3).forEach((line,i)=>page.drawText(line,{x:margin+6,y:y-23-i*8,size:7,font:regular,color:TEXT}));y-=45;
  page.drawRectangle({x:margin,y:y-78,width,height:78,borderColor:LINE,borderWidth:.6});page.drawText("RECIBÍ CONFORME",{x:margin+6,y:y-12,size:8,font:bold,color:TEXT});const left=margin+6,mid=margin+214,sigX=margin+405;page.drawText("Nombre",{x:left,y:y-28,size:6.2,font:bold,color:MUTED});page.drawText(safe(input.recipientName,"________________________________"),{x:left,y:y-39,size:7.2,font:bold,color:TEXT});page.drawText("RUT",{x:mid,y:y-28,size:6.2,font:bold,color:MUTED});page.drawText(safe(input.recipientRut,"________________"),{x:mid,y:y-39,size:7.2,font:bold,color:TEXT});page.drawText("Cargo / receptor",{x:left,y:y-52,size:6.2,font:bold,color:MUTED});page.drawText(safe(input.recipientRole,"________________"),{x:left,y:y-64,size:7.2,font:bold,color:TEXT});page.drawText("Correo informado en terreno",{x:mid,y:y-52,size:6.2,font:bold,color:MUTED});page.drawText(safe(input.recipientEmail,"________________"),{x:mid,y:y-64,size:7,font:bold,color:TEXT});page.drawText("Fecha / hora",{x:left,y:y-75,size:6.2,font:bold,color:MUTED});page.drawText(dateTime(input.deliveredAt),{x:left+62,y:y-75,size:7,font:bold,color:TEXT});page.drawText("Firma",{x:sigX,y:y-28,size:6.2,font:bold,color:MUTED});
- if(input.signature&&/^data:image\/(png|jpeg);base64,/i.test(input.signature)){try{const [meta,data]=input.signature.split(",",2),img=/png/i.test(meta)?await pdf.embedPng(Buffer.from(data,"base64")):await pdf.embedJpg(Buffer.from(data,"base64")),scale=Math.min(125/img.width,43/img.height,1);page.drawImage(img,{x:sigX,y:y-72,width:img.width*scale,height:img.height*scale})}catch{page.drawText("________________________",{x:sigX,y:y-52,size:7,font:regular,color:TEXT})}}else page.drawText("________________________",{x:sigX,y:y-52,size:7,font:regular,color:TEXT});
+ if(input.signature||input.deliveredAt){
+  try{
+   const {mime,bytes}=readDispatchSignature(input.signature,{allowLegacyJpeg:true});
+   const img=mime==="png"?await pdf.embedPng(bytes):await pdf.embedJpg(bytes),scale=Math.min(125/img.width,43/img.height,1);
+   if(!Number.isFinite(scale)||scale<=0)throw new DispatchSignatureError();
+   page.drawImage(img,{x:sigX,y:y-72,width:img.width*scale,height:img.height*scale});
+  }catch(error){
+   if(error instanceof DispatchSignatureError)throw error;
+   throw new DispatchSignatureError("No se pudo incorporar la firma al respaldo PDF de la guía.");
+  }
+ }else page.drawText("________________________",{x:sigX,y:y-52,size:7,font:regular,color:TEXT});
  const pages=pdf.getPages();pages.forEach((p,i)=>{p.drawText(`Guía interna ALEMSI · ${safe(input.internalNumber||input.guideNumber)}`,{x:margin,y:20,size:6.2,font:regular,color:MUTED});const label=`Página ${i+1} de ${pages.length}`;p.drawText(label,{x:LETTER[0]-margin-regular.widthOfTextAtSize(label,6.2),y:20,size:6.2,font:regular,color:MUTED})});return Buffer.from(await pdf.save())
 }
