@@ -239,3 +239,43 @@ test('errores de lectura: 413 y respuesta no JSON muestran mensajes útiles',asy
  await assert.rejects(readReceiptAnalysisResponse(Response.json({error:'Servicio de lectura temporalmente limitado'},{status:429})),/temporalmente limitado/i);
  assert.deepEqual(await readReceiptAnalysisResponse(Response.json({extracted:{lines:[]},ok:true})),{extracted:{lines:[]},ok:true});
 });
+
+test('OC parcial optativa: dos folios suman una vez y no reabren históricos',async()=>{
+ const db=new PGlite();
+ try{
+  await db.exec(await readFile(new URL('./fixtures/receipt-schema.sql',import.meta.url),'utf8'));
+  await db.exec("create table clients(id uuid primary key,business_center text);");
+  for(const name of ['20261118011206_receipt_integrity_v2','20261123120000_confirm_receipt_once_v3','20261209175500_business_centers_master','20261209180500_receipt_buyer_center','20261209182000_allow_empty_business_centers','20261209234000_receipt_installments'])
+   await db.exec(await readFile(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8'));
+  await db.query("insert into user_profiles values ($1,'Admin Total',true,'Operador QA','qa@example.test')",[id(1)]);
+  await db.query("insert into suppliers values ($1,'Proveedor QA','76.123.456-0',true)",[id(2)]);
+  await db.query("insert into materials(id) values ($1),($2)",[id(3),id(4)]);
+  for(const i of [20,30,40]){
+   await db.query("insert into purchase_orders values($1,$2,'Emitida',600)",[id(i),id(2)]);
+   await db.query("insert into purchase_order_lines values($1,$2,$3,4,100),($4,$2,$5,2,100)",[id(i+1),id(i),id(3),id(i+2),id(4)]);
+  }
+  await db.query("select set_config('test.uid',$1,false)",[id(1)]);await db.exec('set role authenticated');
+  const line=(i,qty,material=3)=>({purchase_order_line_id:id(i),material_id:id(material),received_qty:qty,actual_unit_net:100});
+  const document=(po,folio,lines,extra={})=>{const n=lines.reduce((a,l)=>a+l.received_qty*l.actual_unit_net,0);return{purchase_order_id:id(po),supplier_rut:'76.123.456-0',billing_recipient_rut:'1-9',document_type:'Factura',document_date:'2026-12-09',document_folio:folio,document_net:n,vat_amount:n*.19,document_total:n*1.19,...extra}};
+  const confirm=async(d,l)=>(await db.query('select public.confirm_receipt_once_v3($1::jsonb,$2::jsonb) result',[JSON.stringify(d),JSON.stringify(l)])).rows[0].result;
+  const posted=async()=>Number((await db.query('select coalesce(sum(signed_quantity),0) qty from inventory_movements')).rows[0].qty);
+  const firstLines=[line(21,1),line(22,2,4)], first=document(20,'PRIMERA',firstLines,{keep_purchase_order_open:true});
+  const p1=await confirm(first,firstLines);
+  assert.equal(p1.keptOpen,true);assert.equal(p1.orderStatus,'Emitida');assert.equal(Number(p1.outstanding),3);assert.equal(await posted(),3);
+  const secondLines=[line(21,3)];const second=document(20,'SEGUNDA',secondLines);
+  await assert.rejects(confirm({...second,document_folio:'PRIMERA'},secondLines),/contenido diferente/i);
+  await assert.rejects(confirm({...second,supplier_rut:'1-9'},secondLines),/emisor/i);
+  await assert.rejects(confirm({...second,billing_recipient_rut:'1-8'},secondLines),/receptor.*válido/i);
+  assert.equal(await posted(),3);
+  const p2=await confirm(second,secondLines);
+  assert.equal(p2.orderStatus,'Cerrada');assert.equal(p2.status,'Conforme');assert.equal(Number(p2.outstanding),0);
+  assert.equal((await confirm(first,firstLines)).id,p1.id);assert.equal((await confirm(second,secondLines)).id,p2.id);assert.equal(await posted(),6);
+  await assert.rejects(confirm({...second,document_folio:'TERCERA'},secondLines),/OC cerrada/i);
+  const oldLines=[line(31,2)];const legacy=await confirm(document(30,'DERIVADA',oldLines,{pending_resolution:[{purchase_order_line_id:id(31),decision:'otro'}]}),oldLines);
+  assert.equal(legacy.orderStatus,'Cerrada incompleta');assert.equal(Number(legacy.outstanding),4);
+  await assert.rejects(confirm(document(30,'NO-REABRE',oldLines,{keep_purchase_order_open:true}),oldLines),/OC cerrada/i);
+  const pick=[line(41,1)];
+  await assert.rejects(confirm(document(40,'CONFLICTO',pick,{keep_purchase_order_open:true,pending_resolution:[{purchase_order_line_id:id(41),decision:'otro'}]}),pick),/no ambos/i);
+  assert.equal(await posted(),8);
+ }finally{await db.close();}
+});

@@ -25,6 +25,7 @@ export async function registerPurchaseOrderReceipt(formData:FormData){
  const freightNet=Number(formData.get("freight_net")||0);
  const observation=String(formData.get("observation")||"").trim()||null;
  const pendingResolution=JSON.parse(String(formData.get("pending_resolution")||"[]"));
+ const keepPurchaseOrderOpen=formData.get("keep_purchase_order_open")==="1";
  const lines=validateReceiptDraft({documentType,folio:documentFolio,date:documentDate,net:documentNet,vat:documentVat,total:documentTotal,lines:parseReceiptLines(formData.get("lines")),withOrder:true,shipping:shippingCondition,freight:freightNet});
  if(!purchaseOrderId)throw new Error("Selecciona una orden de compra");
  if(!["Factura","Boleta","Guía de despacho","Otro"].includes(documentType))throw new Error("Selecciona el tipo de documento");
@@ -39,11 +40,11 @@ export async function registerPurchaseOrderReceipt(formData:FormData){
  if(!supplierRut)throw new Error("Confirma el RUT del emisor que figura en la factura antes de guardar.");
  const billingRecipientRut=await verifyReceiptBuyer(supabase,documentType,formData.get("billing_recipient_rut"));
  const {data:confirmed,error:confirmedError}=await supabase.rpc("confirm_receipt_once_v3",{
-  p_document:{billing_recipient_rut:billingRecipientRut,purchase_order_id:purchaseOrderId,supplier_rut:supplierRut,document_type:documentType,document_folio:documentFolio,document_date:documentDate,document_net:documentNet,vat_amount:documentVat,document_total:documentTotal,shipping_condition:shippingCondition,freight_net:shippingCondition==="Por pagar"?freightNet:0,observation,pending_resolution:pendingResolution,...payment},
+  p_document:{billing_recipient_rut:billingRecipientRut,purchase_order_id:purchaseOrderId,supplier_rut:supplierRut,document_type:documentType,document_folio:documentFolio,document_date:documentDate,document_net:documentNet,vat_amount:documentVat,document_total:documentTotal,shipping_condition:shippingCondition,freight_net:shippingCondition==="Por pagar"?freightNet:0,observation,pending_resolution:pendingResolution,...(keepPurchaseOrderOpen?{keep_purchase_order_open:true}:{}),...payment},
   p_lines:lines
  });
  if(confirmedError||!confirmed?.id)throw new Error(confirmedError?.message||"No se pudo confirmar recepción e inventario. La operación se ha revertido.");
- revalidatePath("/");return{ok:true as const,id:String(confirmed.id),inventory_posted:true,status:String(confirmed.status||"Conforme"),outstanding:Number(confirmed.outstanding||0)};
+ revalidatePath("/");return{ok:true as const,id:String(confirmed.id),inventory_posted:true,status:String(confirmed.status||"Conforme"),outstanding:Number(confirmed.outstanding||0),keptOpen:confirmed.keptOpen===true};
  }catch(error){
   const detail=error instanceof Error?error.message:"Error inesperado";
   console.error("receipt_confirm_failed",{message:detail.slice(0,240)});

@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Recepciones parciales en una misma OC · 2026-12-10
+- Candidato: Recepción permite mantener el saldo en la OC original al confirmar una factura parcial. Una factura de folio distinto puede recibir el resto sin duplicar stock; al completar las cantidades se cierra la OC. El cierre de faltantes existente se conserva si no se activa la opción. Migración sin aplicar. Pendiente: prueba autenticada desde Recepción con la base de QA habilitada.
+
 ## Recepción móvil · 2026-12-09
 - JPG/PNG/WebP que superan el límite se preparan como JPEG antes de enviarlas; HEIC/HEIF solo se convierte si el navegador la puede leer. PDF se conserva sin modificar, hasta 4 MB. No cambia el guardado de inventario, el modelo de permisos ni la base. Pendiente: prueba física en iPhone/Android y guardado de una recepción en QA.
 

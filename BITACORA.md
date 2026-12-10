@@ -1,5 +1,8 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-10 · Arauco · work/recepcion-foto-movil
+- Agrega la opción de mantener saldo pendiente en una OC parcial y admitir el siguiente folio, sin crear una segunda OC. Archivos: acción y ruta de contexto de Recepción, formulario, migración transaccional y pruebas. QA: segunda factura, reintento sin duplicar, folio/receptor incorrecto, cierre y compatibilidad del flujo anterior. Suite 485/485, compilación correcta. No aplicar migración a producción. Para continuidad: falta verificar desde el navegador autenticado contra la base de QA y probar cámara real.
+
 ## 2026-12-09 · Arauco · work/recepcion-foto-movil
 - Corrige exceso de tamaño en captura móvil y da salida clara a 413/errores no JSON. Mismo archivo preparado para OCR y respaldo con/sin OC, sin modificar PDFs válidos. Pruebas focalizadas: PDF intacto, presupuesto multipart, JPG, HEIC decodificable, errores; tipado sin errores. Pendiente: recorrido móvil y confirmación en QA. No se modificó producción ni la base.
 
