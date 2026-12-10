@@ -16,3 +16,10 @@ test("los tres controles pertenecen a la ficha de la sede, no al listado",()=>{
  assert.match(contract,/aria-label="Secciones de la instalación"/);
  assert.match(contract,/\["data","Datos de la instalación"\],\["materials","Materiales y periodicidad"\],\["history","Historial y excepciones"\]/);
 });
+
+test("una sede abierta no muestra navegación a otras instalaciones ni salta a ellas con Enter",()=>{
+ assert.match(contract,/\{!installationWorkspace&&<div className="matrixSiteNav"/);
+ assert.match(contract,/isInstallation&&!installationWorkspace&&<div/);
+ assert.match(contract,/moveMatrixSite\(installationWorkspace\?undefined:next\?\.id\)/);
+ assert.match(contract,/if\(next&&!installationWorkspace\)void navigateInstallation/);
+});

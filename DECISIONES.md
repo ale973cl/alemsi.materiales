@@ -26,3 +26,6 @@
 - 2026-12-10: Mantener el saldo de una recepción parcial en la OC original es una decisión explícita. La siguiente factura solo cubre el saldo, conserva trazabilidad por folio y no duplica existencias. Si no se elige, se mantienen las alternativas de cierre anteriores.
 
 - 2026-12-10: Administración usa una ficha de cliente y contrato con acciones diferenciadas y presupuesto mensual junto al nombre. La periodicidad se configura directamente por instalación junto a sus máximos; no se introduce una periodicidad global por contrato.
+
+## 2026-12-10 · Ficha de instalación sin navegación duplicada
+- En la ficha individual no se navega a otras sedes, ni con botones ni con el teclado. Los controles de búsqueda y avance por sede pertenecen a la matriz de contrato. No se cambia el selector de materiales ni el modelo de presupuesto.

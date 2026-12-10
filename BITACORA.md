@@ -93,3 +93,7 @@
 - Archivo: `src/components/modules/ClientInstallationsModule.tsx`. Comprobado en código: una acción por instalación, tres pestañas internas, ID de sede conservado al abrir la matriz y selector de materiales intacto. Falta verificar con sesión iniciada en [Preview](https://alemsi-materiales-dj1h27a8t-alemsi.vercel.app/?vista=clientes), incluidas dos sedes y ancho móvil.
 
 - Primer build detenido por una prueba estática que buscaba el botón anterior. En `aec937e` se actualizó la prueba para verificar el ingreso a la ficha y la sede correcta al abrir la matriz. El enlace anterior quedó reemplazado por el Preview de esa corrección.
+
+## 2026-12-10 · Ficha de instalación sin navegación duplicada
+- Arauco · `work/clientes-ficha-unificada`. Una sede abierta muestra solo sus secciones y acciones. Buscar instalación y Guardar y anterior/siguiente quedan en la matriz general. Enter dentro de la sede no navega a otra. Selector de materiales sin cambios; no se modifican datos ni producción.
+- Archivos: `ClientInstallationsModule.tsx` y `tests/qa-unified-client-sheet.mjs`. Pendiente: compilación y prueba autenticada en escritorio/móvil. El Preview de esta revisión reemplaza los enlaces anteriores para este flujo.

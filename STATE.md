@@ -339,3 +339,6 @@
 
 ## Ficha unificada de clientes — 2026-12-10
 - Candidato en `work/clientes-ficha-unificada`, basado en `2a561da`. Administración: datos del cliente y centro se editan sin salir del contrato; un solo guardado del nombre/presupuesto. Cada instalación abre su matriz en su propio contexto. Sin cambios a producción ni migraciones. Ver Bitácora para resultados y límites.
+
+## 2026-12-10 · Ficha de instalación sin navegación duplicada
+- Candidato en `work/clientes-ficha-unificada`, no publicado en producción. Misma navegación en escritorio y móvil: una acción por sede y tres pestañas internas. Pendiente verificación visual autenticada en dos anchos.
