@@ -1,5 +1,8 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-10 · Arauco · QA operativo desde interfaz
+- Producción `main@2a561da`; se registró la línea base de inventario y entregas. Fase 1 bloqueada: el importador solo recibe CSV y la guía indica extracción externa; falta el PDF exacto. Sin operaciones de escritura en la app, cambios de código ni envíos. [Informe de prevalidación](qa/reportes/2026-12-10-ciclo-completo.md).
+
 ## 2026-12-10 · Arauco · Publicación de Recepción
 - Admin Total confirma en un paso; Admin y Bodega registran parciales pendientes, que cotejan Finanzas/Gerencia. Migración diferencial aplicada. Sin envíos de prueba y sin habilitar SII. Prueba real de dos folios con 5 unidades revertidas.
 
