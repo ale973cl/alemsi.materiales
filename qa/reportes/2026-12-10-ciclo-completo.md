@@ -105,3 +105,7 @@ Alejandro confirmó PDF → prompt copiado de la interfaz → CSV → carga en A
 - En el código desplegado, únicamente 429 espera y reintenta; únicamente 404 prueba otro modelo. Un 503 de Gemini termina la lectura y el API de ALEMSI devuelve 502 al navegador con el mensaje que incluye 503. Releer envía una nueva solicitud, que en esta prueba sí produjo datos sin cambiar el PDF.
 - Google Cloud Console, proyecto `lector-docs-gratis`, mostró una ventana 07:45–13:45 de Chile con consultas del panel y sin `GenerateContent` ni 503 visibles. No confirma que la clave de producción pertenezca a ese proyecto ni a `alemsi-materiales`. No se cambiaron claves, proyectos ni facturación.
 - Recomendación para una corrección posterior: reintentos acotados con espera creciente y variación para 503, y registro de estado estructurado, duración e identificador de solicitud cuando esté disponible, sin guardar claves, datos de factura ni texto del documento. Ver [guía oficial de reintentos](https://ai.google.dev/gemini-api/docs/troubleshooting#retry-strategy).
+
+## Asignación de prueba a centros de negocio
+
+- Con aprobación de Alejandro, por Administración → Clientes → Editar datos se guardó **SERNATUR y Subsecretaría del Deporte → ALEMSI Servicios** y **JUNJI y Dirección del Trabajo → Luis Díaz**. Se verificó el nombre del centro en la ficha posterior al guardado para cada uno. Se usaron los dos centros activos existentes. No se crearon centros, facturas ni movimientos de stock. No se ha verificado todavía el agrupamiento de reportes ni el flujo de compra con cada RUT.
