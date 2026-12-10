@@ -29,3 +29,6 @@
 
 ## 2026-12-10 · Ficha de instalación sin navegación duplicada
 - En la ficha individual no se navega a otras sedes, ni con botones ni con el teclado. Los controles de búsqueda y avance por sede pertenecen a la matriz de contrato. No se cambia el selector de materiales ni el modelo de presupuesto.
+
+## 2026-12-10 · Etapas y comunas de Entregas en móvil (piloto)
+- Reemplaza la barra de etapas desplazable de 2026-11-28: en móvil las etapas no se esconden en carrusel; se muestran todas, en orden fijo y en dos columnas. Las comunas se eligen desde un filtro compacto que usa las mismas etiquetas que el buscador; tablet y escritorio conservan los botones. Las acciones sobre la lista no van dentro de la caja de filtros. Piloto limitado a Entregas; no se extiende a otros módulos hasta revisarlo.

@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Piloto móvil de Entregas · 2026-12-10
+- Rama `work/clientes-ficha-unificada`, código `b01abe1`. Móvil (≤760 px): seis etapas en orden fijo y dos columnas, texto íntegro y contadores, sin carrusel. Comunas en filtro compacto con búsqueda, selección múltiple inmediata, Limpiar y Listo; tablet y escritorio conservan los botones. «Agregar N paradas visibles» junto a Designar ruta. Misma semántica de filtrado (etiquetas `city`). Verificado en Preview a 320, 360, 390, 768 y 1440, sin guardar datos. Pendiente: probar «Agregar N paradas» con rutas por asignar (hoy 0) y Escape en un dispositivo real. Sin extender el patrón a otros módulos.
+
 ## Recepción en Production · 2026-12-10
 - Base única y activación explícita con ref coincidente en Vercel. Aplicada `20261210022403_recepcion_parcial_perfiles_operativos`; cotejo por roles y reintentos verificados en QA-R01 con reversión. La lista blanca se aplica también en Production. [Detalle y evidencia](docs/recepcion-produccion-qa-r01.md).
 
