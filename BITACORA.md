@@ -1,0 +1,81 @@
+# Bitácora — ALEMSI Materiales
+
+## 2026-12-10 · Arauco · Tramo A
+- Aplicado solo el diferencial de recepción: índice y RPC multi-factura, sin reejecutar migraciones históricas. Verificados el nuevo registro, ambos RPC V2 intactos, base sin cambios de inventario tras reversión y compilación. La captura móvil y el reintento de adjuntos permanecen en la rama; su prueba de operador pertenece a B.
+
+## 2026-12-10 · Arauco · work/recepcion-foto-movil
+- Agrega la opción de mantener saldo pendiente en una OC parcial y admitir el siguiente folio, sin crear una segunda OC. Archivos: acción y ruta de contexto de Recepción, formulario, migración transaccional y pruebas. QA: segunda factura, reintento sin duplicar, folio/receptor incorrecto, cierre y compatibilidad del flujo anterior. Suite 485/485, compilación correcta. No aplicar migración a producción. Para continuidad: falta verificar desde el navegador autenticado contra la base de QA y probar cámara real.
+
+## 2026-12-09 · Arauco · work/recepcion-foto-movil
+- Corrige exceso de tamaño en captura móvil y da salida clara a 413/errores no JSON. Mismo archivo preparado para OCR y respaldo con/sin OC, sin modificar PDFs válidos. Pruebas focalizadas: PDF intacto, presupuesto multipart, JPG, HEIC decodificable, errores; tipado sin errores. Pendiente: recorrido móvil y confirmación en QA. No se modificó producción ni la base.
+
+## 2026-12-09 · Arauco · Recepción sin centros configurados
+- Activada la regla inicial: el maestro vacío acepta un receptor válido; al agregar el primer centro se exige coincidencia. Probado con/sin OC y sin afectar la versión anterior ni datos históricos.
+
+## 2026-12-09 · Arauco · work/recepcion-rut-receptor
+- Distingue emisor y receptor en formulario, OCR y guardado. Vínculo de la factura con su centro comprador, sin particiones de inventario ni cambios en histórico. Activación gradual: el Preview nuevo aplica la regla; los despliegues anteriores no se bloquean al no declarar el dato todavía.
+- Probado con las funciones canónicas de confirmación: receptor inválido no mueve stock con/sin OC; dos compradores autorizados comparten inventario y el reintento no duplica.
+
+## 2026-12-09 · Arauco · work/administracion-centros-negocio
+- Agrega un catálogo de centros y su selector por cliente, con RUT validado y permisos por rol. No crea centros reales ni cambia recepciones. Pendiente: activar migración, confirmar el tratamiento contable por receptor y verificar el recorrido autenticado.
+
+## 2026-12-09 · Arauco · work/navegacion-regreso-modulo
+- Corregido el clic repetido de todo el menú principal: se limpia la sede/campaña/cliente de la URL y se reinicia la vista del módulo. Regresión cubre todos los módulos principales sin tocar la acción de Recepción.
+
+## 2026-12-09 · Arauco · work/inicio-levantamiento-contextual
+- Las tres campañas abiertas actuales son directas. Inicio ya no muestra levantamientos sin tareas, ni un acceso genérico fuera de campaña. El botón abre la ficha de levantamiento o el listado de campañas si corresponde. Se retira el contador de correo de Inicio sin tocar el envío.
+- Sin cambios de datos, permisos o producción.
+
+## 2026-12-09 · Arauco · work/entregas-contadores-exclusivos
+- Caso observado: 10 guías en tránsito y ninguna antes de salida; el contador anterior las agrupaba. Se separan ambas etapas en Inicio y seguimiento sin alterar guías ni saldos. Incluye regresión de paso preparación → tránsito → entregada.
+
+## 2026-12-09 · Arauco · work/entregas-sobrante-ruta
+- Formulario con ajuste opcional, saldo confirmado por la base y justificación interna. El registro usa la firma y el flujo actual. Consume sobrantes de paradas anteriores dentro de la misma ruta, campaña y contrato, sin doble consumo ni movimiento nuevo de bodega.
+- Probado en PostgreSQL aislado: una parcial deja saldo, dos guías lo consumen una sola vez, exceso/usuario ajeno/sin motivo/presupuesto insuficiente se bloquean; motivo privado e inventario intacto.
+- Pendiente: activación aislada y validación del formulario y la guía exterior; no aplicar a la base compartida sin autorización independiente.
+
+## 2026-12-09 · Arauco · work/entregas-permiso-asignado
+- Objetivo: alinear el permiso de registro con la asignación de la ruta.
+- Hecho: habilitar Gerencia en la acción de registro y en el RPC; permanece la validación de asignación de cada guía. No se altera el rol personal ni el flujo de stock.
+- Archivos: dispatch-actions, migración SQL, qa-dispatch-mobile, STATE y DECISIONES.
+- Probado: en PostgreSQL de prueba, el asignado registra con firma y auditoría; otro usuario, ruta no iniciada, perfil inactivo, excedente y doble confirmación no escriben otra entrega.
+- Pendiente: validación autenticada del guardado y del PDF; no aplicar a producción sin autorización.
+- Nota para Claude: el proyecto QA existente no tiene el esquema de rutas ni el RPC. Los códigos de operario son otro alcance.
+
+## 2026-12-09 · Arauco · work/entregas-seguimiento-rutas
+- Objetivo: mostrar al supervisor la ruta preparada aunque la entregue otra persona; conservar comunas según la campaña en Preparación.
+- Hecho: tras marcar preparada, En entrega muestra Pendiente de salida con el responsable. Solo quien entrega conserva Iniciar ruta; la operación no cambia por visualizar. Preparación deriva comunas del contexto filtrado sin encerrar el selector al primer filtro de comuna.
+- Archivos: DispatchDeliveryModule, DeliveryRoutesModule y qa-dispatch-mobile.
+- Probado: ruta de diez paradas y responsable cotejados en la base sin cambios; pruebas del contrato de vistas y del filtro contextual. Pendiente: confirmar ambas vistas con sesión real.
+- Nota para Claude: el consolidado de preparación y la hoja de ruta aún no se unifican; no confundir visibilidad de una ruta con iniciar el despacho.
+
+## 2026-12-09 · Arauco · work/recepcion-cotejo-y-retorno
+- Objetivo: evitar decisiones de faltantes con un documento que no corresponde y volver a OC pendientes en un clic.
+- Hecho: cotejo detiene el formulario si el RUT no corresponde o el folio ya aparece registrado para el mismo emisor y tipo; el guardado existente sigue siendo la protección final. Al confirmar con OC o pulsar Recepción se muestra la lista de pendientes. El ingreso existente conserva la asociación OC/campaña. El campo de días permite borrar el cero.
+- Archivos: ConnectedReceiptModule, ReceiptPaymentFields, OperationalApp, API de contexto de recepción, receipt-document-check y qa-receipt-integrity.
+- Pruebas: casos de RUT distinto, duplicado normalizado, otro proveedor con el mismo folio, folio nuevo e identificación incompleta. Pendiente: prueba autenticada de la pantalla en Preview.
+- Nota para Claude: no se migró la base. Varios folios por OC y el costo antes/después en Kardex siguen pendientes; no reutilizar una factura para demostrar recepción parcial.
+
+## 2026-12-08 · Arauco · work/clientes-historial-entregas
+- Objetivo: separar la guía histórica de la operación de Campañas.
+- Hecho: el historial del contrato distingue guías operativas por campaña y referencias históricas. La guía 392 se enlaza solo desde Galvarino en el período documentado. Sin escrituras a la base.
+- Archivos: InstallationDeliveryReconciliation, ClientInstallationsModule, CampaignsModule, installation-delivery-report-actions, client-delivery-history y qa-installation-delivery.
+- Probado: recorrido lógico con sedes de dos clientes en una misma campaña, deduplicación, guía sin campaña y referencia histórica. Falta prueba autenticada en Preview.
+- Nota para Claude: reutilizar el filtro por ID de instalación y no cargar historial en Campañas.
+
+## 2026-12-08 · Arauco · Planificación
+- Se separó el listado por estado y se retiró Levantamientos del menú general. El detalle conserva el acceso solo cuando corresponde y la vista del requerimiento directo.
+- Archivos: OperationalApp y CampaignsModule. No modifica datos, estados ni cálculos de campaña. No desplegar producción.
+
+## 2026-12-08 · Arauco · work/clientes-historial-entregas · Abastecimiento
+- R01: dos OC en borrador sin recepciones; el listado no dejaba ver los requerimientos con compra pendiente cero.
+- Las líneas permanecen visibles. El estado se deriva del saldo que lee la app y del estado real de la OC. El acceso directo reutiliza la vista sin titularla Levantamientos.
+- Archivos: ConsolidatedSupplyModule, OperationalApp, campaign-supply-balance, load-campaign-supply-balance y qa-material-circuits.
+- Prueba: 8/48/16 con borrador, emisión, recepción parcial/completa y cobertura por guías. No modifica compras, recepción, stock ni configura producción.
+
+## 2026-12-08 · Arauco · work/abastecimiento-alcance-necesidades
+- Objetivo: separar la consulta por instalación del consolidado masivo.
+- Hecho: se conserva el ID al navegar; la consulta de sede se acota en servidor y el consolidado mantiene el motor de compra existente. No cambia datos, inventario, recepción ni producción.
+- Archivos: page, OperationalApp, CampaignsModule, ConsolidatedSupplyModule, SiteSupplyNeeds, supply-scope y qa-material-circuits.
+- Probado: enlaces de sede y campaña, exclusión de 29 sedes y de otra campaña, y rechazo de un enlace inválido sin ampliarlo a toda la campaña.
+- Pendiente: validar la pantalla autenticada en Preview. Nota para Claude: no repartir OC ni stock de toda la campaña entre sedes sin una regla de asignación aprobada.

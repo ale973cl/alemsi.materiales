@@ -1,4 +1,18 @@
 export type SupplyBalance={required:number;covered:number;available:number;incoming:number;purchaseRequired:number};
+export type CampaignSupplyBalance=SupplyBalance&{draftIncoming:number};
+export function supplyDisplayState(balance:CampaignSupplyBalance|null){
+ if(!balance)return null;
+ if(balance.purchaseRequired>0)return "Por comprar";
+ const uncoveredAfterStock=Math.max(0,balance.required-balance.covered-balance.available);
+ if(uncoveredAfterStock>0){
+  const issued=Math.max(0,balance.incoming-balance.draftIncoming);
+  if(issued>=uncoveredAfterStock)return "Solicitado · por recibir";
+  if(balance.draftIncoming>0)return "OC en borrador";
+ }
+ if(balance.covered>=balance.required)return "Cubierto por guías";
+ if(balance.available>0)return "Disponible en bodega";
+ return null;
+}
 const positive=(v:unknown)=>Math.max(0,Number(v)||0);
 export function supplyBalance(required:unknown,covered:unknown,stock:unknown,reserved:unknown,incoming:unknown):SupplyBalance{
  const need=positive(required),coverage=Math.min(need,positive(covered)),available=Math.max(0,Number(stock||0)-positive(reserved)),inbound=positive(incoming);

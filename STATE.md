@@ -1,5 +1,42 @@
 # STATE — ALEMSI Materiales
 
+## Tramo A · cierre V1 · 2026-12-10
+- Base exclusiva compartida con Preview: `vxqxbjkttymgvyskzheu`. Rama integrada: `preview/control-entregas-20261203`. Aplicada `20261210014908_recepcion_multi_factura_tramo_a`. 4 recepciones y 4 movimientos (10 unidades) solo dentro de un ensayo reversible, sin cambios residuales. V2 y permisos preservados. Tramo B depende de la configuración y validación en Preview por Claude. [Evidencia y configuración](docs/recepcion-tramo-a-qa-r01.md).
+
+## Recepciones parciales en una misma OC · 2026-12-10
+- Candidato: Recepción permite mantener el saldo en la OC original al confirmar una factura parcial. Una factura de folio distinto puede recibir el resto sin duplicar stock; al completar las cantidades se cierra la OC. El cierre de faltantes existente se conserva si no se activa la opción. Migración sin aplicar. Pendiente: prueba autenticada desde Recepción con la base de QA habilitada.
+
+## Recepción móvil · 2026-12-09
+- JPG/PNG/WebP que superan el límite se preparan como JPEG antes de enviarlas; HEIC/HEIF solo se convierte si el navegador la puede leer. PDF se conserva sin modificar, hasta 4 MB. No cambia el guardado de inventario, el modelo de permisos ni la base. Pendiente: prueba física en iPhone/Android y guardado de una recepción en QA.
+
+## RUT receptor en Recepción — 2026-12-09
+- Una factura solo ingresa si su RUT receptor pertenece a un centro registrado. El servidor y la base validan el guardado con o sin OC. No divide bodega ni reclasifica históricos. Migración no aplicada en base compartida.
+
+## Maestro de centros de negocio — 2026-12-09
+- Maestro con titular por RUT y selector en Clientes; no modifica la ruta ni la propiedad tributaria de facturas. Conserva las etiquetas históricas hasta una asignación autorizada. Migración aditiva sin aplicar en base compartida.
+
+## Regreso al inicio del módulo — 2026-12-09
+- Pulsar de nuevo un botón del menú principal cierra el detalle local, limpia el contexto del enlace y vuelve al inicio del módulo. Recepción mantiene el retorno en un clic. Sin cambios en datos, roles ni producción.
+
+## Indicador contextual — 2026-12-09
+- Inicio cuenta levantamientos pendientes solo en campañas abiertas no directas. Oculta ese indicador y el gráfico si no hay trabajo pendiente. Una sola campaña abre su levantamiento directamente. Se retira solo el contador de correos de Inicio.
+
+## Contadores disjuntos de Entregas — 2026-12-09
+- Inicio separa las guías antes de salida de las que están en tránsito. Mismo criterio para indicadores y seguimiento agrupado; sin escrituras ni cambios de permisos.
+
+## Sobrante de ruta — 2026-12-09
+- Candidato: completar una guía con sobrante real de una parada anterior de la misma ruta, campaña y contrato. Límite de instalación vigente, sin nueva guía y sin cambiar stock de bodega. Origen y motivo solo en auditoría. Migración en revisión; no aplicada a la base compartida.
+
+## Permiso de registro de entrega — 2026-12-09
+- El perfil Gerencia puede registrar una guía de su propia ruta activa; no se cambia el rol de Luis ni se otorga acceso a rutas ajenas. La acción y el RPC deben desplegarse juntos. Migración sin aplicar a la base que usa producción. Pendiente: guardado autenticado y PDF con la migración activa en un entorno de prueba.
+
+## Seguimiento de rutas — 2026-12-09
+- Rama candidata `work/entregas-seguimiento-rutas` sobre `984750d`. Una ruta preparada entra en la pestaña En entrega con el estado visual Pendiente de salida y su responsable. El permiso para iniciarla no cambia. Preparación filtra sus comunas por el contexto seleccionado. Sin cambios de base ni producción.
+
+## Cotejo y retorno de recepción — 2026-12-09
+- Rama candidata `work/recepcion-cotejo-y-retorno` basada en `3eebe48`, conserva la separación de guía histórica y la consulta de campaña/sede. Bloquea la pantalla de faltantes mientras el documento sea incompatible, incompleto o ya registrado en el historial cargado. Recepción contra OC vuelve a pendientes; el botón Recepción reinicia su vista en un clic. No se modifican órdenes, inventario, ponderado ni producción.
+- Pendiente: validar en sesión real; la restricción de una factura por OC y el histórico explícito de costos en Kardex no cambian en este paso.
+
 ## Conteo físico — 2026-11-30
 - Log de Preview: `Indica el motivo del ajuste` cuando el motivo tiene menos de cinco caracteres; la interfaz solo comprobaba que no estuviera vacío. Se alinea validación y se retorna un resultado de error en español en vez de lanzar errores esperados al cliente.
 - Se conserva cálculo de diferencia, movimiento y auditoría; entrada vacía no equivale a cero y se evita doble envío simultáneo desde la pantalla. Pruebas de regresión con Supabase simulado en `qa-inventory-master.mjs`; sin escrituras remotas ni cambios en Production. Validación autenticada y concurrencia entre sesiones no certificadas.
@@ -289,3 +326,10 @@
 - Guardas de servidor: despacho manual fuera de campaña por máximo local y mes Chile, reservas y entregas del período, presupuesto mensual global y asignación local si existe, stock Kardex libre. Si existe campaña abierta, usar requerimiento confirmado (no guía extraordinaria paralela). Cierre normal y forzado verifican necesidades efectivamente entregadas y guías físicamente cerradas. Retorno a bodega no resuelve necesidad. Mensajes concretos en UI. Costos actuales referenciales, sin precio histórico en líneas. Pendiente blindaje transaccional SQL compartido y prueba autenticada; no se alteran registros históricos ni Production.
 
 - Parche de defensa transaccional en supabase/setup/dispatch-campaign-integrity.sql: trigger de líneas manuales, revocación de creación directa, trigger de cierre. NO aplicado a base compartida; requiere validar permisos, rutas y concurrencia antes de activación. El retorno físico no equivale a una resolución autorizada de la necesidad. No existe aún mecanismo de renuncia de demanda positiva por Gerencia, por seguridad se mantiene bloqueo hasta cubrirla.
+
+## Historial por cliente e instalación — 2026-12-08
+- Candidato en `work/clientes-historial-entregas`, base `19a511e`. Campañas ya no muestra el bloque fijo de Galvarino. La ficha del contrato muestra sus guías y referencias históricas dentro de una única fila por sede.
+- La guía 392 se conserva como respaldo. No se cambiaron cantidades, saldos, datos del maestro ni campañas. Validación autenticada del Preview pendiente.
+- Planificación separa Abiertas y Cerradas, mantiene Matriz de materiales aparte y muestra Levantamientos únicamente dentro de las campañas abiertas que lo requieren.
+- Candidato Abastecimiento: necesidades visibles con compra pendiente cero; muestra borradores, OC emitidas por recibir y stock a partir del saldo. QA-R01 tiene 2 borradores y 0 recepciones verificados. El Preview requiere validación autenticada.
+- Candidato `work/abastecimiento-alcance-necesidades`: Planificación enlaza explícitamente a toda la campaña; el paso desde una sede consulta únicamente su requerimiento confirmado. La consulta por sede no cambia saldos ni permite emitir OC. Pendiente recorrido autenticado en Preview.

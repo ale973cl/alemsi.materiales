@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const ui=read("src/components/OperationsHome.tsx"),css=read("src/app/home-desktop-density.css"),layout=read("src/app/layout.tsx");
-test("las seis tarjetas KPI mantienen el botón y la navegación real",()=>{
- assert.match(ui,/workload\.map\(item=><button/);
- assert.match(ui,/onClick=\{\(\)=>navigate\(item\.destination\)\}/);
+test("las tarjetas visibles mantienen el botón y la navegación real",()=>{
+ assert.match(ui,/visibleWorkload\.map\(item=><button/);
+ assert.match(ui,/onClick=\{\(\)=>openMetric\(item\)\}/);
  assert.match(ui,/className="operationsKpiAction" aria-hidden="true">→/);
  assert.doesNotMatch(ui,/Abrir sección →/);
 });

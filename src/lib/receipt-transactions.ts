@@ -6,8 +6,8 @@ export function receiptTransactionsEnabled(env:Record<string,string|undefined>=p
  return true;
 }
 
-/** Confirm invoice and stock only against an explicitly identified isolated test database.
- * Never rely on VERCEL_ENV alone: Preview may still point to the shared database.
+/** Confirm invoice and stock only against an explicitly designated ALEMSI database.
+ * Never rely on VERCEL_ENV alone: the service requires an explicit identity match.
  */
 export type ReceiptConfirmationStatus={enabled:boolean;reason:string};
 export function receiptConfirmationStatus(env:Record<string,string|undefined>=process.env):ReceiptConfirmationStatus {
@@ -17,7 +17,7 @@ export function receiptConfirmationStatus(env:Record<string,string|undefined>=pr
   return locked("Recepción en modo revisión: la confirmación única y el ingreso a inventario aún no están habilitados para este Preview. Ningún movimiento se registró.");
  let currentRef="";
  try{currentRef=new URL(env.NEXT_PUBLIC_SUPABASE_URL||"").hostname.split(".")[0]}catch{}
- // ALEMSI currently uses its existing disposable test project; require an explicit matching ref in Preview.
+ // ALEMSI uses one shared project; require its explicit matching ref in Preview.
  const testRef=String(env.ALEMSI_RECEIPT_TEST_SUPABASE_REF||"").trim();
  if(!currentRef||!testRef||currentRef!==testRef)
   return locked("El Supabase configurado no coincide con el proyecto declarado para las pruebas de recepción. Se bloqueó el guardado para evitar registrar en otro proyecto.");

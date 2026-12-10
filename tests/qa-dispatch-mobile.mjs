@@ -7,3 +7,35 @@ test("móvil y escritorio comparten búsqueda contextual sin desplegables de cam
 test("filtros restringidos a la etapa y etiquetas combinadas",()=>{assert.match(ui,/suggestions.map\(suggestionContext\)/);assert.match(ui,/archiveGuides.map\(archiveContext\)/);assert.match(ui,/stageRows.map\(dispatchContext\)/);assert.match(ui,/matchesDispatchContext\(suggestionContext\(s\),tags,searchQuery\)/);assert.match(ui,/matchesDispatchContext\(archiveContext\(g\),tags,searchQuery\)/);assert.match(routes,/contexts\(r\).some\(c=>matchesDispatchContext/);});
 test("no altera selección de preparación, creación de guías ni ruta",()=>{for(const token of ['generateBatch=async','generateSuggestion=async','setRouteOpen(true)','DeliveryRoutesModule','setBatchSelected','CreateDispatchModal'])assert.ok(ui.includes(token),token);});
 test("búsqueda compacta y táctil",()=>{assert.match(css,/@media\(max-width:760px\)/);assert.match(css,/min-height:44px!important/);assert.match(layout,/import "\.\/dispatch-mobile-search\.css"/);assert.match(ui,/className="dispatchBuckets"/);assert.match(ui,/Instalaciones por preparar/);});
+
+test("seguimiento anuncia ruta preparada sin iniciarla ni ampliar permisos",()=>{
+ assert.match(ui,/statusFilter=\{\["Asignada"\]\} onPrepared=\{\(\)=>changeStage\("En tránsito"\)\}/);
+ assert.match(ui,/statusFilter=\{\["Preparada","En tránsito","Parcialmente entregada"\]\}/);
+ assert.match(routes,/r.status==="Preparada"\?"Pendiente de salida":r.status/);
+ assert.match(routes,/r.status==="Preparada"&&deliveryTask&&<button/);
+ assert.match(routes,/await confirmRoutePrepared\(r.id\);await loadRoutes\(\);router.refresh\(\);onPrepared\?\.\(\)/);
+});
+
+test("Preparación ofrece comunas del contexto filtrado y no de toda la base",()=>{
+ assert.match(ui,/prepContextTags=tags.filter\(t=>t.kind!=="city"\)/);
+ assert.match(ui,/scopedSuggestions=suggestions.filter\(s=>matchesDispatchContext\(suggestionContext\(s\),prepContextTags,searchQuery\)\)/);
+ assert.match(ui,/communeOptions=isPreparation\?communesOf\(scopedSuggestions.flatMap/);
+});
+
+test("Gerencia puede confirmar desde el formulario sin quedar bloqueada por la acción",()=>{
+ const actions=read("src/app/dispatch-actions.ts");
+ const start=actions.indexOf("export async function registerDeliveryWithEmail");
+ const end=actions.indexOf("export async function createComplementaryDispatch",start);
+ const registration=actions.slice(start,end);
+ assert.match(registration,/ctx\(\["Admin Total","Admin","Bodega","Supervisora","Gerencia"\]\)/);
+ assert.match(registration,/supabase\.rpc\("register_dispatch_delivery_v2"/);
+ assert.doesNotMatch(actions.slice(end),/ctx\(\[[^\]]*"Gerencia"/);
+});
+test("Gerencia no puede registrar guías fuera de su ruta activa",()=>{
+ const sql=read("supabase/migrations/20261209162000_allow_assigned_gerencia_delivery.sql");
+ assert.match(sql,/where id=u and active/);
+ assert.match(sql,/v_role not in \('Admin Total','Admin','Bodega','Supervisora','Gerencia'\)/);
+ assert.match(sql,/x\.dispatch_id=p_dispatch_id and r\.status in \('En tránsito','Parcialmente entregada'\) and \(r\.delivery_assignee_id=u or v_role in \('Admin Total','Admin','Bodega'\)\)/);
+ assert.match(sql,/v_d\.status<>'En tránsito'/);
+ assert.match(sql,/v_qty>v_required/);
+});

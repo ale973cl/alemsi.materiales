@@ -1,10 +1,22 @@
+import {normalizeBusinessCenterRut} from "../src/lib/business-centers.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {operationalTitles,operationalView} from "../src/lib/operational-view.ts";
+import {operationalModuleReentry,operationalTitles,operationalView} from "../src/lib/operational-view.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const app=read("src/components/OperationalApp.tsx"),page=read("src/app/page.tsx"),dispatch=read("src/components/modules/DispatchDeliveryModule.tsx"),supply=read("src/components/modules/ConsolidatedSupplyModule.tsx");
 const views=Object.keys(operationalTitles);
+test("volver a pulsar un módulo principal reinicia su detalle sin afectar Recepción",()=>{
+ for(const view of ["inicio","campañas","consolidado","inventario","entregas","finanzas","clientes"]){
+  const r=operationalModuleReentry(view,view,"https://example.test/?vista="+view+"&campana=c&instalacion=i&cliente=x&toma=1&prueba=1");
+  assert.deepEqual([...r.searchParams],[["vista",view],["prueba","1"]]);
+ }
+ assert.equal(operationalModuleReentry("finanzas","clientes","https://example.test"),null);
+ assert.equal(operationalModuleReentry("recepcion","recepcion","https://example.test/?oc=x"),null);
+ assert.match(app,/setModuleReset\(value=>value\+1\)/);
+ assert.match(app,/<Fragment key=\{moduleReset\}/);
+ assert.match(app,/router\.replace\(root\.pathname\+root\.search\+root\.hash/);
+});
 test("navegación sincroniza vista y datos del servidor",()=>{assert.match(app,/const tab=operationalView\(initialTab\)/);assert.doesNotMatch(app,/\[tab,setTab\]/);assert.match(page,/OperationalApp key=\{view\} initialTab=\{view\}/);for(const v of views)assert.ok(app.includes('tab==="'+v+'"'));});
 for(const invalid of [undefined,null,"","constructor","__proto__","otra",[],{},15])test("vista inválida "+String(invalid)+" cae en Inicio",()=>assert.equal(operationalView(invalid),"inicio"));
 test("límite de error de vista no destruye navegación",()=>{assert.match(app,/<OperationalBoundary key=\{tab\}/);assert.match(read("src/components/OperationalBoundary.tsx"),/getDerivedStateFromError/);assert.match(read("src/app/error.tsx"),/Reintentar consulta/);});
@@ -49,4 +61,37 @@ for(const role of ["Admin Total","Admin","Gerencia","Bodega","Finanzas","Supervi
 test("render Finanzas con cliente y contratos sin instalaciones",()=>{const f=fixture("Admin Total",0);f.clientInstallations=[{id:"c",legal_name:"Cliente QA",contracts:[{id:"k",name:"Contrato",active:true,net_budget:50000}]}];const html=renderToStaticMarkup(React.createElement(App,{...f,initialTab:"finanzas"}));assert.match(html,/Cliente QA/);assert.match(html,/50[.\s]000/);});
 test("render Entregas con contrato sin instalaciones no derriba la vista",()=>{const f=fixture("Admin Total",0);f.clientInstallations=[{id:"c",legal_name:"Cliente QA",contracts:[{id:"k",name:"Contrato"}]}];const html=renderToStaticMarkup(React.createElement(App,{...f,initialTab:"entregas"}));assert.match(html,/Despachos y entregas/);});
 
-test("Inicio renderiza indicadores, accesos y presupuesto una sola vez; solo gráficos plegables",()=>{const f=fixture("Admin Total",0);f.homeInsights={deliveries:{total:8,delivered:2,inProgress:5,incident:1,truncated:false,groups:{client:[],campaign:[],period:[]}},budgets:[{id:"k",client:"Cliente QA",contract:"Contrato QA",netBudget:336500}]};const Home=load(resolve(root,"src/components/OperationsHome.tsx")).default;const html=renderToStaticMarkup(React.createElement(Home,{summary:f.summary,insights:f.homeInsights,navigate:noop}));for(const key of ["operationsKpiGrid","operationsActionsGrid","operationsBudgetSummary","operationsMasterGrid"])assert.equal((html.match(new RegExp('class="'+key+'"','g'))||[]).length,1,key);assert.equal((html.match(/class="operationsKpi"/g)||[]).length,9);assert.equal((html.match(/operationsGraph/g)||[]).length,2);assert.doesNotMatch(html,/mobileGraphExpanded|operationsDeliveryTotals|operationsMobileStart/);assert.match(html,/aria-expanded="false" aria-controls="operations-workload-chart operations-delivery-chart"/);assert.match(html,/Mostrar gráficos/);});
+test("Inicio renderiza indicadores, accesos y presupuesto una sola vez; solo gráficos plegables",()=>{const f=fixture("Admin Total",0);f.summary.openDispatches=0;f.summary.inTransitDispatches=10;f.homeInsights={deliveries:{total:13,delivered:2,inProgress:0,inTransit:10,incident:1,truncated:false,groups:{client:[],campaign:[],period:[]}},budgets:[{id:"k",client:"Cliente QA",contract:"Contrato QA",netBudget:336500}]};const Home=load(resolve(root,"src/components/OperationsHome.tsx")).default;const html=renderToStaticMarkup(React.createElement(Home,{summary:f.summary,insights:f.homeInsights,navigate:noop}));for(const key of ["operationsKpiGrid","operationsActionsGrid","operationsBudgetSummary","operationsMasterGrid"])assert.equal((html.match(new RegExp('class="'+key+'"','g'))||[]).length,1,key);assert.equal((html.match(/class="operationsKpi"/g)||[]).length,8);assert.doesNotMatch(html,/Levantamientos pendientes|Correos pendientes/);assert.match(html,/Guías en proceso: 0/);assert.match(html,/Guías en tránsito: 10/);assert.equal((html.match(/operationsGraph/g)||[]).length,2);assert.doesNotMatch(html,/mobileGraphExpanded|operationsDeliveryTotals|operationsMobileStart/);assert.match(html,/aria-expanded="false" aria-controls="operations-workload-chart operations-delivery-chart"/);assert.match(html,/Mostrar gráficos/);});
+
+test("Inicio muestra el conteo de levantamientos solo si hay trabajo aplicable",()=>{
+ const Home=load(resolve(root,"src/components/OperationsHome.tsx")).default;
+ const f=fixture("Admin Total",0);
+ const render=(surveyCampaignIds,count)=>renderToStaticMarkup(React.createElement(Home,{summary:{...f.summary,pendingSurveys:count},insights:{...f.homeInsights,surveyCampaignIds},navigate:noop}));
+ assert.doesNotMatch(render([],3),/Levantamientos pendientes/);
+ assert.doesNotMatch(render(["abierta"],0),/Levantamientos pendientes/);
+ assert.match(render(["abierta"],3),/Levantamientos pendientes: 3/);
+});
+
+test("centros de negocio validan RUT y usan un selector de IDs",()=>{
+ assert.equal(normalizeBusinessCenterRut("0.001 - 9"),"1-9");
+ assert.equal(normalizeBusinessCenterRut("1-8"),null);
+ assert.equal(normalizeBusinessCenterRut("1-9x"),null);
+ assert.match(read("src/components/modules/ClientsMasterView.tsx"),/<select name="business_center_id"/);
+ assert.match(read("src/app/client-structure-actions.ts"),/from\("business_centers"\)\.select\("id,name"\)\.eq\("id",id\)/);
+ const sql=read("supabase/migrations/20261209175500_business_centers_master.sql");
+ assert.match(sql,/enable row level security/);
+ assert.match(sql,/rut text not null unique/);
+ assert.match(sql,/on delete restrict/);
+});
+
+test("facturas con o sin OC verifican el RUT receptor antes de confirmar inventario",()=>{
+ for(const path of ["src/app/receipt-actions.ts","src/app/receipt-no-oc-actions.ts"]){
+  const action=read(path);
+  assert.match(action,/verifyReceiptBuyer\(supabase,documentType,formData.get\("billing_recipient_rut"\)\)/);
+  assert.ok(action.indexOf("await verifyReceiptBuyer")<action.indexOf('rpc("confirm_receipt_once_v3"'));
+  assert.match(action,/p_document:\{billing_recipient_rut:billingRecipientRut/);
+ }
+ const sql=read("supabase/migrations/20261209180500_receipt_buyer_center.sql");
+ assert.match(sql,/before insert or update of billing_recipient_rut,purchasing_center_id,document_type,inventory_posted/);
+ assert.match(sql,/where c.rut=new.billing_recipient_rut/);
+});

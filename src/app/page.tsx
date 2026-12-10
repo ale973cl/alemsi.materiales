@@ -1,8 +1,11 @@
+import {parseSupplyScope} from "@/lib/supply-scope";
 import {operationalView} from "@/lib/operational-view";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import OperationalApp from "@/components/OperationalApp";
-import {summarizeDeliveries,type HomeInsights} from "@/lib/home-insights";
+import type {BusinessCenter} from "@/lib/business-centers";
+import {openSurveyCampaignIds} from "@/lib/campaign-plan";
+import {dispatchInProcessStatuses,dispatchInTransitStatus,summarizeDeliveries,type HomeInsights} from "@/lib/home-insights";
 import {buildBudgetReport,type BudgetReport} from "@/lib/material-budget-report";
 
 const MATERIAL_CATALOG_VIEWS=["material_master_catalog"] as const;
@@ -84,9 +87,10 @@ const loadDispatches=(supabase:any)=>supabase.from("dispatches")
  .select("id,campaign_id,installation_id,guide_number,internal_number,status,observations,parent_dispatch_id,recipient_name,recipient_email,recipient_phone,recipient_rut,recipient_role,recipient_signature,created_at,prepared_at,ready_at,in_transit_at,dispatched_at,delivered_at,cancelled_at,cancellation_reason,email_status,storage_status,complementary_dispatches:dispatches!parent_dispatch_id(id,status,internal_number,guide_number),delivery_route_dispatches(delivery_routes(status)),installations(id,name,address,region,city,commune,delivery_contact_name,delivery_email,delivery_phone,contracts(id,name,code,clients(id,legal_name,rut))),dispatch_lines(id,material_id,required_qty,delivered_qty,pending_qty,materials(id,family,name,supplier_code,presentation,unit))")
  .order("created_at",{ascending:false});
 
-export default async function Page({searchParams}:{searchParams:Promise<{vista?:string}>}){
- const {vista}=await searchParams;
+export default async function Page({searchParams}:{searchParams:Promise<{vista?:string;campana?:string|string[];instalacion?:string|string[]}>}){
+ const {vista,campana,instalacion}=await searchParams;
  const view=operationalView(vista);
+ const supplyScope=view==="consolidado"?parseSupplyScope(campana,instalacion):undefined;
  const supabase=await createClient();
  const {data:{user}}=await supabase.auth.getUser();
  if(!user)redirect("/login");
@@ -99,7 +103,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
 
  let budgetReport:BudgetReport|null=null;
  let homeInsights:HomeInsights={deliveries:null,budgets:null};
- let summary:Record<"clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"financePending"|"emailPending",number|null>={clients:0,installations:0,materials:0,openCampaigns:0,pendingSurveys:0,openPOs:0,partialReceipts:0,openDispatches:0,financePending:0,emailPending:0};
+ let summary:Record<"clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"inTransitDispatches"|"financePending",number|null>={clients:0,installations:0,materials:0,openCampaigns:0,pendingSurveys:0,openPOs:0,partialReceipts:0,openDispatches:0,inTransitDispatches:0,financePending:0};
  let campaigns:any[]=[];
  let activeCampaigns:any[]=[];
  let consolidatedSurveys:any[]=[];
@@ -111,20 +115,31 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
  let clientInstallations:any[]=[];
  let masterClientInstallations:any[]=[];
  let users:any[]=[];
+ let businessCenters:BusinessCenter[]|null=null;
 
  if(view==="inicio"){
   const values=await Promise.all([
    count(supabase,"clients",["active","true"]),count(supabase,"installations",["active","true"]),count(supabase,"materials",["active","true"]),
-   count(supabase,"campaigns",["status","Abierta"]),count(supabase,"campaign_installations",["status","Pendiente"]),
+   count(supabase,"campaigns",["status","Abierta"]),
    count(supabase,"purchase_orders",["status","Emitida"]),count(supabase,"receipts",["status","Parcial"]),
-   countStatuses(supabase,"dispatches",["Borrador","Pendiente","En preparación","Listo para despacho","En tránsito"]),count(supabase,"finance_movements",["status","Pendiente"]),count(supabase,"email_queue",["status","Pendiente"])
+   countStatuses(supabase,"dispatches",dispatchInProcessStatuses),count(supabase,"dispatches",["status",dispatchInTransitStatus]),count(supabase,"finance_movements",["status","Pendiente"])
   ]);
-  summary={clients:values[0],installations:values[1],materials:values[2],openCampaigns:values[3],pendingSurveys:values[4],openPOs:values[5],partialReceipts:values[6],openDispatches:values[7],financePending:values[8],emailPending:values[9]};
-  const [contractResult,campaignResult,deliveriesResult]=await Promise.all([
+  summary={clients:values[0],installations:values[1],materials:values[2],openCampaigns:values[3],pendingSurveys:null,openPOs:values[4],partialReceipts:values[5],openDispatches:values[6],inTransitDispatches:values[7],financePending:values[8]};
+  const [contractResult,campaignResult,deliveriesResult,openCampaignResult]=await Promise.all([
    supabase.from("contracts").select("id,name,net_budget,clients(id,legal_name)").eq("active",true).limit(500),
    supabase.from("campaigns").select("id,label").limit(1000),
-   supabase.from("dispatches").select("id,campaign_id,status,created_at,delivered_at,observations,installations(id,contracts(id,clients(id,legal_name)))").order("created_at",{ascending:false}).limit(1001)
+   supabase.from("dispatches").select("id,campaign_id,status,created_at,delivered_at,observations,installations(id,contracts(id,clients(id,legal_name)))").order("created_at",{ascending:false}).limit(1001),
+   supabase.from("campaigns").select("id,label,status").eq("status","Abierta")
   ]);
+  if(!openCampaignResult.error){
+   const ids=openSurveyCampaignIds(openCampaignResult.data||[]);
+   homeInsights.surveyCampaignIds=ids;
+   if(!ids.length)summary.pendingSurveys=0;
+   else {
+    const result=await supabase.from("campaign_installations").select("installation_id",{count:"exact",head:true}).eq("status","Pendiente").in("campaign_id",ids);
+    if(!result.error)summary.pendingSurveys=result.count??0;
+   }
+  }
   if(!contractResult.error)homeInsights.budgets=(contractResult.data||[]).map((row:any)=>{const client=Array.isArray(row.clients)?row.clients[0]:row.clients;return {id:String(row.id),contract:String(row.name||"Contrato sin nombre"),client:String(client?.legal_name||"Sin cliente"),netBudget:row.net_budget===null?null:Number(row.net_budget)}}).sort((a:any,b:any)=>a.client.localeCompare(b.client,"es"));
   if(!campaignResult.error&&!deliveriesResult.error){
    const visible=(deliveriesResult.data||[]).slice(0,1000);
@@ -161,7 +176,11 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
  }
 
  if(view==="consolidado"||view==="compras"||view==="preparacion"){
-  const surveys=await loadConfirmedSurveys(supabase);consolidatedSurveys=surveys.data||[];
+  const query=loadConfirmedSurveys(supabase);
+  if(supplyScope?.kind==="site")query.eq("campaign_id",supplyScope.campaignId).eq("installation_id",supplyScope.installationId);
+  const surveys=supplyScope?.kind==="invalid"?{data:[],error:null}:await query;
+  if(supplyScope?.kind==="site"&&surveys.error)throw new Error("No se pudieron cargar las necesidades de esta instalación");
+  consolidatedSurveys=surveys.data||[];
   if(view==="preparacion"){const d=await loadDispatches(supabase);dispatches=d.data||[]}
  }
 
@@ -190,7 +209,16 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
    ...catalogResult.rows.map((row:any)=>({...row,active:true})),
    ...(inactiveResult.data||[]).map((row:any)=>({id:row.id,family:row.family,supplier:null,supplier_code:row.supplier_code,product:row.name,presentation:row.presentation,unit:row.unit,net_value:row.current_net_price,availability:0,duplicate_count:1,active:false}))
   ];
-  masterClientInstallations=clientsResult.data||[];campaigns=campaignResult.data||[];users=usersResult.data||[];
+  masterClientInstallations=clientsResult.data||[];
+  if(["Admin Total","Gerencia","Admin"].includes(profile.role)){
+   const [centers,links]=await Promise.all([supabase.from("business_centers").select("id,name,rut").order("name"),supabase.from("clients").select("id,business_center_id").not("business_center_id","is",null)]);
+   if(!centers.error&&!links.error){
+    businessCenters=centers.data||[];
+    const byClient=new Map((links.data||[]).map((row:{id:string;business_center_id:string})=>[row.id,row.business_center_id]));
+    masterClientInstallations=masterClientInstallations.map(row=>({...row,business_center_id:byClient.get(row.id)??null}));
+   }
+  }
+  campaigns=campaignResult.data||[];users=usersResult.data||[];
  }
 
  if(view==="maestro"&&["Admin Total","Gerencia","Admin"].includes(profile.role)){
@@ -231,7 +259,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   else budgetReport=buildBudgetReport({contracts:contracts.data||[],receipts:receipts.data||[],lines:lines.data||[],purchaseLines:purchaseLines.data||[],supplyLines:supplyLines.data||[],runs:runs.data||[]});
  }
 
- return <OperationalApp key={view} initialTab={view} profile={profile} summary={summary} homeInsights={homeInsights} budgetReport={budgetReport}
+ return <OperationalApp key={view} initialTab={view} supplyScope={supplyScope} profile={profile} summary={summary} businessCenters={businessCenters} homeInsights={homeInsights} budgetReport={budgetReport}
   campaigns={campaigns} activeCampaigns={activeCampaigns} consolidatedSurveys={consolidatedSurveys}
   orders={[]} dispatches={dispatches} audit={[]}
   materialCatalog={materialCatalog} materialCatalogSourceCount={materialCatalogSourceCount} materialCatalogError={materialCatalogError}

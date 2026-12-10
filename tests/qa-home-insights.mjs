@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {openSurveyCampaignIds} from "../src/lib/campaign-plan.ts";
+import {dispatchInProcessStatuses,dispatchInTransitStatus,summarizeDeliveries} from "../src/lib/home-insights.ts";
 const get=(f)=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 const page=get("src/app/page.tsx"),ui=get("src/components/OperationsHome.tsx"),lib=get("src/lib/home-insights.ts");
 test("presupuesto financiero proviene solo de net_budget de contratos de materiales",()=>{
@@ -22,4 +24,30 @@ test("sin datos evita engaños y control de máximo de registros",()=>{
  assert.match(page,/\.length>1000/);
  assert.match(ui,/1\.000 movimientos más recientes/);
  assert.match(ui,/Sin acceso a presupuestos/);
+});
+
+test("una guía sale de proceso al entrar a tránsito, sin duplicarse",()=>{
+ const guide={id:"g1",status:"Listo para despacho",created_at:"2026-12-09"};
+ const before=summarizeDeliveries([guide],[]);
+ assert.deepEqual([before.inProgress,before.inTransit,before.total],[1,0,1]);
+ const transit=summarizeDeliveries([{...guide,status:dispatchInTransitStatus}],[]);
+ assert.deepEqual([transit.inProgress,transit.inTransit,transit.total],[0,1,1]);
+ for(const group of ["client","campaign","period"]){
+  const row=transit.groups[group][0];
+  assert.deepEqual([row.inProgress,row.inTransit,row.total],[0,1,1]);
+ }
+ const done=summarizeDeliveries([{...guide,status:"Entregado conforme"}],[]);
+ assert.deepEqual([done.inProgress,done.inTransit,done.delivered,done.total],[0,0,1,1]);
+ assert.ok(!dispatchInProcessStatuses.includes(dispatchInTransitStatus));
+ assert.match(page,/countStatuses\(supabase,"dispatches",dispatchInProcessStatuses\)/);
+ assert.match(page,/count\(supabase,"dispatches",\["status",dispatchInTransitStatus\]\)/);
+ assert.match(ui,/Guías en tránsito/);
+});
+
+test("Inicio excluye campañas directas y cerradas del indicador de levantamiento",()=>{
+ const label=mode=>JSON.stringify({quantityBasis:"monthly",mode});
+ assert.deepEqual(openSurveyCampaignIds([{id:"d",status:"Abierta",label:label("direct")},{id:"c",status:"Cerrada",label:label("survey")}]),[]);
+ assert.deepEqual(openSurveyCampaignIds([{id:"s",status:"Abierta",label:label("survey")},{id:"l",status:"Abierta",label:"Campaña histórica con levantamiento"}]),["s","l"]);
+ assert.match(page,/\.eq\("status","Pendiente"\)\.in\("campaign_id",ids\)/);
+ assert.match(ui,/openSurveyCampaign\(surveyIds\[0\]\)/);
 });

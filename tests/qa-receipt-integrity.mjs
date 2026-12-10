@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {validateReceiptDraft} from '../src/lib/receipt-validation.ts';
 import {receiptTransactionsEnabled,receiptConfirmationStatus} from '../src/lib/receipt-transactions.ts';
-import {detectReceiptMime,inspectReceiptFile,MAX_RECEIPT_FILE_BYTES} from '../src/lib/receipt-file.ts';
+import {detectReceiptMime,inspectReceiptFile,MAX_RECEIPT_FILE_BYTES,prepareReceiptUpload,readReceiptAnalysisResponse} from '../src/lib/receipt-file.ts';
 const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const line={material_id:id(10),received_qty:2,actual_unit_net:100};
 const draft={documentType:'Factura',folio:'123',date:'2026-11-17',net:200,vat:38,total:238,lines:[line],withOrder:false,reason:'Compra urgente'};
@@ -184,7 +184,7 @@ test('archivo real: PDF con MIME vacío/binario se acepta, HTML renombrado se re
  assert.equal(detectReceiptMime(Uint8Array.from([0,1,2,3,4,5])),null);
  await assert.rejects(inspectReceiptFile(new Blob(['<html>no es PDF</html>'],{type:'application/pdf'})),/contenido no corresponde/i);
  await assert.rejects(inspectReceiptFile(new Blob([],{type:'application/pdf'})),/vacío/i);
- await assert.rejects(inspectReceiptFile(new Blob([new Uint8Array(MAX_RECEIPT_FILE_BYTES+1)],{type:'application/pdf'})),/8 MB/);
+ await assert.rejects(inspectReceiptFile(new Blob([new Uint8Array(MAX_RECEIPT_FILE_BYTES+1)],{type:'application/pdf'})),/4 MB/);
 });
 
 test('V3 se habilita solo en Preview con identidad de Supabase de pruebas',()=>{
@@ -199,3 +199,83 @@ test('V3 se habilita solo en Preview con identidad de Supabase de pruebas',()=>{
 import {paymentDueDate,validateReceiptPayment} from "../src/lib/receipt-method.ts";
 test("condición de pago y vencimiento comercial se conservan sin inventar fecha SII",()=>{assert.equal(paymentDueDate("2026-11-30","Crédito",30),"2026-12-30");assert.equal(paymentDueDate("2026-11-30","Contado",30),"2026-11-30");assert.equal(validateReceiptPayment("2026-11-30","Crédito",30,"2027-01-15").payment_due,"2027-01-15");assert.equal(validateReceiptPayment("2026-11-30","Sin confirmar",0,"").payment_due,null);assert.throws(()=>validateReceiptPayment("2026-11-30","Crédito",-1,""));});
 test("recepción manual y Gemini son excluyentes y comparten confirmación",async()=>{for(const name of ["ConnectedReceiptModule","ReceiptNoOcPanel"]){const s=await readFile(new URL("../src/components/modules/"+name+".tsx",import.meta.url),"utf8");assert.match(s,/method==="gemini"&&<InvoiceReader compact/);assert.match(s,/method&&\(method==="manual"\|\|readReady\)/);assert.match(s,/ReceiptPaymentFields/);}});
+
+test('cotejo previo distingue RUT ajeno, documento duplicado y folio nuevo',async()=>{
+ const {receiptDocumentCheck}=await import('../src/lib/receipt-document-check.ts');
+ const known=[{issuer_rut:'78519120K',document_type:'Factura',document_folio:'900004'}];
+ assert.equal(receiptDocumentCheck('78.519.120-K','79.722.860-5','Factura','900004',known),'wrong-supplier');
+ assert.equal(receiptDocumentCheck('78.519.120-k','78519120K','Factura',' 900004 ',known),'duplicate');
+ assert.equal(receiptDocumentCheck('78.519.120-K','78519120K','Factura','900009',known),null);
+ assert.equal(receiptDocumentCheck('79.722.860-5','797228605','Factura','900004',known),null);
+ assert.equal(receiptDocumentCheck('','78519120K','Factura','900004',known),'missing-issuer');
+ assert.equal(receiptDocumentCheck('78519120K','78519120K','Factura','',known),'missing-folio');
+});
+
+test('carga móvil: conserva el PDF con firma válida y respeta el presupuesto multipart',async()=>{
+ const bytes=new Uint8Array(MAX_RECEIPT_FILE_BYTES);
+ bytes.set(Buffer.from('%PDF-1.4\n'));
+ const input=new File([bytes],'factura.pdf',{type:'application/octet-stream'});
+ const ready=await prepareReceiptUpload(input,()=>assert.fail('un PDF no se convierte'));
+ assert.equal(ready.mime,'application/pdf');assert.equal(ready.optimized,false);assert.equal(ready.file.size,input.size);
+ const form=new FormData();form.set('receipt_id',id(900)); form.set('file',ready.file);
+ assert.ok((await new Response(form).arrayBuffer()).byteLength<4_500_000);
+ await assert.rejects(prepareReceiptUpload(new File([bytes,'x'],'exceso.pdf')),/PDF supera 4 MB/);
+});
+test('carga móvil optimiza fotos grandes y HEIC decodificable, y no envía formatos rechazados',async()=>{
+ const jpeg=Uint8Array.from([255,216,255,224,0,16]);
+ const jpegSmall=new File([jpeg],'camera.jpg',{type:'image/jpeg'});
+ assert.equal((await prepareReceiptUpload(jpegSmall,()=>assert.fail('foto pequeña no debe perder calidad'))).optimized,false);
+ const big=new File([jpeg,new Uint8Array(MAX_RECEIPT_FILE_BYTES)],'camera.JPG',{type:'image/jpeg'});
+ const ready=await prepareReceiptUpload(big,async()=>jpegSmall);
+ assert.equal(ready.file.name,'camera-optimizada.jpg');assert.equal(ready.mime,'image/jpeg');assert.equal(ready.optimized,true);
+ const heic=new File([Uint8Array.from([0,0,0,24]),Buffer.from('ftypheic000000000000')],'camera.HEIC',{type:'image/heic'});
+ assert.equal((await prepareReceiptUpload(heic,async()=>jpegSmall)).optimized,true);
+ await assert.rejects(prepareReceiptUpload(new File(['<html>'],'falso.jpg'),()=>assert.fail('no decodificar contenido desconocido')),/No se pudo abrir esta foto/);
+ await assert.rejects(prepareReceiptUpload(heic,async()=>{throw Error('HEIC no disponible')}),/HEIC no disponible/);
+});
+test('errores de lectura: 413 y respuesta no JSON muestran mensajes útiles',async()=>{
+ await assert.rejects(readReceiptAnalysisResponse(new Response('<html>413</html>',{status:413})),/límite de carga/i);
+ await assert.rejects(readReceiptAnalysisResponse(new Response('<html>502</html>',{status:502})),/ingreso manual/i);
+ await assert.rejects(readReceiptAnalysisResponse(Response.json({error:'Servicio de lectura temporalmente limitado'},{status:429})),/temporalmente limitado/i);
+ assert.deepEqual(await readReceiptAnalysisResponse(Response.json({extracted:{lines:[]},ok:true})),{extracted:{lines:[]},ok:true});
+});
+
+test('OC parcial optativa: dos folios suman una vez y no reabren históricos',async()=>{
+ const db=new PGlite();
+ try{
+  await db.exec(await readFile(new URL('./fixtures/receipt-schema.sql',import.meta.url),'utf8'));
+  await db.exec("create table clients(id uuid primary key,business_center text);");
+  for(const name of ['20261118011206_receipt_integrity_v2','20261123120000_confirm_receipt_once_v3','20261209175500_business_centers_master','20261209180500_receipt_buyer_center','20261209182000_allow_empty_business_centers','20261210014908_recepcion_multi_factura_tramo_a'])
+   await db.exec(await readFile(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8'));
+  await db.query("insert into user_profiles values ($1,'Admin Total',true,'Operador QA','qa@example.test')",[id(1)]);
+  await db.query("insert into suppliers values ($1,'Proveedor QA','76.123.456-0',true)",[id(2)]);
+  await db.query("insert into materials(id) values ($1),($2)",[id(3),id(4)]);
+  for(const i of [20,30,40]){
+   await db.query("insert into purchase_orders values($1,$2,'Emitida',600)",[id(i),id(2)]);
+   await db.query("insert into purchase_order_lines values($1,$2,$3,4,100),($4,$2,$5,2,100)",[id(i+1),id(i),id(3),id(i+2),id(4)]);
+  }
+  await db.query("select set_config('test.uid',$1,false)",[id(1)]);await db.exec('set role authenticated');
+  const line=(i,qty,material=3)=>({purchase_order_line_id:id(i),material_id:id(material),received_qty:qty,actual_unit_net:100});
+  const document=(po,folio,lines,extra={})=>{const n=lines.reduce((a,l)=>a+l.received_qty*l.actual_unit_net,0);return{purchase_order_id:id(po),supplier_rut:'76.123.456-0',billing_recipient_rut:'1-9',document_type:'Factura',document_date:'2026-12-09',document_folio:folio,document_net:n,vat_amount:n*.19,document_total:n*1.19,...extra}};
+  const confirm=async(d,l)=>(await db.query('select public.confirm_receipt_once_v3($1::jsonb,$2::jsonb) result',[JSON.stringify(d),JSON.stringify(l)])).rows[0].result;
+  const posted=async()=>Number((await db.query('select coalesce(sum(signed_quantity),0) qty from inventory_movements')).rows[0].qty);
+  const firstLines=[line(21,1),line(22,2,4)], first=document(20,'PRIMERA',firstLines,{keep_purchase_order_open:true});
+  const p1=await confirm(first,firstLines);
+  assert.equal(p1.keptOpen,true);assert.equal(p1.orderStatus,'Emitida');assert.equal(Number(p1.outstanding),3);assert.equal(await posted(),3);
+  const secondLines=[line(21,3)];const second=document(20,'SEGUNDA',secondLines);
+  await assert.rejects(confirm({...second,document_folio:'PRIMERA'},secondLines),/contenido diferente/i);
+  await assert.rejects(confirm({...second,supplier_rut:'1-9'},secondLines),/emisor/i);
+  await assert.rejects(confirm({...second,billing_recipient_rut:'1-8'},secondLines),/receptor.*válido/i);
+  assert.equal(await posted(),3);
+  const p2=await confirm(second,secondLines);
+  assert.equal(p2.orderStatus,'Cerrada');assert.equal(p2.status,'Conforme');assert.equal(Number(p2.outstanding),0);
+  assert.equal((await confirm(first,firstLines)).id,p1.id);assert.equal((await confirm(second,secondLines)).id,p2.id);assert.equal(await posted(),6);
+  await assert.rejects(confirm({...second,document_folio:'TERCERA'},secondLines),/OC cerrada/i);
+  const oldLines=[line(31,2)];const legacy=await confirm(document(30,'DERIVADA',oldLines,{pending_resolution:[{purchase_order_line_id:id(31),decision:'otro'}]}),oldLines);
+  assert.equal(legacy.orderStatus,'Cerrada incompleta');assert.equal(Number(legacy.outstanding),4);
+  await assert.rejects(confirm(document(30,'NO-REABRE',oldLines,{keep_purchase_order_open:true}),oldLines),/OC cerrada/i);
+  const pick=[line(41,1)];
+  await assert.rejects(confirm(document(40,'CONFLICTO',pick,{keep_purchase_order_open:true,pending_resolution:[{purchase_order_line_id:id(41),decision:'otro'}]}),pick),/no ambos/i);
+  assert.equal(await posted(),8);
+ }finally{await db.close();}
+});
