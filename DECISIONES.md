@@ -24,3 +24,5 @@
 - 2026-12-09: El maestro de centros no es requisito de puesta en marcha: con cero centros se acepta un RUT receptor válido. Con uno o más, se exige coincidencia con el maestro.
 - 2026-12-09: Recepción admite hasta 4 MB por documento antes del envío multipart. Una foto grande puede guardarse como copia optimizada, identificada como tal en la pantalla; los PDF no se modifican. Si el formato no se puede abrir, se ofrece JPG/PDF o el ingreso manual.
 - 2026-12-10: Mantener el saldo de una recepción parcial en la OC original es una decisión explícita. La siguiente factura solo cubre el saldo, conserva trazabilidad por folio y no duplica existencias. Si no se elige, se mantienen las alternativas de cierre anteriores.
+
+- 2026-12-10: Administración usa una ficha de cliente y contrato con acciones diferenciadas y presupuesto mensual junto al nombre. La periodicidad se configura directamente por instalación junto a sus máximos; no se introduce una periodicidad global por contrato.

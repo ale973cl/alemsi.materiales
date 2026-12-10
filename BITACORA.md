@@ -82,3 +82,8 @@
 - Archivos: page, OperationalApp, CampaignsModule, ConsolidatedSupplyModule, SiteSupplyNeeds, supply-scope y qa-material-circuits.
 - Probado: enlaces de sede y campaña, exclusión de 29 sedes y de otra campaña, y rechazo de un enlace inválido sin ampliarlo a toda la campaña.
 - Pendiente: validar la pantalla autenticada en Preview. Nota para Claude: no repartir OC ni stock de toda la campaña entre sedes sin una regla de asignación aprobada.
+
+## 2026-12-10 · Arauco · work/clientes-ficha-unificada
+- Objetivo: una ficha de cliente/contrato; edición del cliente en línea con selector de centro; contrato único se abre directo. Nombre y presupuesto neto mensual se guardan en una sola actualización. Cada sede abre directamente su matriz de máximos/periodicidad; se conserva el acceso a sus datos, historial y excepciones.
+- Archivos: `ClientsMasterView.tsx`, `ClientInstallationsModule.tsx`, `src/app/client-structure-actions.ts` y `tests/qa-unified-client-sheet.mjs`. Sin migraciones, sin cambios a inventario, reglas de campaña o pasos de Recepción.
+- Validación: línea base reproducida en la ficha Dirección del Trabajo. Pendiente registrar resultados de compilación y pruebas, y verificar en Preview el acceso móvil, el guardado y el retorno a la ficha. No fusionar ni publicar sin autorización. Claude Code: continuar en esta rama; revisar el diff contra `2a561da` y la evidencia `work/qa-ciclo-completo-20261210@c04858b`.

@@ -57,3 +57,18 @@ export async function setClientActive(id:string,active:boolean){
  const {data,error}=await supabase.from("clients").update({active}).eq("id",id).select("id,active").single();if(error||!data)throw error||new Error("No se pudo cambiar el estado");
  await log(supabase,user,profile,active?"Reactivar cliente":"Desactivar cliente","clients",id,{before:old,after:data});revalidatePath("/");return{ok:true};
 }
+
+export async function saveContractDetails(formData:FormData){
+ const {supabase,user,profile}=await ctx();
+ const contractId=String(formData.get("contract_id")??"").trim(),name=String(formData.get("name")??"").trim(),raw=String(formData.get("net_budget")??"").trim();
+ if(!contractId||!name)throw new Error("Contrato y nombre son obligatorios");
+ const netBudget=raw===""?undefined:Number(raw);
+ if(netBudget!==undefined&&(!Number.isFinite(netBudget)||netBudget<0))throw new Error("El presupuesto mensual debe ser un número igual o mayor a 0");
+ const {data:old,error:loadError}=await supabase.from("contracts").select("id,name,net_budget").eq("id",contractId).single();
+ if(loadError||!old)throw new Error("Contrato no encontrado");
+ if(netBudget===undefined&&old.net_budget!=null)throw new Error("Ingresa el presupuesto mensual autorizado; usa 0 si corresponde.");
+ const {data,error}=await supabase.from("contracts").update({name,...(netBudget===undefined?{}:{net_budget:netBudget}),updated_at:new Date().toISOString()}).eq("id",contractId).select("id,name,net_budget").single();
+ if(error||!data)throw new Error("No fue posible guardar el contrato.");
+ await log(supabase,user,profile,"Actualizar contrato y presupuesto mensual","contracts",contractId,{anterior:old,nuevo:data});
+ revalidatePath("/");
+}
