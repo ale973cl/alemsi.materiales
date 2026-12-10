@@ -13,7 +13,7 @@ export async function registerPurchaseOrderReceipt(formData:FormData){
  const readiness=receiptConfirmationStatus();
  if(!readiness.enabled)return{ok:false as const,error:readiness.reason};
  try{
- const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
+ const {supabase,profile}=await ctx(["Admin Total","Admin","Bodega"]);
  const purchaseOrderId=String(formData.get("purchase_order_id")||"").trim();
  const documentType=String(formData.get("document_type")||"").trim();
  const documentFolio=String(formData.get("document_folio")||"").trim();
@@ -39,16 +39,21 @@ export async function registerPurchaseOrderReceipt(formData:FormData){
  const supplierRut=String(formData.get("supplier_rut")||"").trim();
  if(!supplierRut)throw new Error("Confirma el RUT del emisor que figura en la factura antes de guardar.");
  const billingRecipientRut=await verifyReceiptBuyer(supabase,documentType,formData.get("billing_recipient_rut"));
- const {data:confirmed,error:confirmedError}=await supabase.rpc("confirm_receipt_once_v3",{
-  p_document:{billing_recipient_rut:billingRecipientRut,purchase_order_id:purchaseOrderId,supplier_rut:supplierRut,document_type:documentType,document_folio:documentFolio,document_date:documentDate,document_net:documentNet,vat_amount:documentVat,document_total:documentTotal,shipping_condition:shippingCondition,freight_net:shippingCondition==="Por pagar"?freightNet:0,observation,pending_resolution:pendingResolution,...(keepPurchaseOrderOpen?{keep_purchase_order_open:true}:{}),...payment},
-  p_lines:lines
- });
+ const document={billing_recipient_rut:billingRecipientRut,purchase_order_id:purchaseOrderId,supplier_rut:supplierRut,document_type:documentType,document_folio:documentFolio,document_date:documentDate,document_net:documentNet,vat_amount:documentVat,document_total:documentTotal,shipping_condition:shippingCondition,freight_net:shippingCondition==="Por pagar"?freightNet:0,observation,pending_resolution:pendingResolution,...(keepPurchaseOrderOpen?{keep_purchase_order_open:true}:{}),...payment};
+ if(profile.role!=="Admin Total"){
+  if(pendingResolution.length)throw new Error("Para registrar un parcial, conserva el saldo pendiente en la misma OC.");
+  const {data:id,error}=await supabase.rpc("register_receipt_partial_draft_v1",{p_document:document,p_lines:lines});
+  if(error||!id)throw new Error(error?.message||"No se pudo guardar la recepción parcial.");
+  revalidatePath("/");
+  return{ok:true as const,id:String(id),inventory_posted:false,status:"Pendiente cotejo",outstanding:0,keptOpen:false,alreadyPosted:false};
+ }
+ const {data:confirmed,error:confirmedError}=await supabase.rpc("confirm_receipt_once_v3",{p_document:document,p_lines:lines});
  if(confirmedError||!confirmed?.id)throw new Error(confirmedError?.message||"No se pudo confirmar recepción e inventario. La operación se ha revertido.");
  revalidatePath("/");return{ok:true as const,id:String(confirmed.id),inventory_posted:true,status:String(confirmed.status||"Conforme"),outstanding:Number(confirmed.outstanding||0),keptOpen:confirmed.keptOpen===true,alreadyPosted:confirmed.alreadyPosted===true};
  }catch(error){
   const detail=error instanceof Error?error.message:"Error inesperado";
   console.error("receipt_confirm_failed",{message:detail.slice(0,240)});
-  const known=/^(Sesión|No autorizado|Selecciona|Confirma|Ingresa|Revisa|El |La |Los |Las |Folio|Fecha|Neto|Tipo|Proveedor|Producto|Cantidad|Importes|Flete|Documento|Material|OC |No se pudo)/i.test(detail);
+  const known=/^(Sesión|No autorizado|Selecciona|Indica|Confirma|Ingresa|Revisa|El |La |Los |Las |Folio|Fecha|Neto|Tipo|Proveedor|Producto|Cantidad|Importes|Flete|Documento|Material|OC |No se pudo)/i.test(detail);
   return{ok:false as const,error:known?detail.slice(0,240):"No se pudo confirmar la recepción. No se registraron movimientos; revisa el estado del documento e inténtalo nuevamente."};
  }
 

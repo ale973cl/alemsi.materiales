@@ -89,7 +89,8 @@ test("facturas con o sin OC verifican el RUT receptor antes de confirmar inventa
   const action=read(path);
   assert.match(action,/verifyReceiptBuyer\(supabase,documentType,formData.get\("billing_recipient_rut"\)\)/);
   assert.ok(action.indexOf("await verifyReceiptBuyer")<action.indexOf('rpc("confirm_receipt_once_v3"'));
-  assert.match(action,/p_document:\{billing_recipient_rut:billingRecipientRut/);
+  assert.match(action,/(?:p_document:|const document=)\{billing_recipient_rut:billingRecipientRut/);
+  if(path==="src/app/receipt-actions.ts")assert.match(action,/register_receipt_partial_draft_v1.*p_document:document/);
  }
  const sql=read("supabase/migrations/20261209180500_receipt_buyer_center.sql");
  assert.match(sql,/before insert or update of billing_recipient_rut,purchasing_center_id,document_type,inventory_posted/);

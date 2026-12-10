@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {validateReceiptDraft} from '../src/lib/receipt-validation.ts';
-import {receiptTransactionsEnabled,receiptConfirmationStatus} from '../src/lib/receipt-transactions.ts';
+import {receiptTransactionsEnabled,receiptConfirmationStatus,receiptConfirmationForRole} from '../src/lib/receipt-transactions.ts';
 import {detectReceiptMime,inspectReceiptFile,MAX_RECEIPT_FILE_BYTES,prepareReceiptUpload,readReceiptAnalysisResponse} from '../src/lib/receipt-file.ts';
 const id=n=>`00000000-0000-0000-0000-${String(n).padStart(12,'0')}`;
 const line={material_id:id(10),received_qty:2,actual_unit_net:100};
@@ -12,10 +12,10 @@ test('validación manual y OCR rechaza errores antes de persistir',()=>{
  assert.equal(validateReceiptDraft(draft).length,1);
  for(const change of [{date:'2026-02-30'},{total:239.1},{net:NaN},{lines:[line,line]},{lines:[{...line,received_qty:-1}]},{lines:[{...line,actual_unit_net:Infinity}]},{lines:[{...line,received_qty:'2'}]},{lines:[]},{reason:'x'}])assert.throws(()=>validateReceiptDraft({...draft,...change}));
 });
-test('piloto requiere activación y rechaza Production',()=>{
+test('V2 en Production requiere activación y coincidencia exacta del proyecto',()=>{
  assert.equal(receiptTransactionsEnabled({}),false);
- assert.equal(receiptTransactionsEnabled({ALEMSI_RECEIPT_V2:'1',VERCEL_ENV:'preview'}),true);
- assert.throws(()=>receiptTransactionsEnabled({ALEMSI_RECEIPT_V2:'1',VERCEL_ENV:'production'}));
+ assert.equal(receiptTransactionsEnabled({ALEMSI_RECEIPT_V2:'1',VERCEL_ENV:'production'}),false);
+ assert.equal(receiptTransactionsEnabled({ALEMSI_RECEIPT_V2:'1',VERCEL_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:'https://vxqxbjkttymgvyskzheu.supabase.co',ALEMSI_RECEIPT_TEST_SUPABASE_REF:'vxqxbjkttymgvyskzheu'}),true);
 });
 test('PostgreSQL: registro, RUT único, cotejo, reintento, permisos y rollback',async t=>{
  const db=new PGlite();
@@ -187,13 +187,18 @@ test('archivo real: PDF con MIME vacío/binario se acepta, HTML renombrado se re
  await assert.rejects(inspectReceiptFile(new Blob([new Uint8Array(MAX_RECEIPT_FILE_BYTES+1)],{type:'application/pdf'})),/4 MB/);
 });
 
-test('V3 se habilita solo en Preview con identidad de Supabase de pruebas',()=>{
+test('V3 opera en Preview y producción solo en la base autorizada',()=>{
  const match={ALEMSI_RECEIPT_V2:'1',ALEMSI_RECEIPT_V3:'1',VERCEL_ENV:'preview',NEXT_PUBLIC_SUPABASE_URL:'https://vxqxbjkttymgvyskzheu.supabase.co',ALEMSI_RECEIPT_TEST_SUPABASE_REF:'vxqxbjkttymgvyskzheu'};
  assert.equal(receiptConfirmationStatus(match).enabled,true);
- assert.equal(receiptConfirmationStatus({...match,VERCEL_ENV:'production'}).enabled,false);
+ assert.equal(receiptConfirmationStatus({...match,VERCEL_ENV:'production'}).enabled,true);
  assert.equal(receiptConfirmationStatus({...match,ALEMSI_RECEIPT_TEST_SUPABASE_REF:'otra-base'}).enabled,false);
  assert.equal(receiptConfirmationStatus({...match,ALEMSI_RECEIPT_V3:'0'}).enabled,false);
  assert.equal(receiptConfirmationStatus({...match,NEXT_PUBLIC_SUPABASE_URL:'invalid'}).enabled,false);
+ assert.equal(receiptConfirmationStatus({...match,NEXT_PUBLIC_SUPABASE_URL:match.NEXT_PUBLIC_SUPABASE_URL+'.example.com'}).enabled,false);
+ assert.equal(receiptConfirmationForRole('Bodega',match).mode,'partial_draft');
+ assert.equal(receiptConfirmationForRole('Admin',match).mode,'partial_draft');
+ assert.equal(receiptConfirmationForRole('Admin Total',match).mode,'confirm');
+ assert.equal(receiptConfirmationForRole('Finanzas',match).enabled,false);
 });
 
 import {paymentDueDate,validateReceiptPayment} from "../src/lib/receipt-method.ts";

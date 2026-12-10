@@ -1,5 +1,8 @@
 # Decisiones — ALEMSI Materiales
 
+## 2026-12-10 · Recepción autorizada en Production
+- La confirmación resguarda host Supabase exacto. Las autorizaciones para registrar una factura y confirmar inventario se mantienen separadas; la lista de destinatarios se aplica en todos los entornos.
+
 ## 2026-12-10 · Base única y cambio diferencial
 - Usar solo `vxqxbjkttymgvyskzheu`. Mantener V2 para la app publicada; confirmación única V3 en Preview requiere el ref declarado. La vieja limitación de una factura solo se relaja al activar explícitamente parcialidades. La validación del saldo por línea precede el registro.
 

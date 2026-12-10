@@ -36,7 +36,7 @@ export default function ConnectedReceiptModule({role,resetRequest=0}:{role:strin
  const [billingRecipientRut,setBillingRecipientRut]=useState("");
  const [invoiceRut,setInvoiceRut]=useState(""),[extraLines,setExtraLines]=useState<ExtraLine[]>([]),[pendingDecision,setPendingDecision]=useState<Record<string,string>>({});
  const [keepPurchaseOrderOpen,setKeepPurchaseOrderOpen]=useState(true);
- const [receiptConfirmation,setReceiptConfirmation]=useState<{enabled:boolean;reason:string}>({enabled:false,reason:"Comprobando disponibilidad de la confirmación en Preview..."});
+ const [receiptConfirmation,setReceiptConfirmation]=useState<{enabled:boolean;reason:string;mode?:"confirm"|"partial_draft"}>({enabled:false,reason:"Comprobando la conexión autorizada para Recepción…"});
  const [reconcileId,setReconcileId]=useState(""),[reconcileText,setReconcileText]=useState(""),[reconciling,setReconciling]=useState(false);
  const handledReset=useRef(resetRequest);
  useEffect(()=>{if(handledReset.current===resetRequest)return;handledReset.current=resetRequest;if(saving||reconciling)return;setSelectedId("");setExpandedReceipt("");setReconcileId("");setReceiptMode("oc");setOrderSearch("");setMessage("");window.scrollTo({top:0});},[resetRequest,saving,reconciling]);
@@ -139,7 +139,7 @@ export default function ConnectedReceiptModule({role,resetRequest=0}:{role:strin
    if(!result.ok){setMessage(result.error);return;}
    let uploadMessage="";
    if(invoiceFile){const upload=new FormData();upload.set("receipt_id",result.id);upload.set("file",invoiceFile);try{const response=await fetch("/api/receipts/document",{method:"POST",body:upload});const body=await response.json();uploadMessage=response.ok?" Documento de respaldo guardado.":` Archivo original sin guardar: ${body.error||"error"}.`;}catch{uploadMessage=" Archivo original sin guardar."}}
-   setMessage((result.alreadyPosted?"Esta recepción ya estaba registrada y no volvió a ingresar inventario. Revisa el saldo en la OC.":`Recepción confirmada, inventario ingresado. Estado ${result.status}, faltante ${result.outstanding}.`+(result.keptOpen?" La OC queda abierta para recibir el saldo con otro folio.":""))+uploadMessage);setSelectedId("");setOrderSearch("");setReceiptMode("oc");await load();
+   setMessage((!result.inventory_posted?"Recepción parcial guardada. Gerencia o Finanzas debe cotejarla; aún no ingresó inventario.":result.alreadyPosted?"Esta recepción ya estaba registrada y no volvió a ingresar inventario. Revisa el saldo en la OC.":`Recepción confirmada, inventario ingresado. Estado ${result.status}, faltante ${result.outstanding}.`+(result.keptOpen?" La OC queda abierta para recibir el saldo con otro folio.":""))+uploadMessage);setSelectedId("");setOrderSearch("");setReceiptMode("oc");await load();
   }catch(error:any){setMessage(error?.message||"No se pudo confirmar la recepción.")}finally{setSaving(false)}
  };
 
@@ -168,10 +168,10 @@ export default function ConnectedReceiptModule({role,resetRequest=0}:{role:strin
    {method==="manual"&&<button type="button" onClick={()=>{const n=Math.round(materialLines.reduce((sum,l)=>sum+Number(qty[l.id]||0)*Number(prices[l.id]||0),0));setDocumentNet(n);setDocumentVat(Math.round(n*.19));setDocumentTotal(n+Math.round(n*.19))}}>Calcular totales desde cantidades y precios (IVA 19%)</button>}
    {materialLines.some(l=>receivedForLine(l.id)<Number(l.pending_qty||0))&&<section className="receiptExtracted"><h4>Qué hacer con los faltantes</h4><label style={{display:"block",margin:"8px 0"}}><input type="checkbox" checked={keepPurchaseOrderOpen} onChange={e=>setKeepPurchaseOrderOpen(e.target.checked)}/> Mantener el saldo pendiente en esta misma OC</label>{keepPurchaseOrderOpen?<p>Podrás ingresar otra factura con un folio distinto hasta completar el saldo.</p>:materialLines.filter(l=>receivedForLine(l.id)<Number(l.pending_qty||0)).map(l=><label key={l.id} style={{display:"block",margin:"8px 0"}}>{l.materials?.name||l.description}: faltan {Number(l.pending_qty||0)-receivedForLine(l.id)}<select value={pendingDecision[l.id]||"acumular"} onChange={e=>setPendingDecision(prev=>({...prev,[l.id]:e.target.value}))}><option value="acumular">Acumular próxima compra</option><option value="mismo">Nueva OC mismo proveedor</option><option value="otro">Nueva OC otro proveedor</option></select></label>)}</section>}
    <div className="receiptShipping"><label>Condición de envío<select value={shipping} onChange={e=>{setShipping(e.target.value);if(e.target.value!=="Por pagar")setFreight(0)}}><option>Incluido</option><option>Por pagar</option><option>Retiro</option></select></label><label>Flete neto<input type="number" min="0" step="1" value={freight} disabled={shipping!=="Por pagar"} onChange={e=>setFreight(Number(e.target.value))}/></label><label className="receiptObservation">Observación<textarea rows={3} value={observation} onChange={e=>setObservation(e.target.value)} placeholder="Diferencias, estado de bultos, referencia de transporte, etc."/></label></div>
-   {!receiptConfirmation.enabled&&<p className="warning" role="status"><b>Confirmación de inventario deshabilitada.</b> {receiptConfirmation.reason} Puedes seguir revisando las diferencias sin guardar.</p>}
+   {receiptConfirmation.mode==="partial_draft"&&<p className="note">{receiptConfirmation.reason}</p>}{!receiptConfirmation.enabled&&<p className="warning" role="status"><b>Confirmación de inventario deshabilitada.</b> {receiptConfirmation.reason} Puedes seguir revisando las diferencias sin guardar.</p>}
    {message&&<p className="note" role="alert"><b>{message}</b></p>}
    </>}
-   <div className="receiptDedicatedActions"><button type="button" className="secondary" disabled={saving} onClick={()=>setSelectedId("")}>Cancelar</button>{!documentBlock&&<button type="button" onClick={submit} disabled={saving||!receiptConfirmation.enabled}>{saving?"Confirmando inventario…":receiptConfirmation.enabled?"Confirmar recepción e ingresar a inventario":"Confirmación no disponible en este Preview"}</button>}</div></>}
+   <div className="receiptDedicatedActions"><button type="button" className="secondary" disabled={saving} onClick={()=>setSelectedId("")}>Cancelar</button>{!documentBlock&&<button type="button" onClick={submit} disabled={saving||!receiptConfirmation.enabled}>{saving?"Guardando…":receiptConfirmation.mode==="partial_draft"?"Guardar recepción parcial para cotejo":receiptConfirmation.enabled?"Confirmar recepción e ingresar a inventario":"Confirmación no disponible"}</button>}</div></>}
    {method==="gemini"&&!readReady&&<p role="status">Factura pendiente de lectura.</p>}
   </section>;
  }
@@ -195,7 +195,7 @@ export default function ConnectedReceiptModule({role,resetRequest=0}:{role:strin
   return <section className="panel receiptModule receiptDedicatedPage">
    <div className="receiptDedicatedHead"><div><OperationalBack depth={2}><button type="button" className="simpleBack" onClick={()=>{setReceiptMode("oc");setMessage("")}}>← Recepción con OC</button></OperationalBack><h2>Recepción sin OC</h2><p>Registra una compra excepcional sin orden de compra y deja la justificación trazada.</p></div></div>
    {message&&<p className="note"><b>{message}</b></p>}
-   {canReceive?<ReceiptNoOcPanel suppliers={suppliers} materials={materials} role={role} receiptConfirmation={receiptConfirmation} onDone={async()=>{await load();setReceiptMode("recibidas")}}/>:<p className="note">Sin permisos para recepción.</p>}
+   {canReceive?<ReceiptNoOcPanel suppliers={suppliers} materials={materials} role={role} receiptConfirmation={receiptConfirmation.mode==="partial_draft"?{enabled:false,reason:"Para confirmar inventario sin OC se requiere Admin Total."}:receiptConfirmation} onDone={async()=>{await load();setReceiptMode("recibidas")}}/>:<p className="note">Sin permisos para recepción.</p>}
   </section>;
  }
 

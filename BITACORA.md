@@ -1,5 +1,8 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-10 · Arauco · Publicación de Recepción
+- Admin Total confirma en un paso; Admin y Bodega registran parciales pendientes, que cotejan Finanzas/Gerencia. Migración diferencial aplicada. Sin envíos de prueba y sin habilitar SII. Prueba real de dos folios con 5 unidades revertidas.
+
 ## 2026-12-10 · Arauco · Tramo A
 - Aplicado solo el diferencial de recepción: índice y RPC multi-factura, sin reejecutar migraciones históricas. Verificados el nuevo registro, ambos RPC V2 intactos, base sin cambios de inventario tras reversión y compilación. La captura móvil y el reintento de adjuntos permanecen en la rama; su prueba de operador pertenece a B.
 

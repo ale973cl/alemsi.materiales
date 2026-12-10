@@ -1,6 +1,7 @@
 import "server-only";
 import type {EmailModule} from "@/lib/email-engine";
 import {processQueuedEmailById} from "@/lib/email-delivery";
+import {isQaReceiptMessage,isSmtpDeliveryEnabled} from "./email-recipient-policy";
 
 type QueueInput={
   module:EmailModule;
@@ -20,6 +21,8 @@ type QueueInput={
 const uniqueEmails=(values:(string|null|undefined)[])=>[...new Set(values.map(v=>String(v||"").trim().toLowerCase()).filter(Boolean))];
 
 export async function enqueueModuleEmail(supabase:any,input:QueueInput){
+  // Preview may share the production database; never leave a QA email for the production worker.
+  if(!isSmtpDeliveryEnabled()||isQaReceiptMessage(input.subject,input.summary,JSON.stringify(input.facts||{})))return{queued:false,status:"Bloqueado",reason:"Correo desactivado en este entorno; no se creó un trabajo de envío"};
   const {data:rule}=await supabase.from("email_module_rules").select("to_roles,cc_roles,template_code,active").eq("module",input.module).eq("event_code",input.event).eq("active",true).maybeSingle();
   const toRoles=Array.isArray(rule?.to_roles)?rule.to_roles:[];
   const ccRoles=Array.isArray(rule?.cc_roles)?rule.cc_roles:[];

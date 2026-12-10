@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Recepción en Production · 2026-12-10
+- Base única y activación explícita con ref coincidente en Vercel. Aplicada `20261210022403_recepcion_parcial_perfiles_operativos`; cotejo por roles y reintentos verificados en QA-R01 con reversión. La lista blanca se aplica también en Production. [Detalle y evidencia](docs/recepcion-produccion-qa-r01.md).
+
 ## Tramo A · cierre V1 · 2026-12-10
 - Base exclusiva compartida con Preview: `vxqxbjkttymgvyskzheu`. Rama integrada: `preview/control-entregas-20261203`. Aplicada `20261210014908_recepcion_multi_factura_tramo_a`. 4 recepciones y 4 movimientos (10 unidades) solo dentro de un ensayo reversible, sin cambios residuales. V2 y permisos preservados. Tramo B depende de la configuración y validación en Preview por Claude. [Evidencia y configuración](docs/recepcion-tramo-a-qa-r01.md).
 

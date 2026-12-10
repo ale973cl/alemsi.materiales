@@ -1,27 +1,28 @@
-/** Explicit opt-in after migration verification. Production cannot enable this pilot. */
-export function receiptTransactionsEnabled(env:Record<string,string|undefined>=process.env):boolean {
- if(env.ALEMSI_RECEIPT_V2!=='1')return false;
- if(env.VERCEL_ENV==='production')throw new Error('El piloto de recepción V2 solo está permitido en Preview y pruebas');
- if(env.VERCEL_ENV && !['preview','development'].includes(env.VERCEL_ENV))throw new Error('Entorno de recepción V2 no reconocido');
- return true;
+function selectedProject(env:Record<string,string|undefined>):boolean {
+ const ref=String(env.ALEMSI_RECEIPT_TEST_SUPABASE_REF||"").trim();
+ if(!/^[a-z0-9]{20}$/.test(ref))return false;
+ try{
+  const url=new URL(env.NEXT_PUBLIC_SUPABASE_URL||"");
+  return url.protocol==="https:" && !url.username && !url.password && !url.port && url.hostname===ref+".supabase.co";
+ }catch{return false}
 }
-
-/** Confirm invoice and stock only against an explicitly designated ALEMSI database.
- * Never rely on VERCEL_ENV alone: the service requires an explicit identity match.
- */
-export type ReceiptConfirmationStatus={enabled:boolean;reason:string};
+export function receiptTransactionsEnabled(env:Record<string,string|undefined>=process.env):boolean {
+ return env.ALEMSI_RECEIPT_V2==="1" && selectedProject(env);
+}
+export type ReceiptConfirmationStatus={enabled:boolean;reason:string; mode?:"confirm"|"partial_draft"};
 export function receiptConfirmationStatus(env:Record<string,string|undefined>=process.env):ReceiptConfirmationStatus {
- const locked=(reason:string):ReceiptConfirmationStatus=>({enabled:false,reason});
- if(env.VERCEL_ENV==='production')return locked("La confirmación de recepciones en un solo paso no está autorizada en Production.");
- if(env.ALEMSI_RECEIPT_V2!=='1'||env.ALEMSI_RECEIPT_V3!=='1')
-  return locked("Recepción en modo revisión: la confirmación única y el ingreso a inventario aún no están habilitados para este Preview. Ningún movimiento se registró.");
- let currentRef="";
- try{currentRef=new URL(env.NEXT_PUBLIC_SUPABASE_URL||"").hostname.split(".")[0]}catch{}
- // ALEMSI uses one shared project; require its explicit matching ref in Preview.
- const testRef=String(env.ALEMSI_RECEIPT_TEST_SUPABASE_REF||"").trim();
- if(!currentRef||!testRef||currentRef!==testRef)
-  return locked("El Supabase configurado no coincide con el proyecto declarado para las pruebas de recepción. Se bloqueó el guardado para evitar registrar en otro proyecto.");
- return {enabled:true,reason:"Recepción de pruebas habilitada: al confirmar se registrará el documento y su inventario en una transacción."};
+ if(env.ALEMSI_RECEIPT_V2!=="1"||env.ALEMSI_RECEIPT_V3!=="1")
+  return {enabled:false,reason:"La confirmación única de recepciones no está habilitada en este ambiente. No se registró inventario."};
+ if(!selectedProject(env))
+  return {enabled:false,reason:"La conexión no coincide con la base autorizada para Recepción. Se bloqueó el guardado."};
+ return {enabled:true,reason:"La factura y su ingreso a inventario se registran en una transacción.",mode:"confirm"};
+}
+export function receiptConfirmationForRole(role:string,env:Record<string,string|undefined>=process.env):ReceiptConfirmationStatus {
+ const status=receiptConfirmationStatus(env);
+ if(!status.enabled||role==="Admin Total")return status;
+ if(["Admin","Bodega"].includes(role))
+  return {enabled:true,mode:"partial_draft",reason:"Puedes guardar facturas parciales con OC. Gerencia o Finanzas confirma el inventario."};
+ return {enabled:false,reason:"Tu perfil no registra recepciones. Gerencia y Finanzas pueden confirmar el cotejo de documentos pendientes."};
 }
 export function receiptSingleStepEnabled(env:Record<string,string|undefined>=process.env):boolean {
  return receiptConfirmationStatus(env).enabled;
