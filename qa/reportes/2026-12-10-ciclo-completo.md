@@ -64,3 +64,10 @@ Alejandro confirmó PDF → prompt copiado de la interfaz → CSV → carga en A
 - Bolsa Vanni 70×90: 28 +18 = 46 observadas. Camiseta 50×60: 0 +6 stock base +6 parcial = 12 observadas. Excedente rechazado, delta 0.
 - Inventario inicial: bolsa camiseta 50×60, cloro 5 L, desengrasante 1 L, WK-100 1 L, esponja abrasiva, lavaloza 1 L y 5 L, mantenedor concentrado 1 L, paño amarillo y trapero amarillo: cada uno +6 unidades comerciales. La camiseta luego recibe +6 adicionales.
 - Registros nuevos: 1 recepción de stock inicial, 1 campaña, 4 levantamientos, 2 OC, 2 recepciones con OC. Se dejó sin confirmar una línea de compra de esponja y sin resolver el proveedor de la reasignación. 
+
+## Continuación tras autorización del proveedor de prueba
+
+- El consolidado volvió a mostrar 5 paquetes camiseta 50×60 por comprar, sin OC por recibir para ese saldo. Se seleccionó Todo Aseo Pucón solo en el documento de prueba, para esos 5 paquetes y las 32 esponjas. Se creó un único borrador `OC-20261210-5F40A1`, neto CLP 15.779, sin envío al proveedor. No se cambió el proveedor primario del maestro.
+- Ingreso manual ficticio `91002614`: 5 paquetes a CLP 2.567 y 32 esponjas a CLP 92. Resultado visible: «Recepción confirmada, inventario ingresado. Estado Conforme, faltante 0». Kardex: 693 + 5 + 32 = **730**; reservado 0, disponible 730. No se probó OCR.
+- Entregas → En entrega: ruta anterior del 9 de diciembre con 10 instalaciones (1 conforme, 1 parcial y 8 en tránsito). En GI0068 quedaron una lija y un envase de mantenedor. «Completar entrega» generó **GI-20261210-000071**, observada en Borrador; no se registró entrega ni firma. La guía original no se reemplazó.
+- Pendiente: preparar y despachar el saldo y validar receptor/firma sin disparar correos; ejecutar los escenarios restantes y la conciliación final. El consolidado general de Bodega mezcla instalaciones de distintas campañas; para este recorrido se deben seleccionar solo las instalaciones de la campaña de prueba.
