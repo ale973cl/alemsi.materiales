@@ -71,3 +71,9 @@ Alejandro confirmó PDF → prompt copiado de la interfaz → CSV → carga en A
 - Ingreso manual ficticio `91002614`: 5 paquetes a CLP 2.567 y 32 esponjas a CLP 92. Resultado visible: «Recepción confirmada, inventario ingresado. Estado Conforme, faltante 0». Kardex: 693 + 5 + 32 = **730**; reservado 0, disponible 730. No se probó OCR.
 - Entregas → En entrega: ruta anterior del 9 de diciembre con 10 instalaciones (1 conforme, 1 parcial y 8 en tránsito). En GI0068 quedaron una lija y un envase de mantenedor. «Completar entrega» generó **GI-20261210-000071**, observada en Borrador; no se registró entrega ni firma. La guía original no se reemplazó.
 - Pendiente: preparar y despachar el saldo y validar receptor/firma sin disparar correos; ejecutar los escenarios restantes y la conciliación final. El consolidado general de Bodega mezcla instalaciones de distintas campañas; para este recorrido se deben seleccionar solo las instalaciones de la campaña de prueba.
+
+## Preparación y ruta de la guía complementaria
+
+- GI0071 cambió de Borrador a **En preparación**. Se asignó una ruta de prueba con una sola parada, «Villarrica · prueba complementaria GI0071».
+- En el [consolidado de la ruta](https://alemsi-materiales.vercel.app/rutas/63f50ffe-598d-437a-a115-bd1003423c4a/consolidado) coinciden los dos materiales con el saldo de GI0068: 1 lija y 1 envase de mantenedor VIVA WK-635 LPU de 1 L. Total: 2 unidades comerciales.
+- «Marcar preparada» exige confirmar «Confirmo que revisé físicamente todos los materiales y cantidades del consolidado de esta ruta». Solo se verificó el consolidado digital. No se confirmó la revisión física, no se inició la ruta ni se registró receptor o firma. No se enviaron correos.
