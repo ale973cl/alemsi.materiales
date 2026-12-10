@@ -2,7 +2,7 @@
 import {OperationalBack} from "@/components/OperationalBack";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {useEffect,useMemo,useState,useTransition} from "react";
+import {useEffect,useId,useMemo,useRef,useState,useTransition} from "react";
 import {createDispatchV1,decideManualDispatchBudget,listManualDispatchBudget,transitionDispatchV1} from "@/app/actions";
 import {deliveryGuideAvailable} from "@/lib/campaign-dispatch-balance";
 import {createCampaignDispatch,createComplementaryDispatch,regularizeDispatchPending} from "@/app/dispatch-actions";
@@ -81,7 +81,11 @@ export default function DispatchDeliveryModule({dispatches,campaigns,clients,mat
  const prepContextTags=tags.filter(t=>t.kind!=="city");
  const scopedSuggestions=suggestions.filter(s=>matchesDispatchContext(suggestionContext(s),prepContextTags,searchQuery));
  const communeOptions=isPreparation?communesOf(scopedSuggestions.flatMap(s=>{const i=installationById.get(s.installation_id);return i?[i]:[];})):isRouteSelection?communesOf(stageRows.map(location)):[];
+ const selectedCommuneIds=tags.filter(t=>t.kind==="city").map(t=>t.id);
+ const toggleCommune=(c:DispatchTag)=>setTags(old=>old.some(t=>t.kind==="city"&&t.id===c.id)?old.filter(t=>t.kind!=="city"||t.id!==c.id):[...old,c]);
+ const clearCommunes=()=>setTags(old=>old.filter(t=>t.kind!=="city"));
  const visibleRouteIds=isRouteSelection?rows.map(d=>d.id):[];
+ const addableRouteCount=visibleRouteIds.filter(id=>!selected.includes(id)).length;
  const addVisibleRouteStops=()=>setSelected(old=>[...new Set([...old,...visibleRouteIds])]);
  const archiveContext=(g:ArchiveGuide):DispatchContextRecord=>({text:[g.number,g.client,g.contract,g.installation].join(" "),tags:[...facet("campaign",g.campaign_id,g.campaign_id?campaignLabel(g.campaign_id):""),...facet("client",g.client_id,g.client),...facet("contract",g.contract_id,g.contract,g.client),...facet("installation",g.installation_id,g.installation,g.client+" · "+g.contract),...facet("region",g.region,g.region),...facet("guide",g.id,g.number,g.client+" · "+g.installation)]});
  const searchRecords=active==="Guías pendientes"?[...suggestions.map(suggestionContext),...stageRows.map(dispatchContext)]:active==="Entregadas"&&canArchive?archiveGuides.map(archiveContext):stageRows.map(dispatchContext);
@@ -110,17 +114,17 @@ export default function DispatchDeliveryModule({dispatches,campaigns,clients,mat
 
   {["Admin Total","Gerencia","Admin","Bodega"].includes(role)&&<ManualBudgetInbox refresh={budgetInboxRefresh} manager={["Admin Total","Gerencia"].includes(role)} currentUserId={currentUser.id}/>}
   {notice&&<div className="notice" role="status">{notice}</div>}{isRouteSelection&&nextGuideIds.length>0&&canAssignRoutes&&<section className="panel" style={{margin:"12px 0",border:"1px solid #a5c8cc"}}><h3>Reservas listas para asignar preparación y ruta</h3><button type="button" disabled={!nextGuideIds.every(id=>preparationRows.some(d=>d.id===id))} onClick={()=>{setSelected(nextGuideIds);setRouteOpen(true)}}>{nextGuideIds.every(id=>preparationRows.some(d=>d.id===id))?"Asignar ruta a estas guías":"Actualizando guías…"}</button><button type="button" className="clearFilters" onClick={()=>setNextGuideIds([])}>Continuar más tarde</button></section>}
-  <div className="dispatchBuckets" style={{marginTop:14}}>{stages.map(name=><button key={name} className={active===name?"active":""} onClick={()=>changeStage(name)}><span>{name==="Guías pendientes"?"Preparación":name==="Designar ruta"?"Asignar ruta":name==="Preparar"?"Rutas asignadas":name==="En tránsito"?"En entrega":name}</span>{stageCount(name)!==null&&<b>{stageCount(name)}</b>}</button>)}</div>
+  <div className="dispatchBuckets" style={{marginTop:14}} role="group" aria-label="Etapas de despacho">{stages.map(name=><button key={name} type="button" className={active===name?"active":""} aria-pressed={active===name} onClick={()=>changeStage(name)}><span>{name==="Guías pendientes"?"Preparación":name==="Designar ruta"?"Asignar ruta":name==="Preparar"?"Rutas asignadas":name==="En tránsito"?"En entrega":name}</span>{stageCount(name)!==null&&<b>{stageCount(name)}</b>}</button>)}</div>
   {active!=="Preparar"&&active!=="En tránsito"&&<DispatchContextSearch records={searchRecords} tags={tags} query={searchQuery} onTags={setTags} onQuery={setSearchQuery}/>}
-  {communeOptions.length>0&&<div className="notice" style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}} aria-label="Filtrar por comunas">
+  {communeOptions.length>0&&<div className="notice communeChips" style={{display:"flex",gap:6,flexWrap:"wrap",alignItems:"center"}} aria-label="Filtrar por comunas">
    <b>Comunas del recorrido</b>
-   {communeOptions.map(c=>{const pressed=tags.some(t=>t.kind==="city"&&t.id===c.id);return <button key={c.id} type="button" aria-pressed={pressed} onClick={()=>setTags(old=>old.some(t=>t.kind==="city"&&t.id===c.id)?old.filter(t=>t.kind!=="city"||t.id!==c.id):[...old,c])}>{pressed?"✓ ":""}{c.label}</button>;})}
-   {isRouteSelection&&canAssignRoutes&&<button type="button" disabled={!visibleRouteIds.some(id=>!selected.includes(id))} onClick={addVisibleRouteStops}>Agregar paradas visibles</button>}
+   {communeOptions.map(c=>{const pressed=selectedCommuneIds.includes(c.id);return <button key={c.id} type="button" aria-pressed={pressed} onClick={()=>toggleCommune(c)}>{pressed?"✓ ":""}{c.label}</button>;})}
   </div>}
+  {communeOptions.length>0&&<CommuneFilter options={communeOptions} selectedIds={selectedCommuneIds} onToggle={toggleCommune} onClear={clearCommunes}/>}
 
 
   {active==="Guías pendientes"&&<section style={{margin:"12px 0 18px",border:"1px solid #c8dce8",borderRadius:14,overflow:"hidden"}}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",padding:"12px 14px",background:"#f7fbfd",flexWrap:"wrap"}}><div><h3 style={{margin:0}}>Instalaciones por preparar</h3></div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><b>{suggestionRows.length} pendientes</b>{canOperate&&<><button type="button" disabled={!suggestionRows.length} onClick={()=>setBatchSelected(current=>{const visible=suggestionRows.filter(s=>s.allocatable>0).map(s=>s.survey_id);return visible.every(id=>current.includes(id))?current.filter(id=>!visible.includes(id)):[...new Set([...current,...visible])];})}>{suggestionRows.filter(s=>s.allocatable>0).every(s=>batchSelected.includes(s.survey_id))&&suggestionRows.some(s=>s.allocatable>0)?"Quitar selección visible":"Seleccionar todas con stock"}</button><button type="button" disabled={!batchRows.some(s=>s.allocatable>0)||batchBusy} onClick={()=>setBatchOpen(true)}>Preparar tanda ({batchRows.length})</button></>}</div></div>{loadingSuggestions?<div className="empty"><b>Cargando disponibilidad…</b></div>:suggestionRows.length?<div>{suggestionRows.map(s=><div key={s.survey_id} className="dispatchSuggestionRow">{canOperate?<input type="checkbox" aria-label={`Agregar ${s.installation_name} a tanda`} checked={batchSelected.includes(s.survey_id)} onChange={()=>setBatchSelected(old=>old.includes(s.survey_id)?old.filter(id=>id!==s.survey_id):[...old,s.survey_id])}/>:<span/>}<div><b>{s.installation_name}</b><br/><small>{s.address||"Dirección pendiente"}</small></div><div>{s.client_name}<br/><small>{s.contract_name}</small></div><div><b>{s.campaign_name}</b><br/><small>{s.delivery_period||"Período no informado"}</small></div><div><b>{s.allocatable}/{s.total_pending}</b><br/><small>{s.needs_supply?"Stock parcial":"Stock disponible"}</small></div><div>{canOperate?<button disabled={generating===s.survey_id||s.allocatable<=0} onClick={()=>setPreparing(s)}>{generating===s.survey_id?"Procesando…":s.allocatable>0?"Preparar":"Sin stock"}</button>:<span>Consulta</span>}</div></div>)}</div>:<div className="empty"><b>Sin instalaciones pendientes de guía</b></div>}</section>}
-  {active==="Designar ruta"&&canAssignRoutes&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",margin:"12px 0",padding:"10px 12px",border:"1px solid #c8dce8",borderRadius:12,background:"#f8fbfc"}}><div><b>Designar y organizar ruta</b><br/><small>Responsables y orden de entrega.</small></div><button disabled={!selected.length} onClick={()=>setRouteOpen(true)}>Designar ruta ({selected.length})</button></div>}
+  {active==="Designar ruta"&&canAssignRoutes&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",margin:"12px 0",padding:"10px 12px",border:"1px solid #c8dce8",borderRadius:12,background:"#f8fbfc"}}><div><b>Designar y organizar ruta</b><br/><small>Responsables y orden de entrega.</small></div><div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}><button type="button" className="secondary" disabled={!addableRouteCount} onClick={addVisibleRouteStops}>{addableRouteCount===1?"Agregar 1 parada visible":`Agregar ${addableRouteCount} paradas visibles`}</button><button disabled={!selected.length} onClick={()=>setRouteOpen(true)}>Designar ruta ({selected.length})</button></div></div>}
   {active==="Preparar"&&<DeliveryRoutesModule currentUser={currentUser} role={role} statusFilter={["Asignada"]} onPrepared={()=>changeStage("En tránsito")}/>}
   {active==="En tránsito"&&<DeliveryRoutesModule key={dispatches.map(d=>d.id+":"+d.status).join("|")} currentUser={currentUser} role={role} statusFilter={["Preparada","En tránsito","Parcialmente entregada"]} onRegisterDelivery={(d)=>setDelivery(d as Dispatch)} onCompletePending={(d)=>setComplement(d as Dispatch)}/>}
   {canArchive&&active==="Entregadas"&&<section style={{border:"1px solid #bfd7e2",borderRadius:12,padding:14,margin:"12px 0 18px",background:"#fff"}}>
@@ -151,6 +155,23 @@ export default function DispatchDeliveryModule({dispatches,campaigns,clients,mat
   {regularize&&<RegularizePendingModal dispatch={regularize} clients={clients} close={()=>setRegularize(null)} done={(text)=>{setRegularize(null);setNotice(text);setActive("Entregadas");router.refresh();void loadSuggestions()}}/>}
   {routeOpen&&<RoutePreparationModal dispatches={selectedDispatches} users={users} currentUser={currentUser} canAssign={canAssignRoutes} close={()=>setRouteOpen(false)} done={(name)=>{setNextGuideIds([]);setSelected([]);setRouteOpen(false);setNotice(`Ruta guardada: ${name}. Los responsables ya tienen su tarea asignada. Siguiente paso: validar preparación física antes de habilitar las guías e iniciar la ruta.`);changeStage("Preparar");router.refresh()}}/>}
  </section>;
+}
+
+// Filtro compacto de comunas (piloto móvil de Entregas). Usa las mismas etiquetas "city"
+// que los botones de escritorio y el buscador: no cambia qué filas quedan visibles.
+function CommuneFilter({options,selectedIds,onToggle,onClear}:{options:DispatchTag[];selectedIds:string[];onToggle:(c:DispatchTag)=>void;onClear:()=>void}){
+ const uid=useId(),toggleRef=useRef<HTMLButtonElement>(null),[open,setOpen]=useState(false),[query,setQuery]=useState("");
+ const q=normalizeDispatchText(query),visible=q?options.filter(c=>normalizeDispatchText(c.label).includes(q)):options;
+ const chosen=options.filter(c=>selectedIds.includes(c.id)).length;
+ const close=()=>{setOpen(false);setQuery("");toggleRef.current?.focus()};
+ return <div className="communeFilterCompact">
+  <button ref={toggleRef} type="button" className="communeFilterToggle" aria-expanded={open} aria-controls={uid+"-panel"} onClick={()=>open?close():setOpen(true)}><span>Comunas del recorrido ({options.length})</span><b>{chosen?`${chosen} ${chosen===1?"elegida":"elegidas"}`:"Todas"} {open?"▴":"▾"}</b></button>
+  {open&&<div id={uid+"-panel"} className="communeFilterPanel" role="group" aria-label="Elegir comunas del recorrido" onKeyDown={e=>{if(e.key==="Escape"){e.preventDefault();close()}}}>
+   <input type="search" aria-label="Buscar comuna" placeholder="Buscar comuna" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")e.preventDefault()}}/>
+   <div className="communeFilterOptions">{visible.map(c=>{const pressed=selectedIds.includes(c.id);return <button key={c.id} type="button" aria-pressed={pressed} onClick={()=>onToggle(c)}>{pressed?"✓ ":""}{c.label}</button>})}{!visible.length&&<small>Sin comunas que coincidan.</small>}</div>
+   <div className="communeFilterActions"><button type="button" className="secondary" disabled={!chosen} onClick={onClear}>Limpiar</button><button type="button" onClick={close}>Listo</button></div>
+  </div>}
+ </div>;
 }
 
 function BatchPreparationWorkspace({suggestions,busy,close,confirm}:{suggestions:Suggestion[];busy:boolean;close:()=>void;confirm:(lines:Record<string,{material_id:string;quantity:number}[]>,differenceNote:string)=>void}){
