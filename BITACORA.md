@@ -113,3 +113,18 @@
   - 768 (iPad) y 1440: sin cambios visibles; etapas en línea y botones de comuna como antes.
   - No se pulsaron Preparar, Seleccionar, Designar ruta ni guardados. Capturas locales en `qa-reportes/entregas-piloto-b01abe1/` (sin versionar).
 - Observaciones: a 360/390 la lista empieza en la primera pantalla, pero el botón «Preparar» de la primera instalación aún queda bajo el pliegue (criterio de la propuesta, no del alcance aprobado). Responsively recorta a veces el primer dispositivo de la vista Column y el Galaxy S8+ quedó trabado cargando; se usaron Moto G4 y Nokia. Pendiente: «Agregar N paradas» con rutas por asignar (hoy 0) y Escape en un dispositivo real.
+
+## 2026-12-11 · Custodia del vehículo sin segundo egreso · Claude Code
+- Rama `work/entregas-custodia-vehiculo`, base `1053cb0`, worktree aparte. Sin cambios en producción, base compartida, correo, despliegue, GI0068 ni GI0071.
+- Migración `20261211180000_entregas_custodia_vehiculo.sql` (aditiva; redefine funciones de `20261209165500` y `regularize_dispatch_pending_v2`):
+  - `dispatch_lines`: `custody_qty`, `missing_qty`, `not_required_qty`, `custody_returned_qty`, `custody_declared_at`.
+  - `register_dispatch_delivery_v3` = v2 + declaración por línea en la misma transacción. Saldo no entregado = custodia + no encontrado; lo no requerido reduce el pendiente sin entregar.
+  - `list_delivery_carryover_v1` / `register_dispatch_delivery_carryover_v1`: origen solo desde custodia declarada; consume `custody_qty` con candado y condición, sin salida de bodega ni cambio del pendiente ni del estado de la guía origen.
+  - `return_vehicle_custody_v1`: único ingreso a bodega de la custodia, uno por línea; no toca el pendiente ni el estado.
+  - `regularize_dispatch_pending_v2`: con custodia vigente se bloquea; con custodia declarada no admite Retorno a bodega ni Reasignación y no mueve stock.
+  - `alemsi_legacy_unverified_stock` excluye las líneas con custodia declarada.
+- App: modal de entrega declara por línea (en vehículo / no encontrado / no requerido); panel interno de custodia en Pendientes material con retorno físico; la guía del cliente no cambia. Si la base no tiene la migración, la entrega usa v2 como antes.
+- Pruebas:
+  - Aisladas en PGlite (Postgres en memoria, sin base compartida) con las migraciones reales, `tests/sql/qa-vehicle-custody.pglite.mjs`: 8/8 — parcial (bodega −2/−4 una vez, cliente 1/3, custodia 1/1), declaración obligatoria, faltante sin movimiento ni sobrante, traslado a otra sede (delta de bodega 0, solo guía destino, trazabilidad), pendiente origen intacto, reintento sin doble consumo, cierre de ruta sin cambio de stock y retorno único, regularización bloqueada.
+  - `tests/qa-vehicle-custody.mjs` 6/6 (en prebuild). `tsc` sin errores. `npm run build` con variables Supabase ficticias: 28 suites del `prebuild`, 505 pruebas, 0 fallos; Next.js compila (aviso previo de autoprefixer en `globals.css`, no tocado).
+- No verificado: `start_delivery_route_v1` no está versionada (la prueba usa un doble que registra la salida única); concurrencia real entre dos conexiones (PGlite es de una conexión; cubierto por candado consultivo y actualización condicionada); RLS/Supabase real; pantalla autenticada; resolución del faltante en revisión (sin flujo en este tramo); `registerDispatchDeliveryV1` (v2 directo, sin uso en pantallas) sigue sin declaración.

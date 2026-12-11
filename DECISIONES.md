@@ -32,3 +32,6 @@
 
 ## 2026-12-10 · Etapas y comunas de Entregas en móvil (piloto)
 - Reemplaza la barra de etapas desplazable de 2026-11-28: en móvil las etapas no se esconden en carrusel; se muestran todas, en orden fijo y en dos columnas. Las comunas se eligen desde un filtro compacto que usa las mismas etiquetas que el buscador; tablet y escritorio conservan los botones. Las acciones sobre la lista no van dentro de la caja de filtros. Piloto limitado a Entregas; no se extiende a otros módulos hasta revisarlo.
+
+## 2026-12-11 · Custodia del vehículo
+- El sobrante reutilizable es solo lo declarado y constatado por línea al firmar; un pendiente de guía ya no se infiere como existencia en el vehículo (reemplaza la inferencia del 2026-12-09). Usarlo en otra sede consume la custodia y no reduce el pendiente de la sede origen. El pendiente baja solo si la sede declara no requerirlo. Cerrar la ruta no mueve stock; el retorno a bodega es un registro explícito. Con custodia declarada, la regularización existente no suma ni reasigna.

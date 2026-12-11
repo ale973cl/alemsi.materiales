@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Custodia del vehículo · 2026-12-11
+- Rama `work/entregas-custodia-vehiculo` sobre `1053cb0`. Migración `20261211180000_entregas_custodia_vehiculo` **sin aplicar** en ninguna base. Al registrar una entrega parcial se declara por línea lo constatado en el vehículo, lo no encontrado (revisión de Bodega) y si la sede no requiere el saldo. Solo la custodia declarada se usa en otra sede de la misma ruta activa, sin una nueva salida de bodega; solo el retorno físico suma a bodega, una vez. GI0068/GI0071 sin cambios. Pendiente: aplicar en un entorno aislado de Supabase y validar en pantalla. [Contrato](docs/entregas-custodia-vehiculo-aceptacion.md).
+
 ## Piloto móvil de Entregas · 2026-12-10
 - Rama `work/clientes-ficha-unificada`, código `b01abe1`. Móvil (≤760 px): seis etapas en orden fijo y dos columnas, texto íntegro y contadores, sin carrusel. Comunas en filtro compacto con búsqueda, selección múltiple inmediata, Limpiar y Listo; tablet y escritorio conservan los botones. «Agregar N paradas visibles» junto a Designar ruta. Misma semántica de filtrado (etiquetas `city`). Verificado en Preview a 320, 360, 390, 768 y 1440, sin guardar datos. Pendiente: probar «Agregar N paradas» con rutas por asignar (hoy 0) y Escape en un dispositivo real. Sin extender el patrón a otros módulos.
 

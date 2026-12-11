@@ -91,19 +91,42 @@ export async function listDeliveryCarryover(dispatchId:string){
   return Object.fromEntries((data||[]).map((row:{line_id:string;available:number|string})=>[row.line_id,Number(row.available)]));
 }
 
-export async function registerDeliveryWithEmail(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;carryoverReason?:string;lines:{line_id:string;delivered_qty:number}[]}){
+export async function listVehicleCustody(){
+  const {supabase}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
+  const {data,error}=await supabase.rpc("list_vehicle_custody_v1");
+  if(error){if(error.code==="PGRST202")return [];throw new Error(error.message);}
+  return (data||[]).map((r:any)=>({dispatchId:String(r.dispatch_id),lineId:String(r.line_id),materialId:String(r.material_id),custody:Number(r.custody_qty),missing:Number(r.missing_qty)}));
+}
+
+export async function returnVehicleCustody(input:{dispatchId:string;reason:string}){
+  const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
+  const reason=String(input.reason||"").trim();
+  if(!reason)return {ok:false as const,message:"Indica quién recibió el retorno en bodega."};
+  const {data,error}=await supabase.rpc("return_vehicle_custody_v1",{p_dispatch_id:input.dispatchId,p_reason:reason});
+  if(error)return {ok:false as const,message:error.message};
+  revalidatePath("/");revalidatePath("/terreno");
+  return {ok:true as const,units:Number(data)};
+}
+
+type DeliveryLineInput={line_id:string;delivered_qty:number;custody_qty?:number;missing_qty?:number;not_required_qty?:number};
+const wholeOrZero=(v:unknown)=>v===undefined||(Number.isSafeInteger(v)&&Number(v)>=0);
+
+export async function registerDeliveryWithEmail(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;carryoverReason?:string;lines:DeliveryLineInput[]}){
   // The delivery RPC checks route assignment; Gerencia has no cross-route exception.
   const {supabase,user,profile}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
   const email=String(input.recipientEmail||"").trim().toLowerCase();
   if(!email||!email.includes("@"))throw new Error("Ingresa el correo de la persona que recibe");
 
-  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.delivered_qty)||l.delivered_qty<0))throw new Error("Entrega únicamente unidades comerciales completas, sin decimales.");
+  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.delivered_qty)||l.delivered_qty<0||!wholeOrZero(l.custody_qty)||!wholeOrZero(l.missing_qty)||!wholeOrZero(l.not_required_qty)))throw new Error("Entrega únicamente unidades comerciales completas, sin decimales.");
   // El cierre físico es la operación principal. Si esto falla, no se continúa.
+  // El saldo no entregado se declara por línea: en custodia del vehículo, no encontrado o no requerido.
   const args={p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null};
   const reason=input.carryoverReason?.trim();
-  const {data:status,error}=reason
+  let {data:status,error}=reason
    ? await supabase.rpc("register_dispatch_delivery_carryover_v1",{...args,p_carryover_reason:reason})
-   : await supabase.rpc("register_dispatch_delivery_v2",args);
+   : await supabase.rpc("register_dispatch_delivery_v3",args);
+  // Base sin la migración de custodia: se conserva el registro anterior, sin declaración por línea.
+  if(!reason&&error?.code==="PGRST202")({data:status,error}=await supabase.rpc("register_dispatch_delivery_v2",{...args,p_lines:input.lines.map(l=>({line_id:l.line_id,delivered_qty:l.delivered_qty}))}));
   if(error)throw new Error(error.message);
 
   // El saldo físico queda fuera de stock hasta la regularización transaccional.
