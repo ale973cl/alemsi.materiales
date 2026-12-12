@@ -56,3 +56,13 @@ test("QA no se convierte en correo real al usar un build de producción",()=>{
  assert.equal(productionSignedDeliveryEnabled({...flags,NEXT_PUBLIC_SUPABASE_URL:"https://qaref.supabase.co"}),false);
  assert.equal(productionSignedDeliveryEnabled({...flags,ALEMSI_SIGNED_DELIVERY_SEND:undefined}),false);
 });
+
+test("con el envío pausado, producción sigue etiquetando sus trabajos como producción",async()=>{
+ const {productionSignedDeliveryTarget,productionSignedDeliveryEnabled}=await import("../src/lib/signed-delivery-worker.ts");
+ const prod={VERCEL_ENV:"production",ALEMSI_SIGNED_DELIVERY_PROD_SUPABASE_REF:"abc123",NEXT_PUBLIC_SUPABASE_URL:"https://abc123.supabase.co"};
+ assert.equal(productionSignedDeliveryTarget(prod),true);
+ assert.equal(productionSignedDeliveryEnabled(prod),false);
+ assert.equal(productionSignedDeliveryEnabled({...prod,ALEMSI_SIGNED_DELIVERY_SEND:"1"}),true);
+ assert.equal(productionSignedDeliveryTarget({...prod,NEXT_PUBLIC_SUPABASE_URL:"https://qa999.supabase.co"}),false);
+ assert.equal(productionSignedDeliveryTarget({...prod,VERCEL_ENV:"preview"}),false);
+});

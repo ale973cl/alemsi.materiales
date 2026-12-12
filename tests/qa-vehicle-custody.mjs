@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL(`../${p}`,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const sql=read("supabase/migrations/20261211180000_entregas_custodia_vehiculo.sql");
 const actions=read("src/app/dispatch-actions.ts");
-const outbox=read("supabase/migrations/20261211190000_entregas_outbox_con_custodia.sql");
+const outbox=(s=>s.slice(s.indexOf("create or replace function public.register_dispatch_delivery_outbox_v1(")))(read("supabase/migrations/20261211180000_entregas_custodia_vehiculo.sql"));
 const evidence=read("src/lib/dispatch-evidence.ts");
 const modal=read("src/components/modules/DeliveryRegistrationModal.tsx");
 const guide=read("src/app/despachos/[id]/guia/page.tsx");

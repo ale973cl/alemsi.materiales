@@ -8,11 +8,17 @@ type SignedDependencies={
  send:(pdf:SignedPdf)=>Promise<SignedTransport>;
 };
 
-export function productionSignedDeliveryEnabled(env:Record<string,string|undefined>=process.env):boolean{
- if(env.VERCEL_ENV!=="production"||env.ALEMSI_SIGNED_DELIVERY_SEND!=="1")return false;
+/** Production deployment connected to the production database (independent of the send switch). */
+export function productionSignedDeliveryTarget(env:Record<string,string|undefined>=process.env):boolean{
+ if(env.VERCEL_ENV!=="production")return false;
  const ref=env.ALEMSI_SIGNED_DELIVERY_PROD_SUPABASE_REF?.trim();
  if(!ref||!/^[a-z0-9]+$/.test(ref))return false;
  try{return new URL(env.NEXT_PUBLIC_SUPABASE_URL||"").hostname===ref+".supabase.co"}catch{return false}
+}
+
+/** Real sending also requires the explicit switch; jobs created while it is off wait for it. */
+export function productionSignedDeliveryEnabled(env:Record<string,string|undefined>=process.env):boolean{
+ return productionSignedDeliveryTarget(env)&&env.ALEMSI_SIGNED_DELIVERY_SEND==="1";
 }
 
 export function validSignedPdf(file:SignedPdf|null|undefined):file is SignedPdf{

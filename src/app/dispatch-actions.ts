@@ -6,7 +6,7 @@ import {createClient} from "@/lib/supabase/server";
 import {coveredCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-balance";
 import {after} from "next/server";
 import {processQueuedEmailById} from "@/lib/email-delivery";
-import {productionSignedDeliveryEnabled} from "@/lib/signed-delivery-worker";
+import {productionSignedDeliveryEnabled,productionSignedDeliveryTarget} from "@/lib/signed-delivery-worker";
 import {readDispatchSignature} from "@/lib/dispatch-signature";
 import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
 
@@ -117,7 +117,9 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new Error("Ingresa el correo de la persona que recibe");
   if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.delivered_qty)||l.delivered_qty<0||!wholeOrZero(l.custody_qty)||!wholeOrZero(l.missing_qty)||!wholeOrZero(l.not_required_qty)))throw new Error("Entrega únicamente unidades comerciales completas, sin decimales.");
   readDispatchSignature(input.signature);
-  const environment=productionSignedDeliveryEnabled()?"production":process.env.VERCEL_ENV?"preview":"development";
+  // Labelled by the target database, not by the send switch: a real delivery made while
+  // sending is paused stays a production job and is sent once the switch is turned on.
+  const environment=productionSignedDeliveryTarget()?"production":process.env.VERCEL_ENV?"preview":"development";
   // The RPC saves delivery, route progress and the email job together, or rolls back all three.
   const {data:result,error}=await supabase.rpc("register_dispatch_delivery_outbox_v1",{
    p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,
@@ -125,7 +127,7 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
    p_recipient_email:email,p_environment:environment,p_carryover_reason:input.carryoverReason?.trim()||null,
   });
   if(error||!result?.emailJobId)throw new Error(error?.message||"No se pudo registrar la entrega y su comprobante");
-  if(environment==="production")after(async()=>{
+  if(productionSignedDeliveryEnabled())after(async()=>{
    try{await processQueuedEmailById(String(result.emailJobId))}
    catch(e){console.error("SIGNED_DELIVERY_BACKGROUND_ERROR",{jobId:result.emailJobId,error:e instanceof Error?e.message:"Error desconocido"})}
   });

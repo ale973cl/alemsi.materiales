@@ -47,12 +47,13 @@ const ID={driver:"00000000-0000-0000-0000-0000000000d1",bodega:"00000000-0000-00
  villarrica:"00000000-0000-0000-0000-000000000101",pucon:"00000000-0000-0000-0000-000000000102",lija:"00000000-0000-0000-0000-000000000201",mant:"00000000-0000-0000-0000-000000000202",route:"00000000-0000-0000-0000-000000000301",
  gA:"00000000-0000-0000-0000-000000000401",gB:"00000000-0000-0000-0000-000000000402",aLija:"00000000-0000-0000-0000-000000000501",aMant:"00000000-0000-0000-0000-000000000502",bLija:"00000000-0000-0000-0000-000000000503",bMant:"00000000-0000-0000-0000-000000000504"};
 
-async function fresh(){
+async function fresh(outbox=false){
  const {PGlite}=await import(pathToFileURL(modulePath).href);
  const db=new PGlite();
  await db.exec(STUB);
  await db.exec(migration("20261130043000_delivery_integrity_v2.sql"));
  await db.exec(migration("20261209165500_dispatch_vehicle_carryover.sql"));
+ if(outbox)await withOutbox(db); // orden real: 20261210213000 antes de 20261211180000
  await db.exec(migration("20261211180000_entregas_custodia_vehiculo.sql"));
  await db.exec(`
  insert into public.user_profiles values('${ID.driver}','Supervisora',true,'Conductor','c@x'),('${ID.bodega}','Bodega',true,'Bodega','b@x');
@@ -191,13 +192,12 @@ async function withOutbox(db){
  create unique index email_queue_idempotency_uq on public.email_queue(idempotency_key) where idempotency_key is not null;
  create table public.email_events(email_queue_id uuid,event_type text,provider_message_id text,detail jsonb);`);
  await db.exec(migration("20261210213000_delivery_signed_outbox.sql"));
- await db.exec(migration("20261211190000_entregas_outbox_con_custodia.sql"));
 }
 const deliverAOutbox=(db,decl)=>db.query(`select public.register_dispatch_delivery_outbox_v1($1,$2::jsonb,'Receptor','1-9',null,'Entrega parcial',$3,'receptor@alemsi.cl','preview',null) r`,[ID.gA,JSON.stringify([
  {line_id:ID.aLija,delivered_qty:1,...decl.lija},{line_id:ID.aMant,delivered_qty:3,...decl.mant}]),SIG]);
 
 run("outbox V1: la entrega firmada registra custodia y un solo correo, todo o nada",async()=>{
- const db=await fresh();await withOutbox(db);await as(db,ID.driver);
+ const db=await fresh(true);await as(db,ID.driver);
  const r=(await deliverAOutbox(db,{lija:{custody_qty:1},mant:{custody_qty:1}})).rows[0].r;
  assert.equal(r.status,"Entrega parcial");assert.ok(r.emailJobId);
  const l=await line(db,ID.aLija),m=await line(db,ID.aMant);
@@ -209,8 +209,28 @@ run("outbox V1: la entrega firmada registra custodia y un solo correo, todo o na
 });
 
 run("outbox V1: sin declarar el saldo no se registra la entrega ni el correo",async()=>{
- const db=await fresh();await withOutbox(db);await as(db,ID.driver);
+ const db=await fresh(true);await as(db,ID.driver);
  await assert.rejects(deliverAOutbox(db,{lija:{},mant:{}}),/quedó en el vehículo o no se encontró/);
  assert.equal(await status(db,ID.gA),"En tránsito");
  assert.equal(Number((await db.query(`select count(*) c from public.email_queue`)).rows[0].c),0);
+});
+
+run("ruta: si la última guía declara todo el saldo no requerido, la ruta queda Completada",async()=>{
+ const db=await fresh();await as(db,ID.driver);
+ await db.query(`select public.register_dispatch_delivery_v3($1,$2::jsonb,'Receptor B','2-7',null,null,$3)`,[ID.gB,JSON.stringify([
+  {line_id:ID.bLija,delivered_qty:2},{line_id:ID.bMant,delivered_qty:4}]),SIG]);
+ await deliverA(db,{lija:{custody_qty:1,not_required_qty:1},mant:{custody_qty:1,not_required_qty:1}});
+ assert.equal(await status(db,ID.gA),"Entrega con observaciones");
+ const route=(await db.query(`select status,completed_at from public.delivery_routes where id=$1`,[ID.route])).rows[0];
+ assert.equal(route.status,"Completada");assert.ok(route.completed_at);
+});
+
+run("ruta con outbox V1: la última guía con saldo no requerido deja la ruta Completada",async()=>{
+ const db=await fresh(true);await as(db,ID.driver);
+ await db.query(`select public.register_dispatch_delivery_outbox_v1($1,$2::jsonb,'Receptor B','2-7',null,null,$3,'b@alemsi.cl','preview',null)`,[ID.gB,JSON.stringify([
+  {line_id:ID.bLija,delivered_qty:2},{line_id:ID.bMant,delivered_qty:4}]),SIG]);
+ await deliverAOutbox(db,{lija:{custody_qty:1,not_required_qty:1},mant:{custody_qty:1,not_required_qty:1}});
+ assert.equal(await status(db,ID.gA),"Entrega con observaciones");
+ const route=(await db.query(`select status,completed_at from public.delivery_routes where id=$1`,[ID.route])).rows[0];
+ assert.equal(route.status,"Completada");assert.ok(route.completed_at);
 });
