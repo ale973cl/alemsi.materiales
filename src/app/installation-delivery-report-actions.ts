@@ -1,4 +1,5 @@
 "use server";
+import {financeSnapshotColumns} from "@/lib/dispatch-finance-cost";
 import {createClient} from "@/lib/supabase/server";
 import {FINAL_DELIVERY_STATES,installationDeliveryReport,type Site,type Allocation,type Dispatch} from "@/lib/installation-delivery-report";
 import {clientDeliveryHistory,type ClientGuide,type HistoricalDelivery} from "@/lib/client-delivery-history";
@@ -18,7 +19,7 @@ export async function loadInstallationDeliveryReport(contractId:string,from:stri
   const ids=sites.map(s=>s.id);
   for(let offset=0;offset<ids.length;offset+=50){
    for(let page=0;page<20;page++){
-    const {data,error:de}=await db.from("dispatches").select("id,installation_id,campaign_id,guide_number,internal_number,status,delivered_at,dispatch_lines(id,delivered_qty,materials(current_net_price))").in("installation_id",ids.slice(offset,offset+50)).in("status",FINAL_DELIVERY_STATES).order("id").range(page*250,page*250+249);
+    const {data,error:de}=await db.from("dispatches").select(`id,installation_id,campaign_id,guide_number,internal_number,status,delivered_at,dispatch_lines(id,delivered_qty,${financeSnapshotColumns})`).in("installation_id",ids.slice(offset,offset+50)).in("status",FINAL_DELIVERY_STATES).order("id").range(page*250,page*250+249);
     if(de||!data)throw Error("No se pudo verificar las guías entregadas");
     dispatches.push(...data as unknown as (Dispatch&ClientGuide)[]);if(data.length<250)break;if(page===19)throw Error("Demasiadas guías; consulta incompleta");
    }

@@ -1,4 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
+import {financeSnapshotColumns} from "@/lib/dispatch-finance-cost";
 import {createClient} from "@/lib/supabase/server";
 import {campaignFinance} from "@/lib/campaign-finance-reference";
 export async function GET(req:NextRequest){
@@ -8,7 +9,7 @@ export async function GET(req:NextRequest){
  const [c,l,d]=await Promise.all([
   db.from("campaigns").select("id,label").eq("id",id).single(),
   db.from("campaign_installations").select("installation_id,installations(contract_id,contracts(name,net_budget,clients(legal_name)))",{count:"exact"}).eq("campaign_id",id),
-  db.from("dispatches").select("id,campaign_id,installation_id,status,delivered_at,observations,dispatch_lines(material_id,delivered_qty,materials(current_net_price))",{count:"exact"}).or("campaign_id.eq."+id+",observations.ilike.%CAMPAÑA:"+id+"%").not("delivered_at","is",null)
+  db.from("dispatches").select(`id,campaign_id,installation_id,status,delivered_at,observations,dispatch_lines(material_id,delivered_qty,${financeSnapshotColumns})`,{count:"exact"}).or("campaign_id.eq."+id+",observations.ilike.%CAMPAÑA:"+id+"%").not("delivered_at","is",null)
  ]);
  if(c.error||!c.data||l.error||d.error||l.count!==l.data?.length||d.count!==d.data?.length)return NextResponse.json({error:"Consulta incompleta: no se muestran importes parciales"},{status:503});
  return NextResponse.json({rows:campaignFinance(c.data.label,id,l.data||[],d.data||[])});

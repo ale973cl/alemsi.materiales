@@ -6,6 +6,13 @@
 ## Tramo A · cierre V1 · 2026-12-10
 - Base exclusiva compartida con Preview: `vxqxbjkttymgvyskzheu`. Rama integrada: `preview/control-entregas-20261203`. Aplicada `20261210014908_recepcion_multi_factura_tramo_a`. 4 recepciones y 4 movimientos (10 unidades) solo dentro de un ensayo reversible, sin cambios residuales. V2 y permisos preservados. Tramo B depende de la configuración y validación en Preview por Claude. [Evidencia y configuración](docs/recepcion-tramo-a-qa-r01.md).
 
+## Cierre técnico V1 · rama integrada · 2026-12-10
+
+- Base GitHub: e93b332, más f9be16af y su cambio de cámara precedente. Se conserva `work/recepcion-foto-movil` como rama integrada; no se fusionó ni alteró producción.
+- Inventario: saldo por línea, nueva factura para una OC parcial, reintento sin duplicar, y adjunto recuperable desde el historial autorizado sin repetir la recepción.
+- Entrega: firma trazada y validada; cero/parcial/exacta conservados en HTML, PDF, ZIP y correo. Registro físico, progreso de ruta y trabajo de correo se guardan juntos. Envío real deshabilitado en QA. Finanzas conserva precio y centro al confirmar; documentos antiguos sin costo comprobable se muestran como no valorizados.
+- Base QA existente: aplicadas `20261210012812`, `20261210013102`, `20261210013308`. La última incluye corrección de columnas antiguas de despacho y aplica permisos de ruta, sobrantes, centros y RUT, parcialidades, snapshots financieros y outbox. Sin copiar clientes, histórico o inventario de producción.
+- Evidencia técnica local: compilación y 32 rutas, 505 pruebas automatizadas sin fallos, 100 lotes sintéticos de recepción parcial y reintento. No equivalen a 18 aprobaciones en Preview. D07 exige dos teléfonos físicos; D17 exige buzón de pruebas y trazabilidad del PDF. Consultar `docs-aceptacion-v1.md`.
 ## Recepciones parciales en una misma OC · 2026-12-10
 - Candidato: Recepción permite mantener el saldo en la OC original al confirmar una factura parcial. Una factura de folio distinto puede recibir el resto sin duplicar stock; al completar las cantidades se cierra la OC. El cierre de faltantes existente se conserva si no se activa la opción. Migración sin aplicar. Pendiente: prueba autenticada desde Recepción con la base de QA habilitada.
 

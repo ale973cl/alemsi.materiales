@@ -22,7 +22,7 @@ export async function POST(request:Request){
   const delivery=await enviarCorreoSmtp({to:[email],subject:title,text:summary,html});
 
   if(!delivery.ok){
-    const labels:Record<string,string>={configuration:"Configuración SMTP incompleta o inválida",connection:"No fue posible conectar con el servidor SMTP",tls:"Falló la negociación TLS",authentication:"El servidor rechazó usuario o contraseña",timeout:"El servidor SMTP no respondió dentro del tiempo esperado",protocol:"Respuesta SMTP inesperada",recipient_policy:"Destinatario bloqueado: solo @alemsi.cl y correos personales verificados",delivery_disabled:"Correo desactivado en este entorno de pruebas: no se envió ningún mensaje"};
+    const labels:Record<string,string>={configuration:"Configuración SMTP incompleta o inválida",connection:"No fue posible conectar con el servidor SMTP",tls:"Falló la negociación TLS",authentication:"El servidor rechazó usuario o contraseña",timeout:"El servidor SMTP no respondió dentro del tiempo esperado",protocol:"Respuesta SMTP inesperada",recipient_policy:"Destinatario bloqueado: solo @alemsi.cl y correos personales verificados",delivery_disabled:"Correo desactivado en este entorno de pruebas: no se envió ningún mensaje",delivery_unknown:"No se pudo verificar si el servidor aceptó el mensaje; revísalo antes de reenviar"};
     return NextResponse.json({ok:false,errorType:delivery.errorType,error:labels[delivery.errorType]||"Error SMTP",blockedRecipients:delivery.blockedRecipients||[]},{status:["recipient_policy","delivery_disabled"].includes(delivery.errorType)?403:502});
   }
 

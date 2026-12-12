@@ -7,6 +7,8 @@
 - Aplicado solo el diferencial de recepción: índice y RPC multi-factura, sin reejecutar migraciones históricas. Verificados el nuevo registro, ambos RPC V2 intactos, base sin cambios de inventario tras reversión y compilación. La captura móvil y el reintento de adjuntos permanecen en la rama; su prueba de operador pertenece a B.
 
 ## 2026-12-10 · Arauco · work/recepcion-foto-movil
+- Integra P0-1 a P0-5: Recepción/adjunto, cámara, firma/guías, despacho/outbox y snapshots financieros. Archivos por circuito, nuevas pruebas y ejecutor D01–D18. Base QA migrada, entorno Preview de esta rama configurado para QA. Pruebas locales: 505, compilación y 100 lotes. Pendiente aceptación autenticada end-to-end y dispositivo físico. Para Claude: conservar motor y rama; no habilitar correo real en Preview ni promover a producción.
+## 2026-12-10 · Arauco · work/recepcion-foto-movil
 - Agrega la opción de mantener saldo pendiente en una OC parcial y admitir el siguiente folio, sin crear una segunda OC. Archivos: acción y ruta de contexto de Recepción, formulario, migración transaccional y pruebas. QA: segunda factura, reintento sin duplicar, folio/receptor incorrecto, cierre y compatibilidad del flujo anterior. Suite 485/485, compilación correcta. No aplicar migración a producción. Para continuidad: falta verificar desde el navegador autenticado contra la base de QA y probar cámara real.
 
 ## 2026-12-09 · Arauco · work/recepcion-foto-movil

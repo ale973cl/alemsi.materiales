@@ -1,14 +1,14 @@
 "use server";
 import {campaignCoverage} from "@/lib/campaign-plan";
 
-import {headers} from "next/headers";
 import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
 import {coveredCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-balance";
-import {enqueueModuleEmail} from "@/lib/email-queue";
-import {formatInternalGuideNumber} from "@/lib/guide-number";
+import {after} from "next/server";
+import {processQueuedEmailById} from "@/lib/email-delivery";
+import {productionSignedDeliveryEnabled} from "@/lib/signed-delivery-worker";
+import {readDispatchSignature} from "@/lib/dispatch-signature";
 import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
-
 
 
 async function ctx(roles:string[]){
@@ -22,7 +22,6 @@ async function ctx(roles:string[]){
 
 function campaignInfo(label:string){try{return JSON.parse(label||"{}")}catch{return{name:label||"Campaña"}}}
 function fillTemplate(template:string,values:Record<string,string>){return Object.entries(values).reduce((text,[key,value])=>text.replaceAll(`{${key}}`,value||"—"),template)}
-async function origin(){const h=await headers();const host=h.get("x-forwarded-host")||h.get("host");const protocol=h.get("x-forwarded-proto")||"https";return host?`${protocol}://${host}`:process.env.NEXT_PUBLIC_APP_URL||""}
 
 export async function createCampaignDispatch(input:{surveyId:string;preparedLines?:{material_id:string;quantity:number}[];batch?:{id:string;createdAt:string;client:string;campaign:string;installations:string[];differenceNote?:string}}){
   const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
@@ -93,45 +92,25 @@ export async function listDeliveryCarryover(dispatchId:string){
 
 export async function registerDeliveryWithEmail(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;carryoverReason?:string;lines:{line_id:string;delivered_qty:number}[]}){
   // The delivery RPC checks route assignment; Gerencia has no cross-route exception.
-  const {supabase,user,profile}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
+  const {supabase}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
   const email=String(input.recipientEmail||"").trim().toLowerCase();
-  if(!email||!email.includes("@"))throw new Error("Ingresa el correo de la persona que recibe");
-
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new Error("Ingresa el correo de la persona que recibe");
   if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.delivered_qty)||l.delivered_qty<0))throw new Error("Entrega únicamente unidades comerciales completas, sin decimales.");
-  // El cierre físico es la operación principal. Si esto falla, no se continúa.
-  const args={p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null};
-  const reason=input.carryoverReason?.trim();
-  const {data:status,error}=reason
-   ? await supabase.rpc("register_dispatch_delivery_carryover_v1",{...args,p_carryover_reason:reason})
-   : await supabase.rpc("register_dispatch_delivery_v2",args);
-  if(error)throw new Error(error.message);
-
-  // El saldo físico queda fuera de stock hasta la regularización transaccional.
-
-  // Desde aquí, PDF/correo son respaldo secundario: nunca deben derribar una entrega ya registrada.
-  let emailStatus="Pendiente";
-  let emailError:string|null=null;
-  try{
-    const {error:updateError}=await supabase.from("dispatches").update({recipient_email:email,email_status:"Pendiente"}).eq("id",input.dispatchId);
-    if(updateError)throw updateError;
-
-    const {data:d,error:dispatchLoadError}=await supabase.from("dispatches").select("id,internal_number,installations(name,contracts(name,clients(legal_name)))").eq("id",input.dispatchId).single();
-    if(dispatchLoadError)throw dispatchLoadError;
-    const installation:any=Array.isArray((d as any)?.installations)?(d as any).installations[0]:(d as any)?.installations;
-    const contract:any=Array.isArray(installation?.contracts)?installation.contracts[0]:installation?.contracts;
-    const client:any=Array.isArray(contract?.clients)?contract.clients[0]:contract?.clients;
-    const base=await origin();
-    const queued=await enqueueModuleEmail(supabase,{module:"dispatch",event:"signed_delivery_copy",emailType:"signed_delivery_copy",relatedTable:"dispatches",relatedId:input.dispatchId,subject:`Comprobante de entrega ${formatInternalGuideNumber(d?.internal_number)} · ALEMSI`,summary:"Se registró la entrega de materiales. Este correo corresponde al respaldo informado por la persona que recibió.",to:[email],facts:{Cliente:client?.legal_name||"—",Contrato:contract?.name||"—",Instalación:installation?.name||"—",Receptor:input.recipientName,Estado:String(status||"Entregado")},actionUrl:base?`${base}/despachos/${input.dispatchId}/guia`:null,idempotencyKey:`signed-delivery:${input.dispatchId}:${String(status)}`});
-    emailStatus=String((queued as any)?.status||(queued as any)?.delivery?.status||"Pendiente");
-  }catch(mailError){
-    emailError=mailError instanceof Error?mailError.message:String(mailError);
-    console.error("DISPATCH_DELIVERY_EMAIL_ERROR",{dispatchId:input.dispatchId,error:emailError});
-    await supabase.from("dispatches").update({recipient_email:email,email_status:"Pendiente"}).eq("id",input.dispatchId);
-  }
-
-  await supabase.from("activity_log").insert({actor_id:user.id,actor_name:profile.full_name||profile.email,module:"Despachos",action:"Registró entrega y correo de receptor",entity_table:"dispatches",entity_id:input.dispatchId,new_data:{recipient_email:email,email_status:emailStatus,email_error:emailError}});
-  revalidatePath("/");
-  return{ok:true,status:String(status),emailStatus,emailPending:emailStatus!=="Enviado"};
+  readDispatchSignature(input.signature);
+  const environment=productionSignedDeliveryEnabled()?"production":process.env.VERCEL_ENV?"preview":"development";
+  // The RPC saves delivery, route progress and the email job together, or rolls back all three.
+  const {data:result,error}=await supabase.rpc("register_dispatch_delivery_outbox_v1",{
+   p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,
+   p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null,
+   p_recipient_email:email,p_environment:environment,p_carryover_reason:input.carryoverReason?.trim()||null,
+  });
+  if(error||!result?.emailJobId)throw new Error(error?.message||"No se pudo registrar la entrega y su comprobante");
+  if(environment==="production")after(async()=>{
+   try{await processQueuedEmailById(String(result.emailJobId))}
+   catch(e){console.error("SIGNED_DELIVERY_BACKGROUND_ERROR",{jobId:result.emailJobId,error:e instanceof Error?e.message:"Error desconocido"})}
+  });
+  revalidatePath("/");revalidatePath("/terreno");
+  return{ok:true,status:String(result.status),emailStatus:String(result.emailStatus),emailPending:true,emailJobId:String(result.emailJobId)};
 }
 
 export async function createComplementaryDispatch(input:{parentDispatchId:string}){

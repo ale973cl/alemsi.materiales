@@ -66,13 +66,21 @@ function archiveParts(input:{client:string;contract?:string|null;campaign?:strin
   const regionCampaign=[input.region,input.campaign].filter(Boolean).join(" - ")||"Sin región - Sin campaña";
   return[safeName(input.client,80),safeName(input.contract||"Sin contrato",80),safeName(String(input.year||safeDate.getFullYear()),20),safeName(regionCampaign,100),safeName(`${monthName(safeDate)} - Guías`,40)];
 }
-export async function archiveGuidePdf(input:{pdf:Uint8Array|Buffer;filename:string;client:string;contract?:string|null;campaign?:string|null;region?:string|null;year?:string|number|null;archiveDate?:string|Date|null}){
+export async function archiveGuidePdf(input:{pdf:Uint8Array|Buffer;filename:string;client:string;contract?:string|null;campaign?:string|null;region?:string|null;year?:string|number|null;archiveDate?:string|Date|null;archiveKey?:string}){
   const {rootFolderId}=env(),token=await accessToken();
+  if(input.archiveKey){
+    const query=`appProperties has { key='alemsiDispatchId' and value='${q(input.archiveKey)}' } and trashed = false`;
+    const response=await fetch(`${DRIVE_FILES_URL}?q=${encodeURIComponent(query)}&fields=files(id,name,webViewLink,parents)&pageSize=1&supportsAllDrives=true&includeItemsFromAllDrives=true`,{headers:{authorization:`Bearer ${token}`},cache:"no-store"});
+    const data:any=await response.json();
+    if(!response.ok)throw new Error("No se pudo verificar el archivo existente");
+    const file=data.files?.[0];
+    if(file?.id)return{id:String(file.id),name:String(file.name||input.filename),webViewLink:file.webViewLink?String(file.webViewLink):`https://drive.google.com/file/d/${file.id}/view`,folderId:String(file.parents?.[0]||"")};
+  }
   const resolvedRootFolderId=await resolveRootFolder(token,rootFolderId);
   let parent=resolvedRootFolderId;
   for(const part of archiveParts(input)){parent=await ensureFolder(token,parent,part)}
   const boundary=`alemsi_${Date.now()}_${Math.random().toString(16).slice(2)}`;
-  const metadata=JSON.stringify({name:safeName(input.filename),parents:[parent]});
+  const metadata=JSON.stringify({name:safeName(input.filename),parents:[parent],...(input.archiveKey?{appProperties:{alemsiDispatchId:input.archiveKey}}:{})});
   const prefix=Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`);
   const suffix=Buffer.from(`\r\n--${boundary}--`);
   const body=Buffer.concat([prefix,Buffer.from(input.pdf),suffix]);
