@@ -1,5 +1,11 @@
 # STATE — ALEMSI Materiales
 
+## Custodia del vehículo · 2026-12-11
+- Rama `work/entregas-custodia-vehiculo` sobre `1053cb0`. Migración `20261211180000_entregas_custodia_vehiculo` **sin aplicar** en ninguna base. Al registrar una entrega parcial se declara por línea lo constatado en el vehículo, lo no encontrado (revisión de Bodega) y si la sede no requiere el saldo. Solo la custodia declarada se usa en otra sede de la misma ruta activa, sin una nueva salida de bodega; solo el retorno físico suma a bodega, una vez. GI0068/GI0071 sin cambios. Pendiente: aplicar en un entorno aislado de Supabase y validar en pantalla. [Contrato](docs/entregas-custodia-vehiculo-aceptacion.md).
+
+## Piloto móvil de Entregas · 2026-12-10
+- Rama `work/clientes-ficha-unificada`, código `b01abe1`. Móvil (≤760 px): seis etapas en orden fijo y dos columnas, texto íntegro y contadores, sin carrusel. Comunas en filtro compacto con búsqueda, selección múltiple inmediata, Limpiar y Listo; tablet y escritorio conservan los botones. «Agregar N paradas visibles» junto a Designar ruta. Misma semántica de filtrado (etiquetas `city`). Verificado en Preview a 320, 360, 390, 768 y 1440, sin guardar datos. Pendiente: probar «Agregar N paradas» con rutas por asignar (hoy 0) y Escape en un dispositivo real. Sin extender el patrón a otros módulos.
+
 ## Recepción en Production · 2026-12-10
 - Base única y activación explícita con ref coincidente en Vercel. Aplicada `20261210022403_recepcion_parcial_perfiles_operativos`; cotejo por roles y reintentos verificados en QA-R01 con reversión. La lista blanca se aplica también en Production. [Detalle y evidencia](docs/recepcion-produccion-qa-r01.md).
 
@@ -343,3 +349,9 @@
 - Planificación separa Abiertas y Cerradas, mantiene Matriz de materiales aparte y muestra Levantamientos únicamente dentro de las campañas abiertas que lo requieren.
 - Candidato Abastecimiento: necesidades visibles con compra pendiente cero; muestra borradores, OC emitidas por recibir y stock a partir del saldo. QA-R01 tiene 2 borradores y 0 recepciones verificados. El Preview requiere validación autenticada.
 - Candidato `work/abastecimiento-alcance-necesidades`: Planificación enlaza explícitamente a toda la campaña; el paso desde una sede consulta únicamente su requerimiento confirmado. La consulta por sede no cambia saldos ni permite emitir OC. Pendiente recorrido autenticado en Preview.
+
+## Ficha unificada de clientes — 2026-12-10
+- Candidato en `work/clientes-ficha-unificada`, basado en `2a561da`. Administración: datos del cliente y centro se editan sin salir del contrato; un solo guardado del nombre/presupuesto. Cada instalación abre su matriz en su propio contexto. Sin cambios a producción ni migraciones. Ver Bitácora para resultados y límites.
+
+## 2026-12-10 · Ficha de instalación sin navegación duplicada
+- Candidato en `work/clientes-ficha-unificada`, no publicado en producción. Misma navegación en escritorio y móvil: una acción por sede y tres pestañas internas. Pendiente verificación visual autenticada en dos anchos.

@@ -40,3 +40,37 @@ test("Gerencia no puede registrar guías fuera de su ruta activa",()=>{
  assert.match(sql,/v_d\.status<>'En tránsito'/);
  assert.match(sql,/v_qty>v_required/);
 });
+
+// Piloto móvil de Entregas (2026-12-10): etapas visibles, comunas compactas y acción junto a resultados.
+const cssLF=css.replace(/\r\n/g,"\n");
+const mobileBlock=cssLF.slice(cssLF.indexOf("@media(max-width:760px){\n .simpleApp .dispatchModule{"));
+const mobileBuckets=mobileBlock.slice(0,mobileBlock.indexOf("\n}\n"));
+test("móvil: seis etapas en orden fijo y dos columnas, sin desplazamiento lateral",()=>{
+ assert.match(ui,/stages=\(canAssignRoutes\?\["Guías pendientes","Designar ruta","Preparar","En tránsito","Entregadas","Pendientes material"\]/);
+ assert.match(mobileBuckets,/\.dispatchBuckets\{display:grid!important;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.doesNotMatch(mobileBuckets,/\.dispatchBuckets\{[^}]*(nowrap|overflow-x:auto|scroll-snap)/);
+ assert.doesNotMatch(mobileBuckets,/\.dispatchBuckets button\{[^}]*white-space:nowrap/);
+ assert.match(ui,/aria-pressed=\{active===name\}/);
+ assert.match(ui,/stageCount\(name\)!==null&&<b>\{stageCount\(name\)\}<\/b>/);
+});
+test("móvil: comunas en filtro compacto; tablet y escritorio conservan los botones",()=>{
+ assert.match(ui,/className="notice communeChips"/);
+ assert.match(ui,/<CommuneFilter options=\{communeOptions\} selectedIds=\{selectedCommuneIds\} onToggle=\{toggleCommune\} onClear=\{clearCommunes\}\/>/);
+ assert.match(cssLF,/^\.simpleApp \.dispatchModule \.communeFilterCompact\{display:none;/m);
+ assert.match(mobileBuckets,/\.communeChips\{display:none!important\}/);
+ assert.match(mobileBuckets,/\.communeFilterCompact\{display:grid\}/);
+ for(const token of ['aria-expanded={open}','aria-label="Buscar comuna"','aria-pressed={pressed}','>Limpiar</button>','>Listo</button>','e.key==="Escape"','toggleRef.current?.focus()'])assert.ok(ui.includes(token),token);
+});
+test("comunas: la misma semántica de filtrado en ambas vistas",()=>{
+ assert.match(ui,/toggleCommune=\(c:DispatchTag\)=>setTags\(old=>old\.some\(t=>t\.kind==="city"&&t\.id===c\.id\)\?old\.filter\(t=>t\.kind!=="city"\|\|t\.id!==c\.id\):\[\.\.\.old,c\]\)/);
+ assert.match(ui,/clearCommunes=\(\)=>setTags\(old=>old\.filter\(t=>t\.kind!=="city"\)\)/);
+ assert.match(ui,/onClick=\{\(\)=>toggleCommune\(c\)\}/);
+ assert.match(ui,/const rows=stageRows\.filter\(d=>matchesDispatchContext\(dispatchContext\(d\),tags,searchQuery\)\)/);
+});
+test("Agregar paradas visibles vive junto a los resultados e indica la cantidad",()=>{
+ const chips=ui.slice(ui.indexOf('className="notice communeChips"'),ui.indexOf("<CommuneFilter options"));
+ assert.doesNotMatch(chips,/Agregar/);
+ assert.match(ui,/addableRouteCount=visibleRouteIds\.filter\(id=>!selected\.includes\(id\)\)\.length/);
+ assert.match(ui,/disabled=\{!addableRouteCount\} onClick=\{addVisibleRouteStops\}>\{addableRouteCount===1\?"Agregar 1 parada visible":`Agregar \$\{addableRouteCount\} paradas visibles`\}/);
+ assert.match(ui,/Designar ruta \(\{selected\.length\}\)/);
+});

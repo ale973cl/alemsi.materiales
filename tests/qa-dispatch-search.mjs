@@ -38,3 +38,15 @@ test("buscador compartido de campaña y preparación conserva identidad y filtro
 test("preparación y campaña dejan de usar filtros desplegables de búsqueda",()=>{const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");for(const p of ["CampaignPendingModule","CampaignsModule","InventoryModule","SuppliersModule","ClientsMasterView","ConsolidatedSupplyModule"])assert.match(read("src/components/modules/"+p+".tsx"),/<DispatchContextSearch/);const pending=read("src/components/modules/CampaignPendingModule.tsx");assert.doesNotMatch(pending,/Todos los clientes|Todas las campañas|Todos los sectores/);assert.match(pending,/prepMobileList/);assert.match(pending,/prepDesktopMatrix/);const styles=read("src/app/operational-responsive.css");assert.match(styles,/\.prepDesktopMatrix\{display:none!important\}/);assert.match(styles,/grid-template-columns:minmax\(0,1fr\)!important/);});
 
 test("recepción, finanzas, configuración y levantamientos reutilizan buscador contextual",()=>{const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");for(const p of ["ConnectedReceiptModule","CampaignFinanceModule","ClientInstallationsModule"])assert.match(read("src/components/modules/"+p+".tsx"),/<DispatchContextSearch/);assert.match(read("src/components/OperationalApp.tsx"),/<DispatchContextSearch/);assert.match(read("src/app/campaign-create-actions.ts"),/message\.replaceAll\(site.id,site.name/);});
+
+test("varias comunas elegidas suman resultados (OR) y se combinan con otros filtros (AND)",async()=>{
+ const {matchesDispatchContext}=await import("../src/lib/dispatch-search.ts");
+ const rec=(id,comuna,cliente)=>({text:id,tags:[{kind:"city",id:comuna.toLowerCase(),label:comuna},{kind:"client",id:cliente,label:cliente}]});
+ const records=[rec("A","Temuco","c1"),rec("B","Lautaro","c1"),rec("C","Victoria","c2")];
+ const pick=tags=>records.filter(r=>matchesDispatchContext(r,tags)).map(r=>r.text);
+ const temuco={kind:"city",id:"temuco",label:"Temuco"},lautaro={kind:"city",id:"lautaro",label:"Lautaro"};
+ assert.deepEqual(pick([temuco]),["A"]);
+ assert.deepEqual(pick([temuco,lautaro]),["A","B"]);
+ assert.deepEqual(pick([temuco,lautaro,{kind:"client",id:"c2",label:"c2"}]),[]);
+ assert.deepEqual(pick([]),["A","B","C"]);
+});

@@ -90,12 +90,32 @@ export async function listDeliveryCarryover(dispatchId:string){
   return Object.fromEntries((data||[]).map((row:{line_id:string;available:number|string})=>[row.line_id,Number(row.available)]));
 }
 
-export async function registerDeliveryWithEmail(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;carryoverReason?:string;lines:{line_id:string;delivered_qty:number}[]}){
+export async function listVehicleCustody(){
+  const {supabase}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
+  const {data,error}=await supabase.rpc("list_vehicle_custody_v1");
+  if(error){if(error.code==="PGRST202")return [];throw new Error(error.message);}
+  return (data||[]).map((r:any)=>({dispatchId:String(r.dispatch_id),lineId:String(r.line_id),materialId:String(r.material_id),custody:Number(r.custody_qty),missing:Number(r.missing_qty)}));
+}
+
+export async function returnVehicleCustody(input:{dispatchId:string;reason:string}){
+  const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
+  const reason=String(input.reason||"").trim();
+  if(!reason)return {ok:false as const,message:"Indica quién recibió el retorno en bodega."};
+  const {data,error}=await supabase.rpc("return_vehicle_custody_v1",{p_dispatch_id:input.dispatchId,p_reason:reason});
+  if(error)return {ok:false as const,message:error.message};
+  revalidatePath("/");revalidatePath("/terreno");
+  return {ok:true as const,units:Number(data)};
+}
+
+type DeliveryLineInput={line_id:string;delivered_qty:number;custody_qty?:number;missing_qty?:number;not_required_qty?:number};
+const wholeOrZero=(v:unknown)=>v===undefined||(Number.isSafeInteger(v)&&Number(v)>=0);
+
+export async function registerDeliveryWithEmail(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;carryoverReason?:string;lines:DeliveryLineInput[]}){
   // The delivery RPC checks route assignment; Gerencia has no cross-route exception.
   const {supabase}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
   const email=String(input.recipientEmail||"").trim().toLowerCase();
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)throw new Error("Ingresa el correo de la persona que recibe");
-  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.delivered_qty)||l.delivered_qty<0))throw new Error("Entrega únicamente unidades comerciales completas, sin decimales.");
+  if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.delivered_qty)||l.delivered_qty<0||!wholeOrZero(l.custody_qty)||!wholeOrZero(l.missing_qty)||!wholeOrZero(l.not_required_qty)))throw new Error("Entrega únicamente unidades comerciales completas, sin decimales.");
   readDispatchSignature(input.signature);
   const environment=productionSignedDeliveryEnabled()?"production":process.env.VERCEL_ENV?"preview":"development";
   // The RPC saves delivery, route progress and the email job together, or rolls back all three.
