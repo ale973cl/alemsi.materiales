@@ -10,7 +10,7 @@ test('100 lotes sintéticos: dos folios, saldo, reintentos y Kardex (D09–D10 p
  try {
   await db.exec(await read('./fixtures/receipt-schema.sql'));
   await db.exec('create table clients(id uuid primary key,business_center text);');
-  for(const m of ['20261118011206_receipt_integrity_v2','20261123120000_confirm_receipt_once_v3','20261209175500_business_centers_master','20261209180500_receipt_buyer_center','20261209182000_allow_empty_business_centers','20261209234000_receipt_installments'])
+  for(const m of ['20261118011206_receipt_integrity_v2','20261123120000_confirm_receipt_once_v3','20261209175500_business_centers_master','20261209180500_receipt_buyer_center','20261209182000_allow_empty_business_centers','20261210014908_recepcion_multi_factura_tramo_a','20261210022403_recepcion_parcial_perfiles_operativos'])
    await db.exec(await read('../supabase/migrations/'+m+'.sql'));
   const q=(sql,params=[])=>db.query(sql,params);
   await q("insert into user_profiles values ($1,'Admin Total',true,'Operador QA','qa@example.invalid')",[id(1)]);
