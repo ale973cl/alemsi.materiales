@@ -21,7 +21,7 @@ export function receiptConfirmationForRole(role:string,env:Record<string,string|
  const status=receiptConfirmationStatus(env);
  if(!status.enabled||role==="Admin Total")return status;
  if(["Admin","Bodega"].includes(role))
-  return {enabled:true,mode:"partial_draft",reason:"Puedes guardar facturas parciales con OC. Gerencia o Finanzas confirma el inventario."};
+  return {enabled:true,mode:"partial_draft",reason:"Al confirmar, la factura se registra y el stock entra de inmediato a tu nombre. Gerencia queda informada; no necesita aprobar."};
  return {enabled:false,reason:"Tu perfil no registra recepciones. Gerencia y Finanzas pueden confirmar el cotejo de documentos pendientes."};
 }
 export function receiptSingleStepEnabled(env:Record<string,string|undefined>=process.env):boolean {

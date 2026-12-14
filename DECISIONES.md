@@ -1,5 +1,8 @@
 # Decisiones — ALEMSI Materiales
 
+## 2026-12-14 · Operaciones no depende de Gerencia
+- Decisión de Alejandro: Operaciones recibe y carga stock sola, firmado por quien recibe. Gerencia es monitor y observador: se informa, puede asignar tareas, no aprueba cada recepción. Reemplaza la separación registrar/confirmar del 2026-12-10 para el perfil Admin. Ajustes de inventario y diferencias factura vs registro se destacan para Gerencia.
+
 ## 2026-12-10 · Recepción autorizada en Production
 - La confirmación resguarda host Supabase exacto. Las autorizaciones para registrar una factura y confirmar inventario se mantienen separadas; la lista de destinatarios se aplica en todos los entornos.
 

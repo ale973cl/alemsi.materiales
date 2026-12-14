@@ -50,7 +50,8 @@ export async function registerPurchaseWithoutOc(formData:FormData){
 }
 
 export async function reconcilePurchaseDocument(formData:FormData){
- const {supabase,user,profile}=await ctx(["Admin Total","Gerencia","Finanzas"]);
+ // Operaciones (perfil Admin) también carga stock: Gerencia monitorea, no es paso obligatorio.
+ const {supabase,user,profile}=await ctx(["Admin Total","Admin","Gerencia","Finanzas"]);
  const receiptId=String(formData.get("receipt_id")||""),confirmation=String(formData.get("confirmation")||"");
  if(confirmation!=="CONFIRMAR")throw new Error("Confirma expresamente el cotejo antes de cargar inventario");
  const {data:check,error:checkError}=await supabase.from("receipt_lines").select("received_qty").eq("receipt_id",receiptId);

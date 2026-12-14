@@ -82,3 +82,10 @@
 - Archivos: page, OperationalApp, CampaignsModule, ConsolidatedSupplyModule, SiteSupplyNeeds, supply-scope y qa-material-circuits.
 - Probado: enlaces de sede y campaña, exclusión de 29 sedes y de otra campaña, y rechazo de un enlace inválido sin ampliarlo a toda la campaña.
 - Pendiente: validar la pantalla autenticada en Preview. Nota para Claude: no repartir OC ni stock de toda la campaña entre sedes sin una regla de asignación aprobada.
+
+## 2026-12-14 · Claude (Lautaro) · work/operaciones-autonoma
+- Objetivo: que Operaciones reciba sin esperar a Gerencia, tras el recorrido QA en producción con datos ficticios.
+- Hecho: recepción con OC registra y carga stock en un paso para Admin; botón «Cargar stock» para pendientes; textos sin «Gerencia o Finanzas debe cotejar». Migración sin aplicar con roles ampliados, bitácora para Gerencia y arreglo de Toma Física.
+- Archivos: receipt-actions, finance-purchase-actions, receipt-transactions, ConnectedReceiptModule, migración 20261214110000, setup/inventory-count-tasks.sql, qa-receipt-integrity.
+- Pruebas: PGlite con recepción completa, parcial en dos folios, reintento sin duplicar y Bodega rechazada (corren en el build de Vercel). Pendiente: aplicar migración con aprobación y repetir recepción desde Operaciones.
+- Nota para Arauco: recepción sin OC sigue reservada a Admin Total; el informe por correo al cerrar sesión, el registro de personal por RUT y la Toma Física sin aprobación de Gerencia son pasos siguientes.

@@ -24,7 +24,7 @@ begin
  if u is null or not found or profile.active is distinct from true then raise exception 'Sesión no autorizada' using errcode='42501';end if;
  manager:=profile.role in ('Gerencia','Admin Total');
  if p_action='list' then
- return jsonb_build_object('ok',true,'tasks',coalesce((select jsonb_agg(to_jsonb(x)-'code_hash'-'code_by'-'code_until'-'attempts' order by x.created_at desc) from (select t.*,p.full_name as assignee_name from public.inventory_count_tasks t left join public.user_profiles p on p.id=t.assigned_to where manager or t.assigned_to=u order by t.created_at desc limit 100)x),'[]'::jsonb),'assignees',case when manager then coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',coalesce(full_name,email),'role',role)) from public.user_profiles where active and role in ('Admin','Operaciones','Bodega','Supervisora')),'[]'::jsonb) else '[]'::jsonb end);
+ return jsonb_build_object('ok',true,'tasks',coalesce((select jsonb_agg(to_jsonb(x)-'code_hash'-'code_by'-'code_until'-'attempts' order by x.created_at desc) from (select ict.*,p.full_name as assignee_name from public.inventory_count_tasks ict left join public.user_profiles p on p.id=ict.assigned_to where manager or ict.assigned_to=u order by ict.created_at desc limit 100)x),'[]'::jsonb),'assignees',case when manager then coalesce((select jsonb_agg(jsonb_build_object('id',id,'name',coalesce(full_name,email),'role',role)) from public.user_profiles where active and role in ('Admin','Operaciones','Bodega','Supervisora')),'[]'::jsonb) else '[]'::jsonb end);
  end if;
  if p_action='create' then
  if not manager then raise exception 'Solo Gerencia asigna conteos' using errcode='42501';end if;

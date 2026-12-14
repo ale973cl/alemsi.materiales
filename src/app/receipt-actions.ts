@@ -42,10 +42,17 @@ export async function registerPurchaseOrderReceipt(formData:FormData){
  const document={billing_recipient_rut:billingRecipientRut,purchase_order_id:purchaseOrderId,supplier_rut:supplierRut,document_type:documentType,document_folio:documentFolio,document_date:documentDate,document_net:documentNet,vat_amount:documentVat,document_total:documentTotal,shipping_condition:shippingCondition,freight_net:shippingCondition==="Por pagar"?freightNet:0,observation,pending_resolution:pendingResolution,...(keepPurchaseOrderOpen?{keep_purchase_order_open:true}:{}),...payment};
  if(profile.role!=="Admin Total"){
   if(pendingResolution.length)throw new Error("Para registrar un parcial, conserva el saldo pendiente en la misma OC.");
-  const {data:id,error}=await supabase.rpc("register_receipt_partial_draft_v1",{p_document:document,p_lines:lines});
-  if(error||!id)throw new Error(error?.message||"No se pudo guardar la recepción parcial.");
+  // Operaciones recibe sola: el saldo, si existe, queda en la misma OC (una recepción completa la cierra).
+  const {data:id,error}=await supabase.rpc("register_receipt_partial_draft_v1",{p_document:{...document,keep_purchase_order_open:true},p_lines:lines});
+  if(error||!id)throw new Error(error?.message||"No se pudo guardar la recepción.");
+  // El stock entra de inmediato, firmado por quien recibe. Gerencia queda informada por la bitácora; no aprueba.
+  const {data:posted,error:postError}=await supabase.rpc("reconcile_receipt_v2",{p_receipt_id:String(id)});
   revalidatePath("/");
-  return{ok:true as const,id:String(id),inventory_posted:false,status:"Pendiente cotejo",outstanding:0,keptOpen:false,alreadyPosted:false};
+  if(postError||!posted?.ok){
+   console.error("receipt_operational_post_pending",{message:String(postError?.message||"sin resultado").slice(0,240)});
+   return{ok:true as const,id:String(id),inventory_posted:false,status:"Pendiente cotejo",outstanding:0,keptOpen:true,alreadyPosted:false,notice:"Factura registrada, pero el stock aún no se cargó: falta aplicar en la base la actualización que permite a Operaciones confirmar sola. Puedes reintentar desde la recepción con «Cargar stock»."};
+  }
+  return{ok:true as const,id:String(id),inventory_posted:true,status:String(posted.status||"Conforme"),outstanding:Number(posted.outstanding||0),keptOpen:posted.keptOpen===true,alreadyPosted:posted.alreadyPosted===true};
  }
  const {data:confirmed,error:confirmedError}=await supabase.rpc("confirm_receipt_once_v3",{p_document:document,p_lines:lines});
  if(confirmedError||!confirmed?.id)throw new Error(confirmedError?.message||"No se pudo confirmar recepción e inventario. La operación se ha revertido.");

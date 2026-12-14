@@ -284,3 +284,62 @@ test('OC parcial optativa: dos folios suman una vez y no reabren históricos',as
   assert.equal(await posted(),8);
  }finally{await db.close();}
 });
+
+test('Operaciones (Admin) recibe sola: stock inmediato, firmado y Gerencia informada',async()=>{
+ const db=new PGlite();
+ try{
+  await db.exec(await readFile(new URL('./fixtures/receipt-schema.sql',import.meta.url),'utf8'));
+  await db.exec("create table clients(id uuid primary key,business_center text);");
+  // Tabla mínima para compilar la función de Toma Física incluida en la migración.
+  await db.exec("create table inventory_count_tasks(id uuid primary key default gen_random_uuid(),assigned_to uuid not null,created_by uuid not null,created_at timestamptz not null default now(),status text not null default 'assigned',rows jsonb not null,reason text,submitted_at timestamptz,approved_by uuid,approved_at timestamptz,rejection_reason text,code_hash text,code_by uuid,code_until timestamptz,attempts integer not null default 0);");
+  for(const name of ['20261118011206_receipt_integrity_v2','20261123120000_confirm_receipt_once_v3','20261209175500_business_centers_master','20261209180500_receipt_buyer_center','20261209182000_allow_empty_business_centers','20261210014908_recepcion_multi_factura_tramo_a','20261210022403_recepcion_parcial_perfiles_operativos','20261214110000_operaciones_confirma_recepcion'])
+   await db.exec(await readFile(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8'));
+  await db.query("insert into user_profiles values ($1,'Admin',true,'Operaciones QA','ops@example.test'),($2,'Bodega',true,'Bodega QA','bod@example.test')",[id(1),id(9)]);
+  await db.query("insert into suppliers values ($1,'Proveedor QA','76.123.456-0',true)",[id(2)]);
+  await db.query("insert into materials(id) values ($1),($2)",[id(3),id(4)]);
+  for(const i of [50,60,70]){
+   await db.query("insert into purchase_orders values($1,$2,'Emitida',600)",[id(i),id(2)]);
+   await db.query("insert into purchase_order_lines values($1,$2,$3,4,100),($4,$2,$5,2,100)",[id(i+1),id(i),id(3),id(i+2),id(4)]);
+  }
+  const as=async u=>{await db.exec('reset role');await db.query("select set_config('test.uid',$1,false)",[id(u)]);await db.exec('set role authenticated');};
+  const line=(i,qty,material=3)=>({purchase_order_line_id:id(i),material_id:id(material),received_qty:qty,actual_unit_net:100});
+  const document=(po,folio,lines)=>{const n=lines.reduce((a,l)=>a+l.received_qty*l.actual_unit_net,0);return{purchase_order_id:id(po),supplier_rut:'76.123.456-0',billing_recipient_rut:'1-9',document_type:'Factura',document_date:'2026-12-14',document_folio:folio,document_net:n,vat_amount:n*.19,document_total:n*1.19,shipping_condition:'Incluido',freight_net:0,keep_purchase_order_open:true}};
+  const register=async(d,l)=>(await db.query('select public.register_receipt_partial_draft_v1($1::jsonb,$2::jsonb) id',[JSON.stringify(d),JSON.stringify(l)])).rows[0].id;
+  const reconcile=async r=>(await db.query('select public.reconcile_receipt_v2($1) result',[r])).rows[0].result;
+  const posted=async()=>Number((await db.query('select coalesce(sum(signed_quantity),0) qty from inventory_movements')).rows[0].qty);
+  await as(1);
+  // Recepción completa por Operaciones: antes fallaba («Indica una OC con saldo parcial…»).
+  const full=[line(51,4),line(52,2,4)];
+  const r1=await reconcile(await register(document(50,'OPS-COMPLETA',full),full));
+  assert.equal(r1.ok,true);assert.equal(r1.orderStatus,'Cerrada');assert.equal(r1.status,'Conforme');assert.equal(await posted(),6);
+  // Parcial con saldo en la misma OC y segunda factura que la completa.
+  const p1=[line(61,3)];
+  const r2=await reconcile(await register(document(60,'OPS-P1',p1),p1));
+  assert.equal(r2.orderStatus,'Emitida');assert.equal(Number(r2.outstanding),3);assert.equal(await posted(),9);
+  const p2=[line(61,1),line(62,2,4)];
+  const r3=await reconcile(await register(document(60,'OPS-P2',p2),p2));
+  assert.equal(r3.orderStatus,'Cerrada');assert.equal(r3.status,'Conforme');assert.equal(await posted(),12);
+  // Reintento no duplica stock.
+  assert.equal((await reconcile(await register(document(60,'OPS-P2',p2),p2))).alreadyPosted,true);assert.equal(await posted(),12);
+  // Bodega sigue sin cargar stock; Operaciones sí puede cargar lo que quedó pendiente.
+  await as(9);
+  const pending=await register(document(70,'BOD-1',[line(71,2)]),[line(71,2)]);
+  await assert.rejects(reconcile(pending),/No autorizado para cotejar/);
+  assert.equal(await posted(),12);
+  await as(1);
+  assert.equal((await reconcile(pending)).ok,true);assert.equal(await posted(),14);
+  await db.exec('reset role');
+  const log=(await db.query("select actor_id,module,action,new_data from activity_log where entity_table='receipts' and new_data ? 'informar_gerencia' order by action")).rows;
+  assert.equal(log.length,4);
+  for(const row of log){assert.equal(row.actor_id,id(1));assert.equal(row.module,'Recepción');assert.equal(row.new_data.actor_role,'Admin');assert.equal(row.new_data.informar_gerencia,true);}
+  assert.ok(log.some(row=>row.new_data.diferencia_factura===true),'el parcial queda marcado como diferencia factura vs OC');
+ }finally{await db.close();}
+});
+
+test('Toma Física: el listado no usa el alias t que choca con la variable de la función',async()=>{
+ for(const path of ['../supabase/setup/inventory-count-tasks.sql','../supabase/migrations/20261214110000_operaciones_confirma_recepcion.sql']){
+  const sql=await readFile(new URL(path,import.meta.url),'utf8');
+  assert.doesNotMatch(sql,/from public\.inventory_count_tasks t left join/);
+  assert.match(sql,/from public\.inventory_count_tasks ict left join public\.user_profiles p on p\.id=ict\.assigned_to/);
+ }
+});

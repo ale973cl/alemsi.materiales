@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## Operaciones recibe sola · 2026-12-14
+- Rama `work/operaciones-autonoma` sobre producción `2a561da`. Operaciones (perfil Admin) confirma la recepción y el stock entra de inmediato a su nombre; Gerencia no aprueba, queda informada en la bitácora (rol, diferencia factura vs OC). Una recepción completa ya no exige mantener saldo. Migración `20261214110000_operaciones_confirma_recepcion` sin aplicar: amplía el cotejo a Admin y corrige el listado de Toma Física. Sin la migración, la factura se guarda y el stock queda pendiente con aviso. Pendiente: aprobación de Alejandro para aplicar la migración y prueba real desde Operaciones.
+
 ## Recepción en Production · 2026-12-10
 - Base única y activación explícita con ref coincidente en Vercel. Aplicada `20261210022403_recepcion_parcial_perfiles_operativos`; cotejo por roles y reintentos verificados en QA-R01 con reversión. La lista blanca se aplica también en Production. [Detalle y evidencia](docs/recepcion-produccion-qa-r01.md).
 
