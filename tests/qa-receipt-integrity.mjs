@@ -292,7 +292,7 @@ test('Operaciones (Admin) recibe sola: stock inmediato, firmado y Gerencia infor
   await db.exec("create table clients(id uuid primary key,business_center text);");
   // Tabla mínima para compilar la función de Toma Física incluida en la migración.
   await db.exec("create table inventory_count_tasks(id uuid primary key default gen_random_uuid(),assigned_to uuid not null,created_by uuid not null,created_at timestamptz not null default now(),status text not null default 'assigned',rows jsonb not null,reason text,submitted_at timestamptz,approved_by uuid,approved_at timestamptz,rejection_reason text,code_hash text,code_by uuid,code_until timestamptz,attempts integer not null default 0);");
-  for(const name of ['20261118011206_receipt_integrity_v2','20261123120000_confirm_receipt_once_v3','20261209175500_business_centers_master','20261209180500_receipt_buyer_center','20261209182000_allow_empty_business_centers','20261210014908_recepcion_multi_factura_tramo_a','20261210022403_recepcion_parcial_perfiles_operativos','20261214110000_operaciones_confirma_recepcion'])
+  for(const name of ['20261118011206_receipt_integrity_v2','20261123120000_confirm_receipt_once_v3','20261209175500_business_centers_master','20261209180500_receipt_buyer_center','20261209182000_allow_empty_business_centers','20261210014908_recepcion_multi_factura_tramo_a','20261210022403_recepcion_parcial_perfiles_operativos','20261214110000_operaciones_confirma_recepcion','20261214200000_operaciones_sin_oc_no_carga_stock'])
    await db.exec(await readFile(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8'));
   await db.query("insert into user_profiles values ($1,'Admin',true,'Operaciones QA','ops@example.test'),($2,'Bodega',true,'Bodega QA','bod@example.test')",[id(1),id(9)]);
   await db.query("insert into suppliers values ($1,'Proveedor QA','76.123.456-0',true)",[id(2)]);
@@ -354,7 +354,7 @@ test('Toma Física: el listado no usa el alias t que choca con la variable de la
 });
 
 test('Sin OC, Operaciones no carga stock en ninguna de las dos confirmaciones',async()=>{
- const sql=await readFile(new URL('../supabase/migrations/20261214110000_operaciones_confirma_recepcion.sql',import.meta.url),'utf8');
+ const sql=await readFile(new URL('../supabase/migrations/20261214200000_operaciones_sin_oc_no_carga_stock.sql',import.meta.url),'utf8');
  const guard="if r.purchase_order_id is null and v_role not in ('Admin Total','Gerencia','Finanzas') then raise exception 'Recepción sin OC: Operaciones no carga stock sin OC'; end if;";
  assert.equal(sql.split(guard).length-1,2);
 });

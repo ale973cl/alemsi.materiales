@@ -1,6 +1,7 @@
 # Bitácora — ALEMSI Materiales
 
 ## 2026-12-14 · Claude · Recepción sin OC
+- Codex aplicó 20261214110000 en su versión d4ba175 (MD5 f5809f67…). El bloqueo sin OC se separa en 20261214200000_operaciones_sin_oc_no_carga_stock, pendiente de aplicar.
 - Codex detectó que, con la migración sin aplicar, Operaciones podía cargar stock sin OC (registro con register_receipt_v2 + cotejo). Se agrega el bloqueo en reconcile_receipt_v2 y reconcile_receipt_installment_v1, en la acción y en la pantalla, más una prueba negativa. Migración sigue sin aplicar.
 
 ## 2026-12-10 · Arauco · Publicación de Recepción

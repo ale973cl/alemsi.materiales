@@ -8,8 +8,6 @@
 --     totales, doble carga y bloqueos. Bodega no se agrega (sus políticas no actualizan OC ni precio).
 --  2. receipt_identity_v2 deja que Admin marque el documento como cargado solo dentro de esas funciones.
 --  3. La bitácora marca module='Recepción', actor_role, informar_gerencia y diferencia_factura.
---  5. Sin OC, Operaciones no carga stock: un documento sin OC solo lo cotejan Admin Total, Gerencia o Finanzas,
---     igual que en producción hoy. Sin esto, register_receipt_v2 (que ya acepta Admin sin OC) + cotejo abriría esa vía.
 --  4. Corrige Toma Física: «column reference "t.assigned_to" is ambiguous» al listar tareas (alias t vs variable t).
 -- NO APLICADA. Requiere aprobación de Alejandro antes de ejecutarse en vxqxbjkttymgvyskzheu.
 begin;
@@ -29,7 +27,6 @@ begin
  if v_order_id is not null then perform pg_advisory_xact_lock(hashtextextended(v_order_id::text,0)); end if;
  select * into r from public.receipts where id=p_receipt_id for update;
  if not found then raise exception 'Documento no encontrado'; end if;
- if r.purchase_order_id is null and v_role not in ('Admin Total','Gerencia','Finanzas') then raise exception 'Recepción sin OC: Operaciones no carga stock sin OC'; end if;
  if v_role<>'Admin Total' and not coalesce(r.receipt_installment,false) then raise exception 'Usa el cotejo ordinario para este documento'; end if;
  if r.inventory_posted then
   select status into v_order_status from public.purchase_orders where id=r.purchase_order_id;
@@ -131,7 +128,6 @@ begin
  if exists(select 1 from public.receipts where id=p_receipt_id and receipt_installment) then return public.reconcile_receipt_installment_v1(p_receipt_id); end if;
  select * into r from public.receipts where id=p_receipt_id for update;
  if not found then raise exception 'Documento no encontrado'; end if;
- if r.purchase_order_id is null and v_role not in ('Admin Total','Gerencia','Finanzas') then raise exception 'Recepción sin OC: Operaciones no carga stock sin OC'; end if;
  if r.inventory_posted then
   select status into v_order_status from public.purchase_orders where id=r.purchase_order_id;
   return jsonb_build_object('ok',true,'status',r.reconciliation_status,'purchaseOrderId',r.purchase_order_id,'orderStatus',v_order_status,'alreadyPosted',true);
