@@ -297,6 +297,6 @@ begin
  return jsonb_build_object('ok',true,'adjusted',adjusted);
 end $$;
 revoke all on function public.inventory_count_task_v1(text,jsonb) from public,anon;
-grant execute on function public.inventory_count_task_v1(text,jsonb) to auth
+grant execute on function public.inventory_count_task_v1(text,jsonb) to authenticated;
 
 commit;
