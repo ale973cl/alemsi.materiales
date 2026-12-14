@@ -39,11 +39,11 @@ export async function registerPurchaseOrderReceipt(formData:FormData){
  const supplierRut=String(formData.get("supplier_rut")||"").trim();
  if(!supplierRut)throw new Error("Confirma el RUT del emisor que figura en la factura antes de guardar.");
  const billingRecipientRut=await verifyReceiptBuyer(supabase,documentType,formData.get("billing_recipient_rut"));
- const document={billing_recipient_rut:billingRecipientRut,purchase_order_id:purchaseOrderId,supplier_rut:supplierRut,document_type:documentType,document_folio:documentFolio,document_date:documentDate,document_net:documentNet,vat_amount:documentVat,document_total:documentTotal,shipping_condition:shippingCondition,freight_net:shippingCondition==="Por pagar"?freightNet:0,observation,pending_resolution:pendingResolution,...(keepPurchaseOrderOpen?{keep_purchase_order_open:true}:{}),...payment};
+ const document={billing_recipient_rut:billingRecipientRut,purchase_order_id:purchaseOrderId,supplier_rut:supplierRut,document_type:documentType,document_folio:documentFolio,document_date:documentDate,document_net:documentNet,vat_amount:documentVat,document_total:documentTotal,shipping_condition:shippingCondition,freight_net:shippingCondition==="Por pagar"?freightNet:0,observation,pending_resolution:pendingResolution,...(keepPurchaseOrderOpen||profile.role!=="Admin Total"?{keep_purchase_order_open:true}:{}),...payment};
  if(profile.role!=="Admin Total"){
   if(pendingResolution.length)throw new Error("Para registrar un parcial, conserva el saldo pendiente en la misma OC.");
-  // Operaciones recibe sola: el saldo, si existe, queda en la misma OC (una recepción completa la cierra).
-  const {data:id,error}=await supabase.rpc("register_receipt_partial_draft_v1",{p_document:{...document,keep_purchase_order_open:true},p_lines:lines});
+  // Operaciones recibe sola: document lleva keep_purchase_order_open, el saldo queda en la misma OC y una recepción completa la cierra.
+  const {data:id,error}=await supabase.rpc("register_receipt_partial_draft_v1",{p_document:document,p_lines:lines});
   if(error||!id)throw new Error(error?.message||"No se pudo guardar la recepción.");
   // El stock entra de inmediato, firmado por quien recibe. Gerencia queda informada por la bitácora; no aprueba.
   const {data:posted,error:postError}=await supabase.rpc("reconcile_receipt_v2",{p_receipt_id:String(id)});
