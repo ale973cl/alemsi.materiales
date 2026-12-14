@@ -54,6 +54,12 @@ export async function reconcilePurchaseDocument(formData:FormData){
  const {supabase,user,profile}=await ctx(["Admin Total","Admin","Gerencia","Finanzas"]);
  const receiptId=String(formData.get("receipt_id")||""),confirmation=String(formData.get("confirmation")||"");
  if(confirmation!=="CONFIRMAR")throw new Error("Confirma expresamente el cotejo antes de cargar inventario");
+ if(profile.role==="Admin"){
+  // Operaciones carga stock solo contra OC; un documento sin OC lo cotejan Admin Total, Gerencia o Finanzas.
+  const {data:own,error:ownError}=await supabase.from("receipts").select("purchase_order_id").eq("id",receiptId).single();
+  if(ownError||!own)throw new Error("Documento no encontrado");
+  if(!own.purchase_order_id)throw new Error("Recepción sin OC: Operaciones no carga stock sin OC. La cotejan Gerencia o Finanzas.");
+ }
  const {data:check,error:checkError}=await supabase.from("receipt_lines").select("received_qty").eq("receipt_id",receiptId);
  if(checkError||!check?.length)throw new Error("No se pudieron verificar las cantidades del documento.");
  if(check.some(l=>!Number.isSafeInteger(Number(l.received_qty))||Number(l.received_qty)<=0))throw new Error("El documento contiene cantidades fraccionarias. Concilia las unidades comerciales antes de cargar inventario.");

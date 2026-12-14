@@ -1,6 +1,7 @@
 # Decisiones — ALEMSI Materiales
 
 ## 2026-12-14 · Operaciones no depende de Gerencia
+- Sin OC, Operaciones no carga stock: el cotejo de un documento sin OC queda en Admin Total, Gerencia y Finanzas, como en producción. Operaciones sí puede dejarlo registrado y pendiente.
 - Decisión de Alejandro: Operaciones recibe y carga stock sola, firmado por quien recibe. Gerencia es monitor y observador: se informa, puede asignar tareas, no aprueba cada recepción. Reemplaza la separación registrar/confirmar del 2026-12-10 para el perfil Admin. Ajustes de inventario y diferencias factura vs registro se destacan para Gerencia.
 
 ## 2026-12-10 · Recepción autorizada en Production

@@ -1,5 +1,8 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-14 · Claude · Recepción sin OC
+- Codex detectó que, con la migración sin aplicar, Operaciones podía cargar stock sin OC (registro con register_receipt_v2 + cotejo). Se agrega el bloqueo en reconcile_receipt_v2 y reconcile_receipt_installment_v1, en la acción y en la pantalla, más una prueba negativa. Migración sigue sin aplicar.
+
 ## 2026-12-10 · Arauco · Publicación de Recepción
 - Admin Total confirma en un paso; Admin y Bodega registran parciales pendientes, que cotejan Finanzas/Gerencia. Migración diferencial aplicada. Sin envíos de prueba y sin habilitar SII. Prueba real de dos folios con 5 unidades revertidas.
 

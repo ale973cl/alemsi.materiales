@@ -330,11 +330,18 @@ test('Operaciones (Admin) recibe sola: stock inmediato, firmado y Gerencia infor
   // Un UPDATE directo no puede marcar el documento como cargado sin pasar por la confirmación.
   await assert.rejects(db.query('update receipts set inventory_posted=true where id=$1',[pending]),/Solo Operaciones/);
   assert.equal((await reconcile(pending)).ok,true);assert.equal(await posted(),14);
+  // Sin OC, Operaciones puede dejar el documento registrado, pero no carga stock: lo cotejan Gerencia o Finanzas.
+  const noOc={supplier_id:id(2),document_type:'Factura',document_folio:'OPS-SIN-OC',document_date:'2026-12-14',document_net:200,vat_amount:38,document_total:238,no_oc_reason:'Compra urgente sin OC'};
+  const withoutOc=(await db.query('select public.register_receipt_v2($1::jsonb,$2::jsonb) id',[JSON.stringify(noOc),JSON.stringify([{material_id:id(3),received_qty:2,actual_unit_net:100}])])).rows[0].id;
+  await assert.rejects(reconcile(withoutOc),/Recepción sin OC: Operaciones no carga stock sin OC/);
+  assert.equal(await posted(),14);
   await db.exec('reset role');
   const log=(await db.query("select actor_id,module,action,new_data from activity_log where entity_table='receipts' and new_data ? 'informar_gerencia' order by action")).rows;
   assert.equal(log.length,4);
   for(const row of log){assert.equal(row.actor_id,id(1));assert.equal(row.module,'Recepción');assert.equal(row.new_data.actor_role,'Admin');assert.equal(row.new_data.informar_gerencia,true);}
   assert.ok(log.some(row=>row.new_data.diferencia_factura===true),'el parcial queda marcado como diferencia factura vs OC');
+  // Gerencia y Finanzas conservan el cotejo sin OC que ya tenían en producción; el documento queda pendiente para ellas.
+  assert.equal((await db.query('select inventory_posted from receipts where id=$1',[withoutOc])).rows[0].inventory_posted,false);
  }finally{await db.close();}
 });
 
@@ -344,4 +351,10 @@ test('Toma Física: el listado no usa el alias t que choca con la variable de la
   assert.doesNotMatch(sql,/from public\.inventory_count_tasks t left join/);
   assert.match(sql,/from public\.inventory_count_tasks ict left join public\.user_profiles p on p\.id=ict\.assigned_to/);
  }
+});
+
+test('Sin OC, Operaciones no carga stock en ninguna de las dos confirmaciones',async()=>{
+ const sql=await readFile(new URL('../supabase/migrations/20261214110000_operaciones_confirma_recepcion.sql',import.meta.url),'utf8');
+ const guard="if r.purchase_order_id is null and v_role not in ('Admin Total','Gerencia','Finanzas') then raise exception 'Recepción sin OC: Operaciones no carga stock sin OC'; end if;";
+ assert.equal(sql.split(guard).length-1,2);
 });

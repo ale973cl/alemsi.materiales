@@ -1,6 +1,7 @@
 # STATE — ALEMSI Materiales
 
 ## Operaciones recibe sola · 2026-12-14
+- Revisión de Codex (14 dic): sin OC, Operaciones podía registrar con register_receipt_v2 y luego cotejar. Corregido: ambas confirmaciones rechazan a Operaciones si el documento no tiene OC (Gerencia, Finanzas y Admin Total siguen como en producción); la pantalla y la acción también. Prueba negativa agregada. Registrar sin OC sigue permitido a Operaciones (queda pendiente, sin stock), igual que hoy en producción.
 - Rama `work/operaciones-autonoma` sobre producción `2a561da`. Operaciones (perfil Admin) confirma la recepción y el stock entra de inmediato a su nombre; Gerencia no aprueba, queda informada en la bitácora (rol, diferencia factura vs OC). Una recepción completa ya no exige mantener saldo. Migración `20261214110000_operaciones_confirma_recepcion` sin aplicar: amplía el cotejo a Admin y corrige el listado de Toma Física. Sin la migración, la factura se guarda y el stock queda pendiente con aviso. Pendiente: aprobación de Alejandro para aplicar la migración y prueba real desde Operaciones.
 
 ## Recepción en Production · 2026-12-10
