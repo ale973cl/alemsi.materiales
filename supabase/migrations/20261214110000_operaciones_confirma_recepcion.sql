@@ -6,8 +6,9 @@
 --     Admin Total, Gerencia y Finanzas. Siguen como SECURITY INVOKER: RLS vigente ya permite a Admin escribir
 --     receipts, inventory_movements, materials (precio) y purchase_orders. Se mantienen OC cerrada, saldo por línea,
 --     totales, doble carga y bloqueos. Bodega no se agrega (sus políticas no actualizan OC ni precio).
---  2. La bitácora marca module='Recepción', actor_role, informar_gerencia y diferencia_factura.
---  3. Corrige Toma Física: «column reference "t.assigned_to" is ambiguous» al listar tareas (alias t vs variable t).
+--  2. receipt_identity_v2 deja que Admin marque el documento como cargado solo dentro de esas funciones.
+--  3. La bitácora marca module='Recepción', actor_role, informar_gerencia y diferencia_factura.
+--  4. Corrige Toma Física: «column reference "t.assigned_to" is ambiguous» al listar tareas (alias t vs variable t).
 -- NO APLICADA. Requiere aprobación de Alejandro antes de ejecutarse en vxqxbjkttymgvyskzheu.
 begin;
 set local lock_timeout='5s';
@@ -85,6 +86,7 @@ begin
  -- Stable lock order serializes price updates between receipts of the same materials.
  perform m.id from public.materials m where m.id in (select material_id from public.receipt_lines where receipt_id=r.id) order by m.id for update;
  v_status:=case when r.purchase_order_id is null then 'Confirmada sin OC' when v_diff then 'Con diferencia' else 'Conforme' end;
+ perform set_config('alemsi.receipt_confirm','on',true);
  update public.receipts set inventory_posted=true,reconciliation_status=v_status,status=v_status,reconciled_by=v_user,reconciled_at=now() where id=r.id;
  if not found then raise exception 'No se pudo confirmar el documento'; end if;
  for l in select * from public.receipt_lines where receipt_id=r.id order by material_id,id loop
@@ -157,6 +159,7 @@ begin
  -- Stable lock order serializes price updates between receipts of the same materials.
  perform m.id from public.materials m where m.id in (select material_id from public.receipt_lines where receipt_id=r.id) order by m.id for update;
  v_status:=case when r.purchase_order_id is null then 'Confirmada sin OC' when v_diff then 'Con diferencia' else 'Conforme' end;
+ perform set_config('alemsi.receipt_confirm','on',true);
  update public.receipts set inventory_posted=true,reconciliation_status=v_status,status=v_status,reconciled_by=v_user,reconciled_at=now() where id=r.id;
  if not found then raise exception 'No se pudo confirmar el documento'; end if;
  for l in select * from public.receipt_lines where receipt_id=r.id order by material_id,id loop
@@ -187,6 +190,38 @@ revoke all on function public.reconcile_receipt_v2(uuid) from public,anon;
 grant execute on function public.reconcile_receipt_v2(uuid) to authenticated;
 revoke all on function public.reconcile_receipt_installment_v1(uuid) from public,anon;
 grant execute on function public.reconcile_receipt_installment_v1(uuid) to authenticated;
+
+-- Disparador de identidad: Admin solo marca inventario cargado dentro de la confirmación (bandera local de la transacción),
+-- nunca con un UPDATE directo a receipts.
+create or replace function public.receipt_identity_v2() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+ if tg_op='DELETE' then
+  if old.inventory_posted then raise exception 'No se puede eliminar un documento confirmado'; end if;
+  return old;
+ end if;
+ if tg_op='INSERT' or new.supplier_id is distinct from old.supplier_id then
+  select upper(regexp_replace(s.rut,'[^0-9kK]','','g')) into new.issuer_rut
+  from public.suppliers s where s.id=new.supplier_id;
+  if new.issuer_rut is null or new.issuer_rut !~ '^[0-9]{7,8}[0-9K]$' then
+   raise exception 'Proveedor sin RUT válido';
+  end if;
+ elsif new.issuer_rut is distinct from old.issuer_rut then
+  raise exception 'No se puede alterar el RUT histórico del documento';
+ end if;
+ if tg_op='UPDATE' and old.inventory_posted then
+  if new is distinct from old then raise exception 'Documento ya incorporado al inventario; requiere regularización'; end if;
+ end if;
+ if tg_op='UPDATE' and (new.supplier_id,new.document_type,new.document_folio,new.document_date,new.document_net,new.vat_amount,new.document_total,new.purchase_order_id,new.no_oc_reason)
+  is distinct from (old.supplier_id,old.document_type,old.document_folio,old.document_date,old.document_net,old.vat_amount,old.document_total,old.purchase_order_id,old.no_oc_reason) then
+  new.registration_payload:=null; -- edited draft must never be accepted as an identical retry
+ end if;
+ if new.inventory_posted and (tg_op='INSERT' or not old.inventory_posted) and
+  coalesce(public.current_app_role(),'') not in ('Admin Total','Gerencia','Finanzas')
+  and not (public.current_app_role()='Admin' and coalesce(current_setting('alemsi.receipt_confirm',true),'')='on')
+  then raise exception 'Solo Operaciones (desde la confirmación de recepción), Finanzas o Gerencia confirma inventario'; end if;
+ return new;
+end $$;
 
 -- Toma Física: alias de la consulta de listado renombrado a ict.
 create or replace function public.inventory_count_task_v1(p_action text,p_payload jsonb default '{}'::jsonb) returns jsonb

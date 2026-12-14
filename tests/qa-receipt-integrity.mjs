@@ -327,6 +327,8 @@ test('Operaciones (Admin) recibe sola: stock inmediato, firmado y Gerencia infor
   await assert.rejects(reconcile(pending),/No autorizado para cotejar/);
   assert.equal(await posted(),12);
   await as(1);
+  // Un UPDATE directo no puede marcar el documento como cargado sin pasar por la confirmación.
+  await assert.rejects(db.query('update receipts set inventory_posted=true where id=$1',[pending]),/Solo Operaciones/);
   assert.equal((await reconcile(pending)).ok,true);assert.equal(await posted(),14);
   await db.exec('reset role');
   const log=(await db.query("select actor_id,module,action,new_data from activity_log where entity_table='receipts' and new_data ? 'informar_gerencia' order by action")).rows;
