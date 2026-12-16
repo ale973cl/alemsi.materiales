@@ -3,7 +3,7 @@ import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
 import {coveredCampaignQuantity} from "@/lib/campaign-dispatch-balance";
 import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
-import {PARTIAL_ONE_MARKER,routeIncompleteStops,routeViolationMessage} from "@/lib/complete-delivery-rule";
+import {hasPartialReason,routeIncompleteStops,routeViolationMessage} from "@/lib/complete-delivery-rule";
 const ROUTE_ROLES=["Admin Total","Gerencia","Admin","Bodega","Supervisora"];
 const ROUTE_MANAGERS=["Admin Total","Gerencia","Admin","Bodega"];
 async function routeCtx(){const supabase=await createClient();const {data:{user}}=await supabase.auth.getUser();if(!user)throw new Error("Sesión no válida");const {data:profile}=await supabase.from("user_profiles").select("id,full_name,email,role,active").eq("id",user.id).single();if(!profile?.active||!ROUTE_ROLES.includes(profile.role))throw new Error("No autorizado para gestionar rutas");return{supabase,user,profile};}
@@ -33,7 +33,7 @@ async function assertRouteClientsComplete(supabase:any,dispatchIds:string[]){
   const needs=new Map<string,number>();
   for(const s of surveys||[]){if(String(s.campaign_id)!==campaignId||String(s.installation_id)!==installationId)continue;for(const l of s.survey_lines||[]){const id=String(l.material_id);if(!eligible.has(id))continue;const q=Math.floor(Number(l.shortage_qty)||0);if(q>0)needs.set(id,(needs.get(id)||0)+q);}}
   const covered=new Map<string,number>();let partialAuthorized=false;
-  for(const r of related||[]){if(String(r.installation_id)!==installationId||campaignOf(r)!==campaignId)continue;if(String(r.observations||"").includes(PARTIAL_ONE_MARKER))partialAuthorized=true;for(const l of r.dispatch_lines||[]){const id=String(l.material_id);covered.set(id,(covered.get(id)||0)+coveredCampaignQuantity(String(r.status),l.required_qty,l.delivered_qty));}}
+  for(const r of related||[]){if(String(r.installation_id)!==installationId||campaignOf(r)!==campaignId)continue;if(hasPartialReason(r.observations))partialAuthorized=true;for(const l of r.dispatch_lines||[]){const id=String(l.material_id);covered.set(id,(covered.get(id)||0)+coveredCampaignQuantity(String(r.status),l.required_qty,l.delivered_qty));}}
   rows.push({name:String(installation?.name||"Instalación"),needs,covered,partialAuthorized});
  }
  const message=routeViolationMessage(routeIncompleteStops(rows));

@@ -1,9 +1,10 @@
 # STATE — ALEMSI Materiales
 
-## Cliente completo en entregas · 2026-12-16
-- Rama `work/operaciones-autonoma`. La tanda propone instalaciones completas: si el stock no alcanza para todo lo que pide una sede, queda pendiente entera y el stock sigue libre para la siguiente. El servidor rechaza una guía con más de un producto incompleto, y una con un solo faltante exige motivo (marca «FALTANTE PUNTUAL»).
-- La ruta no se crea ni se marca preparada si una parada no cubre lo que pide su cliente en la campaña (salvo el faltante puntual registrado). La entrega no se impide: se puede entregar menos con motivo obligatorio y lo no entregado queda como saldo pendiente de la guía (ajuste 22:51).
-- Sin migración: la regla vive en `src/lib/complete-delivery-rule.ts` y en las acciones de servidor. Prebuild 502/502 local. Guías anteriores a la regla (Oficina Centro 3 de 7, ya en ruta en tránsito) no se tocan sin su visto bueno.
+## Cliente completo en entregas · 2026-12-16 (versión final 22:52)
+- Rama `work/operaciones-autonoma`. La tanda propone instalaciones completas: si el stock no alcanza para todo lo que pide una sede, la propuesta la deja pendiente entera y el stock sigue libre para la siguiente. Completa es lo preferido, pero no bloquea: se puede preparar y entregar menos, con cualquier cantidad de productos, siempre con motivo (marca «PARCIAL CON MOTIVO»; se sigue aceptando la antigua «FALTANTE PUNTUAL»).
+- La ruta no se crea ni se marca preparada con una parada incompleta sin motivo registrado. En la entrega se puede entregar menos con motivo; lo no entregado queda como saldo pendiente de la guía.
+- Coherencia: el inventario descuenta lo que sale una sola vez; el saldo de una entrega parcial vuelve a bodega solo al regularizarlo. La sede y la campaña no quedan completas mientras haya saldo (`siteBalance`, `campaignCloseGuard`). Caso 7 pedidos / 3 entregados cubierto por pruebas.
+- Sin migración. Prebuild 505/505 local. La guía antigua de Oficina Centro (3 de 7, en tránsito) no se anula: él dijo «No anulen todavía».
 
 ## Todos reciben sin OC · 2026-12-16
 - Rama `work/operaciones-autonoma`. Sin OC reciben Admin Total, Operaciones (Admin), Gerencia, Finanzas y Bodega; el sistema asigna el código de movimiento MOV-AAAA-NNNNNN y guarda quién y por qué. Bodega carga stock solo sin OC.

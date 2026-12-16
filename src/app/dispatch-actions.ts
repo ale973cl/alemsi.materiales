@@ -8,7 +8,7 @@ import {coveredCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-
 import {enqueueModuleEmail} from "@/lib/email-queue";
 import {formatInternalGuideNumber} from "@/lib/guide-number";
 import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
-import {classifySite,preparationViolation,deliveryViolation,COMPLETE_RULE_MARKER,PARTIAL_ONE_MARKER} from "@/lib/complete-delivery-rule";
+import {classifySite,preparationViolation,deliveryViolation,completenessNote} from "@/lib/complete-delivery-rule";
 
 
 
@@ -71,11 +71,11 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
   const alloc:{material_id:string;quantity:number}[]=[];let stillPending=0;const needs:{material_id:string;pending:number}[]=[];
   for(const l of lines){const id=String((l as any).material_id);const required=Math.floor(Math.max(Number((l as any).shortage_qty||0)-(already.get(id)||0),0));if(required<=0)continue;needs.push({material_id:id,pending:required});const available=Math.max((stock.get(id)||0)-(committed.get(id)||0),0);const capacity=Math.floor(Math.min(required,available));const quantity=manual?Number(chosen.get(id)||0):capacity;if(quantity>capacity)throw new Error("La cantidad preparada excede la necesidad o el stock disponible");if(quantity>0){alloc.push({material_id:id,quantity});committed.set(id,(committed.get(id)||0)+quantity);}stillPending+=Math.max(required-quantity,0);}
   if(!alloc.length)throw new Error("No hay unidades comerciales completas disponibles para generar esta guía. La instalación queda pendiente de revisión o abastecimiento.");
-  // Regla de cliente completo: la sede sale entera o queda pendiente entera; parcial solo por un elemento con motivo.
+  // Regla de cliente: lo preferido es salir completa; un parcial vale solo con motivo y deja saldo pendiente.
   const siteName=String(installation?.name||"Esta instalación");
   const shortfallReason=String(input.shortfallReason||"").trim().slice(0,300);
   const siteCheck=classifySite(needs,alloc);
-  if(!manual&&siteCheck.kind!=="complete")throw new Error(`${siteName} no tiene stock para salir completa. Queda pendiente entera hasta completar el abastecimiento.`);
+  if(!manual&&siteCheck.kind!=="complete"&&!shortfallReason)throw new Error(`${siteName} no tiene stock para salir completa. Déjala pendiente entera o registra el motivo para enviar lo disponible.`);
   const violation=preparationViolation(siteCheck,shortfallReason,siteName);
   if(violation)throw new Error(violation);
 
@@ -85,7 +85,7 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
   const text=fillTemplate(template,{INSTALACION:installation?.name||"Instalación",PERIODO:coverage?.label||info.deliveryPeriod||info.name||"",CLIENTE:client?.legal_name||"",CONTRATO:contract?.name||""});
    const batch=input.batch?` · TANDA:${String(input.batch.id).slice(0,80)} · FECHA TANDA:${String(input.batch.createdAt).slice(0,32)} · CLIENTE TANDA:${String(input.batch.client).slice(0,160)} · CAMPAÑA TANDA:${String(input.batch.campaign).slice(0,160)} · INSTALACIONES TANDA:${input.batch.installations.map(x=>String(x).slice(0,80)).join(" | ").slice(0,700)}`:"";
    const differences=input.batch?.differenceNote?` · DIFERENCIA PREPARACIÓN:${String(input.batch.differenceNote).slice(0,500)}`:"";
-   const completeness=siteCheck.kind==="partial-one"?` · ${PARTIAL_ONE_MARKER}: ${shortfallReason}`:` · ${COMPLETE_RULE_MARKER}`;
+   const completeness=` · ${completenessNote(siteCheck,shortfallReason)}`;
    const observations=`CAMPAÑA:${survey.campaign_id} · ${text}${manual?" · PREPARACIÓN FÍSICA CONFIRMADA":""}${completeness}${batch}${differences}`;
   const {data:dispatchId,error:dispatchError}=await supabase.rpc("create_dispatch_reserved_v1",{p_installation_id:survey.installation_id,p_lines:alloc,p_observations:observations});
   if(dispatchError)throw new Error(dispatchError.message);

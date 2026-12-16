@@ -1,20 +1,21 @@
 /**
- * Regla de entrega completa por cliente (aprobada por Alejandro, 2026-12-16).
+ * Regla de entrega por cliente (Alejandro, 2026-12-16; ajuste final 22:52).
  *
- * 1. Preparación: se prepara completo lo que pide cada cliente (instalación)
- *    de la campaña; nunca se reparte el stock entre clientes.
- * 2. Capacidad: si el stock o la camioneta no alcanzan, se preparan clientes
- *    completos y el resto queda pendiente entero.
- * 3. Ruta: no se confirma la carga de una ruta hasta que todos sus clientes
- *    estén completos.
- * 4. Excepción: en la preparación, parcial solo por un elemento puntual que no
- *    apareció, con motivo. En la entrega se puede entregar menos, siempre con
- *    motivo; lo no entregado queda como saldo pendiente.
+ * 1. Preparación: lo preferido es preparar completo lo que pide cada cliente
+ *    (instalación); la propuesta automática nunca reparte stock entre clientes.
+ * 2. Capacidad: si el stock o la camioneta no alcanzan, la propuesta deja
+ *    clientes completos y el resto pendiente entero.
+ * 3. Parcial válido: preparar o entregar menos no se bloquea, pero siempre con
+ *    motivo registrado. Lo que no sale queda como saldo pendiente coherente:
+ *    el inventario descuenta una sola vez lo entregado y ni la sede ni la
+ *    campaña quedan completas mientras ese saldo siga abierto.
+ * 4. Ruta: no se confirma la carga con un cliente incompleto sin motivo.
  */
 
 export const COMPLETE_RULE_MARKER = "PREPARACIÓN: CLIENTE COMPLETO";
+export const PARTIAL_MARKER = "PARCIAL CON MOTIVO";
+/** Marca anterior (regla de un solo elemento); se sigue aceptando en guías antiguas. */
 export const PARTIAL_ONE_MARKER = "FALTANTE PUNTUAL";
-export const MAX_SHORT_ITEMS = 1;
 
 export type NeedLine = { material_id: string; pending: number };
 export type PreparedLine = { material_id: string; quantity: number };
@@ -44,8 +45,7 @@ export function allocateWholeSites<S extends { survey_id: string; lines: NeedLin
 export type SiteCheck =
   | { kind: "empty" }
   | { kind: "complete" }
-  | { kind: "partial-one"; material_id: string; missing: number }
-  | { kind: "split"; shortMaterials: string[] };
+  | { kind: "partial"; short: { material_id: string; missing: number }[] };
 
 /** Clasifica lo preparado para una sede contra lo que pide. */
 export function classifySite(needs: NeedLine[], prepared: PreparedLine[]): SiteCheck {
@@ -53,26 +53,45 @@ export function classifySite(needs: NeedLine[], prepared: PreparedLine[]): SiteC
   const open = needs.filter((l) => units(l.pending) > 0);
   const total = open.reduce((sum, l) => sum + (byId.get(l.material_id) || 0), 0);
   if (!open.length || total === 0) return { kind: "empty" };
-  const short = open.filter((l) => (byId.get(l.material_id) || 0) < units(l.pending));
-  if (!short.length) return { kind: "complete" };
-  if (short.length <= MAX_SHORT_ITEMS) {
-    const l = short[0];
-    return { kind: "partial-one", material_id: l.material_id, missing: units(l.pending) - (byId.get(l.material_id) || 0) };
-  }
-  return { kind: "split", shortMaterials: short.map((l) => l.material_id) };
+  const short = open
+    .filter((l) => (byId.get(l.material_id) || 0) < units(l.pending))
+    .map((l) => ({ material_id: l.material_id, missing: units(l.pending) - (byId.get(l.material_id) || 0) }));
+  return short.length ? { kind: "partial", short } : { kind: "complete" };
 }
 
-/** Mensaje en español cuando una sede no cumple la regla, o null si puede salir. */
+/** Mensaje en español cuando una sede no puede salir así, o null si puede salir. */
 export function preparationViolation(check: SiteCheck, reason: string | undefined, siteName = "esta instalación"): string | null {
-  if (check.kind === "split")
-    return `${siteName} debe salir completa o quedar pendiente entera: faltan ${check.shortMaterials.length} productos. Solo se permite una entrega parcial por un elemento puntual que no apareció.`;
-  if (check.kind === "partial-one" && !String(reason || "").trim())
-    return `${siteName} sale con un elemento faltante: registra el motivo del faltante antes de generar la guía.`;
-  return null;
+  if (check.kind !== "partial" || String(reason || "").trim()) return null;
+  const n = check.short.length;
+  return `${siteName} no sale completa (${n} ${n === 1 ? "producto" : "productos"} con faltante). Registra el motivo para enviar lo preparado; el resto queda como saldo pendiente.`;
+}
+
+/** Marca que va en las observaciones de la guía según cómo salió la sede. */
+export function completenessNote(check: SiteCheck, reason: string | undefined): string {
+  return check.kind === "partial" ? `${PARTIAL_MARKER}: ${String(reason || "").trim()}` : COMPLETE_RULE_MARKER;
+}
+
+export function hasPartialReason(observations: unknown): boolean {
+  const text = String(observations || "");
+  return text.includes(PARTIAL_MARKER) || text.includes(PARTIAL_ONE_MARKER);
 }
 
 /**
- * Regla 4 en la entrega (ajuste del 2026-12-16, 22:51): la entrega no se impide.
+ * Saldo de una sede en la campaña: lo pedido contra lo cubierto por sus guías.
+ * La sede está completa solo cuando no queda ningún saldo.
+ */
+export function siteBalance(needs: Map<string, number>, covered: Map<string, number>) {
+  const pending = new Map<string, number>();
+  for (const [id, need] of needs) {
+    const left = units(need) - Math.min(units(need), units(covered.get(id)));
+    if (left > 0) pending.set(id, left);
+  }
+  const pendingUnits = [...pending.values()].reduce((a, b) => a + b, 0);
+  return { pending, pendingUnits, complete: pendingUnits === 0 };
+}
+
+/**
+ * Regla 3 en la entrega: la entrega no se impide.
  * Se puede entregar menos de lo que indica la guía, pero siempre con motivo;
  * lo no entregado queda como saldo pendiente de la guía (entrega parcial).
  * Devuelve un mensaje en español o null si la entrega es válida.
@@ -90,23 +109,22 @@ export function deliveryViolation(
 }
 
 /**
- * Regla 3: revisa que cada parada de la ruta lleve a su cliente completo.
- * stops: por guía, lo que pide la sede en la campaña y lo cubierto por todas sus guías vigentes.
+ * Regla 4: cada parada de la ruta lleva a su cliente completo, o un parcial
+ * con motivo registrado en alguna de sus guías.
  */
 export function routeIncompleteStops(
   stops: { name: string; needs: Map<string, number>; covered: Map<string, number>; partialAuthorized: boolean }[],
 ): string[] {
   const issues: string[] = [];
   for (const s of stops) {
-    const short = [...s.needs].filter(([id, need]) => (s.covered.get(id) || 0) < need);
-    if (!short.length) continue;
-    if (short.length <= MAX_SHORT_ITEMS && s.partialAuthorized) continue;
-    issues.push(`${s.name} (${short.length} ${short.length === 1 ? "producto incompleto" : "productos incompletos"})`);
+    const { pending, complete } = siteBalance(s.needs, s.covered);
+    if (complete || s.partialAuthorized) continue;
+    issues.push(`${s.name} (${pending.size} ${pending.size === 1 ? "producto incompleto" : "productos incompletos"})`);
   }
   return issues;
 }
 
 export function routeViolationMessage(issues: string[]): string | null {
   if (!issues.length) return null;
-  return `No se puede confirmar la carga: ${issues.length === 1 ? "este cliente no está completo" : "estos clientes no están completos"}: ${issues.join(", ")}. Completa su preparación o saca la parada de la ruta.`;
+  return `No se puede confirmar la carga: ${issues.length === 1 ? "este cliente no está completo" : "estos clientes no están completos"}: ${issues.join(", ")}. Complétalo, registra el motivo del parcial al preparar o saca la parada de la ruta.`;
 }
