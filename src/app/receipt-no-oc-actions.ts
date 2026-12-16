@@ -2,7 +2,7 @@
 import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
 import {verifyReceiptBuyer} from "@/lib/receipt-business-center";
-import {receiptConfirmationStatus} from "@/lib/receipt-transactions";
+import {receiptConfirmationStatus,RECEIPT_WITHOUT_ORDER_ROLES} from "@/lib/receipt-transactions";
 import {validateReceiptPayment} from "@/lib/receipt-method";
 import {validateReceiptDraft} from "@/lib/receipt-validation";
 
@@ -16,7 +16,7 @@ export async function registerReceiptWithoutOrder(formData:FormData){
  const {data:{user}}=await supabase.auth.getUser();
  if(!user)throw new Error("Sesión no válida");
  const {data:profile}=await supabase.from("user_profiles").select("role,active,full_name,email").eq("id",user.id).single();
- if(!profile?.active||!["Admin Total","Admin","Bodega"].includes(profile.role))throw new Error("No autorizado para recibir materiales");
+ if(!profile?.active||!RECEIPT_WITHOUT_ORDER_ROLES.includes(profile.role))throw new Error("No autorizado para recibir materiales");
  const supplierId=String(formData.get("supplier_id")||"");
  const documentType=String(formData.get("document_type")||"Factura");
  const folio=String(formData.get("document_folio")||"").trim();
@@ -61,9 +61,11 @@ export async function registerReceiptWithoutOrder(formData:FormData){
  const cleanRut=(x:string)=>x.toUpperCase().replace(/[^0-9K]/g,"");
  if(!invoiceRut||cleanRut(invoiceRut)!==cleanRut(supplier.rut||""))throw new Error("RUT del emisor de factura distinto del proveedor seleccionado.");
  const billingRecipientRut=await verifyReceiptBuyer(supabase,documentType,formData.get("billing_recipient_rut"));
- const {data:result,error}=await supabase.rpc("confirm_receipt_once_v3",{p_document:{billing_recipient_rut:billingRecipientRut,supplier_id:supplierId,supplier_rut:invoiceRut,document_type:documentType,document_folio:folio,document_date:date,document_net:net,vat_amount:vat,document_total:total,no_oc_reason:reason,shipping_condition:shipping,freight_net:shipping==="Por pagar"?freight:0,observation:notes,...paymentData},p_lines:lines});
+ // Una sola transacción: registra, asigna el código de movimiento y carga el stock a nombre de quien recibe.
+ const {data:result,error}=await supabase.rpc("receive_without_order_v1",{p_document:{billing_recipient_rut:billingRecipientRut,supplier_id:supplierId,supplier_rut:invoiceRut,document_type:documentType,document_folio:folio,document_date:date,document_net:net,vat_amount:vat,document_total:total,no_oc_reason:reason,shipping_condition:shipping,freight_net:shipping==="Por pagar"?freight:0,observation:notes,...paymentData},p_lines:lines});
+ if(error&&/receive_without_order_v1|schema cache|does not exist/i.test(error.message||""))throw new Error("No se pudo recibir sin OC: falta aplicar en la base la migración 20261216120000 (código de movimiento).");
  if(error||!result?.id)throw new Error(error?.message||"No se pudo confirmar compra sin OC ni ingresar inventario.");
- revalidatePath("/");return{ok:true as const,id:String(result.id),inventory_updated:true,status:String(result.status||"Confirmada sin OC")};
+ revalidatePath("/");return{ok:true as const,id:String(result.id),inventory_updated:true,status:String(result.status||"Confirmada sin OC"),movementCode:String(result.movementCode||""),alreadyPosted:result.alreadyPosted===true};
  }catch(error){
   const detail=error instanceof Error?error.message:"Error inesperado";
   console.error("receipt_no_oc_confirm_failed",{message:detail.slice(0,240)});

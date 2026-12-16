@@ -1,5 +1,10 @@
 # STATE — ALEMSI Materiales
 
+## Todos reciben sin OC · 2026-12-16
+- Rama `work/operaciones-autonoma`. Sin OC reciben Admin Total, Operaciones (Admin), Gerencia, Finanzas y Bodega; el sistema asigna el código de movimiento MOV-AAAA-NNNNNN y guarda quién y por qué. Bodega carga stock solo sin OC.
+- Migración `20261216120000` sin aplicar; reemplaza `20261214200000` (no aplicar esa después). Prebuild 493/493 local.
+- Pendiente: autorización para aplicar la migración en `vxqxbjkttymgvyskzheu` (la misma base que Production), prueba en Preview con datos QA-ALEMSI y visto bueno de Alejandro.
+
 ## Prueba de punta a punta · 2026-12-16
 - Rama `work/operaciones-autonoma`, código `6977c9f`; Production sigue en `main` `2a561da`. Preview y Production usan la misma base `vxqxbjkttymgvyskzheu`, así que una recepción QA-ALEMSI desde el Preview movería stock real y solo se limpia borrando. Sin escrituras remotas: solo lectura y pruebas locales.
 - Local: prebuild 492/492 y recepción 34/34. Con OC, Operaciones registra y confirma en un paso; el stock sube una vez y el reintento no duplica. Bodega registra pero no confirma.

@@ -1,5 +1,10 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-16 · Claude · Todos reciben sin OC con código de movimiento
+- Migración nueva `20261216120000_todos_reciben_sin_oc_codigo_movimiento` (sin aplicar): código MOV automático e inmutable, RPC `receive_without_order_v1` para Admin Total, Operaciones, Gerencia, Finanzas y Bodega, y quita el bloqueo de `20261214200000`. Acción, pantalla de Recepción y cotejo de Finanzas alineados.
+- Pruebas locales (PGlite, sin base remota): por cada perfil, la recepción sin OC carga stock una vez, el reintento no duplica y quedan código, receptor, confirmador y motivo en receipts y bitácora. Rechaza motivo corto, OC, inactivo, anónimo y Bodega con OC. Prebuild 493/493.
+- Preview: hasta aplicar la migración en la base compartida, «Recepción sin OC» responde que falta la migración. Aplicarla requiere autorización de Alejandro.
+
 ## 2026-12-16 · Claude · Prueba de punta a punta (solo lectura)
 - Bloqueo de escritura: Preview comparte base con Production, las claves locales de Supabase están rotadas (401) y Responsively no estaba abierto. No se creó ningún registro QA-ALEMSI remoto ni se disparó correo, SII o impresión.
 - Hecho: prebuild de `6977c9f` 492/492, recepción 34/34 y sonda PGlite por rol para recepción sin OC (fuera del repo). Se registra la decisión «todos reciben sin OC».

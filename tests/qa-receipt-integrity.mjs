@@ -292,7 +292,7 @@ test('Operaciones (Admin) recibe sola: stock inmediato, firmado y Gerencia infor
   await db.exec("create table clients(id uuid primary key,business_center text);");
   // Tabla mínima para compilar la función de Toma Física incluida en la migración.
   await db.exec("create table inventory_count_tasks(id uuid primary key default gen_random_uuid(),assigned_to uuid not null,created_by uuid not null,created_at timestamptz not null default now(),status text not null default 'assigned',rows jsonb not null,reason text,submitted_at timestamptz,approved_by uuid,approved_at timestamptz,rejection_reason text,code_hash text,code_by uuid,code_until timestamptz,attempts integer not null default 0);");
-  for(const name of ['20261118011206_receipt_integrity_v2','20261123120000_confirm_receipt_once_v3','20261209175500_business_centers_master','20261209180500_receipt_buyer_center','20261209182000_allow_empty_business_centers','20261210014908_recepcion_multi_factura_tramo_a','20261210022403_recepcion_parcial_perfiles_operativos','20261214110000_operaciones_confirma_recepcion','20261214200000_operaciones_sin_oc_no_carga_stock'])
+  for(const name of ['20261118011206_receipt_integrity_v2','20261123120000_confirm_receipt_once_v3','20261209175500_business_centers_master','20261209180500_receipt_buyer_center','20261209182000_allow_empty_business_centers','20261210014908_recepcion_multi_factura_tramo_a','20261210022403_recepcion_parcial_perfiles_operativos','20261214110000_operaciones_confirma_recepcion','20261214200000_operaciones_sin_oc_no_carga_stock','20261216120000_todos_reciben_sin_oc_codigo_movimiento'])
    await db.exec(await readFile(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8'));
   await db.query("insert into user_profiles values ($1,'Admin',true,'Operaciones QA','ops@example.test'),($2,'Bodega',true,'Bodega QA','bod@example.test')",[id(1),id(9)]);
   await db.query("insert into suppliers values ($1,'Proveedor QA','76.123.456-0',true)",[id(2)]);
@@ -330,18 +330,18 @@ test('Operaciones (Admin) recibe sola: stock inmediato, firmado y Gerencia infor
   // Un UPDATE directo no puede marcar el documento como cargado sin pasar por la confirmación.
   await assert.rejects(db.query('update receipts set inventory_posted=true where id=$1',[pending]),/Solo Operaciones/);
   assert.equal((await reconcile(pending)).ok,true);assert.equal(await posted(),14);
-  // Sin OC, Operaciones puede dejar el documento registrado, pero no carga stock: lo cotejan Gerencia o Finanzas.
+  // Sin OC, Operaciones también carga stock (DECISIONES 2026-12-16: todos reciben sin OC).
   const noOc={supplier_id:id(2),document_type:'Factura',document_folio:'OPS-SIN-OC',document_date:'2026-12-14',document_net:200,vat_amount:38,document_total:238,no_oc_reason:'Compra urgente sin OC'};
   const withoutOc=(await db.query('select public.register_receipt_v2($1::jsonb,$2::jsonb) id',[JSON.stringify(noOc),JSON.stringify([{material_id:id(3),received_qty:2,actual_unit_net:100}])])).rows[0].id;
-  await assert.rejects(reconcile(withoutOc),/Recepción sin OC: Operaciones no carga stock sin OC/);
-  assert.equal(await posted(),14);
+  assert.equal((await reconcile(withoutOc)).status,'Confirmada sin OC');
+  assert.equal(await posted(),16);
   await db.exec('reset role');
   const log=(await db.query("select actor_id,module,action,new_data from activity_log where entity_table='receipts' and new_data ? 'informar_gerencia' order by action")).rows;
-  assert.equal(log.length,4);
+  assert.equal(log.length,5);
   for(const row of log){assert.equal(row.actor_id,id(1));assert.equal(row.module,'Recepción');assert.equal(row.new_data.actor_role,'Admin');assert.equal(row.new_data.informar_gerencia,true);}
   assert.ok(log.some(row=>row.new_data.diferencia_factura===true),'el parcial queda marcado como diferencia factura vs OC');
-  // Gerencia y Finanzas conservan el cotejo sin OC que ya tenían en producción; el documento queda pendiente para ellas.
-  assert.equal((await db.query('select inventory_posted from receipts where id=$1',[withoutOc])).rows[0].inventory_posted,false);
+  const sinOc=(await db.query('select inventory_posted,movement_code,received_by,reconciled_by,no_oc_reason from receipts where id=$1',[withoutOc])).rows[0];
+  assert.equal(sinOc.inventory_posted,true);assert.match(sinOc.movement_code,/^MOV-\d{4}-\d{6}$/);assert.equal(sinOc.reconciled_by,id(1));assert.equal(sinOc.no_oc_reason,'Compra urgente sin OC');
  }finally{await db.close();}
 });
 
@@ -353,8 +353,78 @@ test('Toma Física: el listado no usa el alias t que choca con la variable de la
  }
 });
 
-test('Sin OC, Operaciones no carga stock en ninguna de las dos confirmaciones',async()=>{
- const sql=await readFile(new URL('../supabase/migrations/20261214200000_operaciones_sin_oc_no_carga_stock.sql',import.meta.url),'utf8');
- const guard="if r.purchase_order_id is null and v_role not in ('Admin Total','Gerencia','Finanzas') then raise exception 'Recepción sin OC: Operaciones no carga stock sin OC'; end if;";
- assert.equal(sql.split(guard).length-1,2);
+test('La migración 20261216120000 quita el bloqueo sin OC de las dos confirmaciones',async()=>{
+ const sql=await readFile(new URL('../supabase/migrations/20261216120000_todos_reciben_sin_oc_codigo_movimiento.sql',import.meta.url),'utf8');
+ assert.doesNotMatch(sql,/raise exception 'Recepción sin OC: Operaciones no carga stock sin OC'/);
+ assert.equal(sql.split("if v_role='Bodega' and r.purchase_order_id is not null then raise exception").length-1,2);
+ assert.match(sql,/create or replace function public\.receive_without_order_v1/);
+});
+
+test('Todos reciben sin OC: código de movimiento, quién y por qué en cada recepción',async()=>{
+ const db=new PGlite();
+ try{
+  await db.exec(await readFile(new URL('./fixtures/receipt-schema.sql',import.meta.url),'utf8'));
+  await db.exec("create table clients(id uuid primary key,business_center text);");
+  await db.exec("create table inventory_count_tasks(id uuid primary key default gen_random_uuid(),assigned_to uuid not null,created_by uuid not null,created_at timestamptz not null default now(),status text not null default 'assigned',rows jsonb not null,reason text,submitted_at timestamptz,approved_by uuid,approved_at timestamptz,rejection_reason text,code_hash text,code_by uuid,code_until timestamptz,attempts integer not null default 0);");
+  // Orden real de la rama: 20261214200000 (bloqueo) y luego 20261216120000, que lo reemplaza.
+  for(const name of ['20261118011206_receipt_integrity_v2','20261123120000_confirm_receipt_once_v3','20261209175500_business_centers_master','20261209180500_receipt_buyer_center','20261209182000_allow_empty_business_centers','20261210014908_recepcion_multi_factura_tramo_a','20261210022403_recepcion_parcial_perfiles_operativos','20261214110000_operaciones_confirma_recepcion','20261214200000_operaciones_sin_oc_no_carga_stock','20261216120000_todos_reciben_sin_oc_codigo_movimiento'])
+   await db.exec(await readFile(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8'));
+  const roles=['Admin Total','Admin','Gerencia','Finanzas','Bodega'];
+  for(const [i,r] of roles.entries())await db.query("insert into user_profiles values ($1,$2,true,$3,'qa@example.test')",[id(100+i),r,'QA-ALEMSI '+r]);
+  await db.query("insert into user_profiles values ($1,'Bodega',false,'QA-ALEMSI inactivo','x@example.test')",[id(199)]);
+  await db.query("insert into suppliers values ($1,'QA-ALEMSI Proveedor','76.123.456-0',true)",[id(2)]);
+  await db.query("insert into materials(id) values ($1)",[id(3)]);
+  await db.query("insert into purchase_orders values($1,$2,'Emitida',200)",[id(50),id(2)]);
+  await db.query("insert into purchase_order_lines values($1,$2,$3,2,100)",[id(51),id(50),id(3)]);
+  const as=async u=>{await db.exec('reset role');await db.query("select set_config('test.uid',$1,false)",[id(u)]);await db.exec('set role authenticated');};
+  const doc=(folio,extra={})=>({supplier_id:id(2),supplier_rut:'76.123.456-0',document_type:'Factura',document_folio:folio,document_date:'2026-12-16',document_net:200,vat_amount:38,document_total:238,no_oc_reason:'QA-ALEMSI compra urgente sin OC',...extra});
+  const lines=[{material_id:id(3),received_qty:2,actual_unit_net:100}];
+  const receive=async(d,l=lines)=>(await db.query('select public.receive_without_order_v1($1::jsonb,$2::jsonb) result',[JSON.stringify(d),JSON.stringify(l)])).rows[0].result;
+  const posted=async()=>Number((await db.query('select coalesce(sum(signed_quantity),0) q from inventory_movements')).rows[0].q);
+  const codes=new Set();
+  for(const [i,role] of roles.entries()){
+   await as(100+i);
+   const before=await posted();
+   const r=await receive(doc('QA-ALEMSI-MOV-'+i,{movement_code:'MOV-FALSO'}));
+   assert.equal(r.ok,true,role);assert.equal(r.status,'Confirmada sin OC',role);
+   assert.match(r.movementCode,/^MOV-\d{4}-\d{6}$/,role);assert.notEqual(r.movementCode,'MOV-FALSO');
+   assert.equal(r.receivedBy,id(100+i),role);assert.equal(r.reason,'QA-ALEMSI compra urgente sin OC',role);
+   assert.equal(await posted(),before+2,role+': el stock sube una vez');
+   // Reintento con el mismo documento: no duplica stock ni cambia el código.
+   const again=await receive(doc('QA-ALEMSI-MOV-'+i,{movement_code:'MOV-FALSO'}));
+   assert.equal(again.alreadyPosted,true,role);assert.equal(again.movementCode,r.movementCode,role);assert.equal(await posted(),before+2,role);
+   codes.add(r.movementCode);
+   await db.exec('reset role');
+   const row=(await db.query('select movement_code,received_by,reconciled_by,no_oc_reason,purchase_order_id,inventory_posted from receipts where id=$1',[r.id])).rows[0];
+   assert.deepEqual(row,{movement_code:r.movementCode,received_by:id(100+i),reconciled_by:id(100+i),no_oc_reason:'QA-ALEMSI compra urgente sin OC',purchase_order_id:null,inventory_posted:true},role);
+   const log=(await db.query("select actor_id,actor_name,new_data from activity_log where entity_id=$1 and action='Recepción sin OC con código de movimiento'",[r.id])).rows;
+   assert.equal(log.length,1,role+': una sola línea de bitácora pese al reintento');
+   assert.equal(log[0].actor_id,id(100+i));assert.equal(log[0].actor_name,'QA-ALEMSI '+role);
+   assert.equal(log[0].new_data.movement_code,r.movementCode);assert.equal(log[0].new_data.actor_role,role);assert.equal(log[0].new_data.no_oc_reason,'QA-ALEMSI compra urgente sin OC');
+   const conf=(await db.query("select new_data from activity_log where entity_id=$1 and new_data ? 'informar_gerencia' and new_data ? 'inventory_posted'",[r.id])).rows[0].new_data;
+   assert.equal(conf.movement_code,r.movementCode);assert.equal(conf.received_by,id(100+i));
+  }
+  assert.equal(codes.size,roles.length,'cada recepción tiene su propio código');
+  // El código no se puede cambiar después.
+  const anyId=(await db.query('select id from receipts limit 1')).rows[0].id;
+  await assert.rejects(db.query("update receipts set movement_code='MOV-0000-000000' where id=$1",[anyId]),/requiere regularización|no se puede modificar/);
+  // Límites: motivo corto, documento con OC, usuario inactivo y anónimo.
+  await as(104);
+  const stock=await posted();
+  await assert.rejects(receive(doc('QA-ALEMSI-CORTO',{no_oc_reason:'corto'})),/Justificación sin OC obligatoria/);
+  await assert.rejects(receive(doc('QA-ALEMSI-CON-OC',{purchase_order_id:id(50)})),/no debe indicar orden de compra/);
+  // Bodega sigue sin cargar stock de un documento con OC.
+  const withOc=(await db.query('select public.register_receipt_partial_draft_v1($1::jsonb,$2::jsonb) id',[JSON.stringify({...doc('QA-ALEMSI-BOD-OC'),no_oc_reason:undefined,purchase_order_id:id(50),keep_purchase_order_open:true,shipping_condition:'Incluido',freight_net:0}),JSON.stringify([{purchase_order_line_id:id(51),material_id:id(3),received_qty:2,actual_unit_net:100}])])).rows[0].id;
+  await assert.rejects(db.query('select public.reconcile_receipt_v2($1)',[withOc]),/No autorizado para cotejar/);
+  await db.exec('reset role');
+  assert.match((await db.query('select movement_code from receipts where id=$1',[withOc])).rows[0].movement_code,/^MOV-\d{4}-\d{6}$/,'también con OC');
+  await assert.rejects(db.query("update receipts set movement_code='MOV-0000-000000' where id=$1",[withOc]),/no se puede modificar/);
+  await as(104);
+  await as(199);
+  await assert.rejects(receive(doc('QA-ALEMSI-INACTIVO')),/No autorizado para recibir sin OC/);
+  await db.exec('reset role');await db.exec('set role anon');
+  await assert.rejects(receive(doc('QA-ALEMSI-ANON')),/permission denied/);
+  await db.exec('reset role');
+  assert.equal(await posted(),stock,'los rechazos no mueven stock');
+ }finally{await db.close();}
 });

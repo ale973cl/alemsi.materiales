@@ -51,14 +51,14 @@ export async function registerPurchaseWithoutOc(formData:FormData){
 
 export async function reconcilePurchaseDocument(formData:FormData){
  // Operaciones (perfil Admin) también carga stock: Gerencia monitorea, no es paso obligatorio.
- const {supabase,user,profile}=await ctx(["Admin Total","Admin","Gerencia","Finanzas"]);
+ // DECISIONES 2026-12-16: todos cargan stock sin OC; Bodega carga solo documentos sin OC.
+ const {supabase,user,profile}=await ctx(["Admin Total","Admin","Gerencia","Finanzas","Bodega"]);
  const receiptId=String(formData.get("receipt_id")||""),confirmation=String(formData.get("confirmation")||"");
  if(confirmation!=="CONFIRMAR")throw new Error("Confirma expresamente el cotejo antes de cargar inventario");
- if(profile.role==="Admin"){
-  // Operaciones carga stock solo contra OC; un documento sin OC lo cotejan Admin Total, Gerencia o Finanzas.
+ if(profile.role==="Bodega"){
   const {data:own,error:ownError}=await supabase.from("receipts").select("purchase_order_id").eq("id",receiptId).single();
   if(ownError||!own)throw new Error("Documento no encontrado");
-  if(!own.purchase_order_id)throw new Error("Recepción sin OC: Operaciones no carga stock sin OC. La cotejan Gerencia o Finanzas.");
+  if(own.purchase_order_id)throw new Error("Bodega carga stock solo en recepciones sin OC. Con OC confirma Operaciones.");
  }
  const {data:check,error:checkError}=await supabase.from("receipt_lines").select("received_qty").eq("receipt_id",receiptId);
  if(checkError||!check?.length)throw new Error("No se pudieron verificar las cantidades del documento.");

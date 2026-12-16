@@ -67,7 +67,7 @@ export default function ReceiptNoOcPanel({suppliers,materials,onDone,role,receip
    if(!result.ok){setStatus(result.error);return}
    let documentMsg=file?"":"No se adjuntó documento original.";
    if(file){const upload=new FormData();upload.set("receipt_id",result.id);upload.set("file",file);try{const response=await fetch("/api/receipts/document",{method:"POST",body:upload});const body=await response.json().catch(()=>({}));documentMsg=response.ok?"Documento de respaldo guardado.":`Documento no guardado: ${body.error||"Error de almacenamiento"}`;}catch{documentMsg="No se pudo cargar el documento original."}}
-   setStatus(`Recepción ${folio} confirmada, inventario actualizado. ${documentMsg}`);
+   setStatus(`${result.alreadyPosted?"Recepción ya registrada":"Recepción confirmada"}: código de movimiento ${result.movementCode||"—"} · documento ${folio}. Inventario actualizado a tu nombre. ${documentMsg}`);
    await onDone();
   }catch(e:any){setStatus(e?.message||"No se pudo registrar la recepción");}
   finally{setBusy(false);}

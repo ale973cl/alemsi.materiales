@@ -24,6 +24,15 @@ export function receiptConfirmationForRole(role:string,env:Record<string,string|
   return {enabled:true,mode:"partial_draft",reason:"Al confirmar, la factura se registra y el stock entra de inmediato a tu nombre. Gerencia queda informada; no necesita aprobar."};
  return {enabled:false,reason:"Tu perfil no registra recepciones. Gerencia y Finanzas pueden confirmar el cotejo de documentos pendientes."};
 }
+// DECISIONES 2026-12-16: todos los perfiles reciben sin OC; el sistema asigna el código de movimiento.
+export const RECEIPT_WITHOUT_ORDER_ROLES=["Admin Total","Admin","Gerencia","Finanzas","Bodega"];
+export function receiptWithoutOrderForRole(role:string,env:Record<string,string|undefined>=process.env):ReceiptConfirmationStatus {
+ const status=receiptConfirmationStatus(env);
+ if(!status.enabled)return status;
+ if(RECEIPT_WITHOUT_ORDER_ROLES.includes(role))
+  return {enabled:true,mode:"confirm",reason:"Sin OC, el sistema asigna un código de movimiento y el stock entra de inmediato a tu nombre, con el motivo que indiques."};
+ return {enabled:false,reason:"Tu perfil no registra recepciones sin OC."};
+}
 export function receiptSingleStepEnabled(env:Record<string,string|undefined>=process.env):boolean {
  return receiptConfirmationStatus(env).enabled;
 }
