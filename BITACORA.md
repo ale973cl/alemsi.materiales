@@ -103,3 +103,10 @@
 - Archivos: receipt-actions, finance-purchase-actions, receipt-transactions, ConnectedReceiptModule, migración 20261214110000, setup/inventory-count-tasks.sql, qa-receipt-integrity.
 - Pruebas: PGlite con recepción completa, parcial en dos folios, reintento sin duplicar y Bodega rechazada (corren en el build de Vercel). Pendiente: aplicar migración con aprobación y repetir recepción desde Operaciones.
 - Nota para Arauco: recepción sin OC sigue reservada a Admin Total; el informe por correo al cerrar sesión, el registro de personal por RUT y la Toma Física sin aprobación de Gerencia son pasos siguientes.
+
+## 2026-12-16 · Claude (Lautaro) · work/operaciones-autonoma
+- Objetivo: programar la regla de cliente completo tras la prueba de las 6 campañas (la tanda dio 3 de 7 a Oficina Centro).
+- Hecho: propuesta de tanda por sede completa; servidor valida guía (completa, pendiente entera o un faltante con motivo), ruta (crear y marcar preparada) y entrega (máximo un producto pendiente, con motivo). Textos e inducción en español.
+- Archivos: complete-delivery-rule, dispatch-actions, route-actions, DispatchDeliveryModule, PreparationBeforeGuideModal, DeliveryRegistrationModal, operational-induction, qa-complete-delivery-rule, qa-ux-contract, qa-dispatch-copy, package.json.
+- Pruebas: 9 casos nuevos (Oficina Centro 7 unidades, reparto 70/50, ruta con parada a medias, entrega con dos faltantes); prebuild 502/502.
+- Nota: sin migración; las funciones de base `assign_delivery_route_v2` y `prepare_delivery_route_v2` no validan la regla por sí solas, la validan las acciones de servidor.

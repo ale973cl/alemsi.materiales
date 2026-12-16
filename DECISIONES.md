@@ -1,5 +1,9 @@
 # Decisiones — ALEMSI Materiales
 
+## 2026-12-16 · Cliente completo en preparación, ruta y entrega
+- Decisión de Alejandro (llamada, 22:31–22:34): «si yo pido 100 y voy a entregar 100, se preparan 100… si la camioneta cae en 70, se preparan 70 y quedan 30 pendientes». Es la regla de asignación aprobada que pedía la nota del 2026-12-08.
+- 1) Se prepara completo lo que pide cada cliente de la campaña, nunca repartido. 2) Si no alcanza, se cargan clientes completos y el resto queda pendiente entero. 3) La ruta no se confirma hasta que todos sus clientes estén completos. 4) Parcial solo por un elemento puntual que no apareció, con el faltante registrado.
+
 ## 2026-12-16 · Código de movimiento en cada recepción
 - Decisión de Alejandro: sin OC se recibe con un código de movimiento que crea el sistema (MOV-AAAA-NNNNNN); quien recibe no lo escribe. Cada recepción guarda código, quién la hizo y motivo.
 - Implementado en `20261216120000_todos_reciben_sin_oc_codigo_movimiento` (sin aplicar). Bodega carga stock solo en documentos sin OC; con OC sigue registrando y confirma Operaciones. Las recepciones históricas quedan sin código: no se modifican filas existentes.

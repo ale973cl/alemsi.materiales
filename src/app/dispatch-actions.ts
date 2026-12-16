@@ -8,6 +8,7 @@ import {coveredCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-
 import {enqueueModuleEmail} from "@/lib/email-queue";
 import {formatInternalGuideNumber} from "@/lib/guide-number";
 import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
+import {classifySite,preparationViolation,deliveryViolation,COMPLETE_RULE_MARKER,PARTIAL_ONE_MARKER} from "@/lib/complete-delivery-rule";
 
 
 
@@ -24,7 +25,7 @@ function campaignInfo(label:string){try{return JSON.parse(label||"{}")}catch{ret
 function fillTemplate(template:string,values:Record<string,string>){return Object.entries(values).reduce((text,[key,value])=>text.replaceAll(`{${key}}`,value||"—"),template)}
 async function origin(){const h=await headers();const host=h.get("x-forwarded-host")||h.get("host");const protocol=h.get("x-forwarded-proto")||"https";return host?`${protocol}://${host}`:process.env.NEXT_PUBLIC_APP_URL||""}
 
-export async function createCampaignDispatch(input:{surveyId:string;preparedLines?:{material_id:string;quantity:number}[];batch?:{id:string;createdAt:string;client:string;campaign:string;installations:string[];differenceNote?:string}}){
+export async function createCampaignDispatch(input:{surveyId:string;preparedLines?:{material_id:string;quantity:number}[];shortfallReason?:string;batch?:{id:string;createdAt:string;client:string;campaign:string;installations:string[];differenceNote?:string}}){
   const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
   const {data:survey,error}=await supabase.from("surveys").select("id,campaign_id,installation_id,status,campaigns(id,label,status),installations(id,name,address,commune,city,region,contracts(id,name,clients(id,legal_name))),survey_lines(material_id,shortage_qty)").eq("id",input.surveyId).single();
   if(error||!survey)throw new Error("Levantamiento no encontrado");
@@ -67,9 +68,16 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
     }
     if([...chosen.keys()].some(id=>!materialIds.includes(id)))throw new Error("La preparación contiene un producto no autorizado por el levantamiento");
   }
-  const alloc:{material_id:string;quantity:number}[]=[];let stillPending=0;
-  for(const l of lines){const id=String((l as any).material_id);const required=Math.max(Number((l as any).shortage_qty||0)-(already.get(id)||0),0);if(required<=0)continue;const available=Math.max((stock.get(id)||0)-(committed.get(id)||0),0);const capacity=Math.floor(Math.min(required,available));const quantity=manual?Number(chosen.get(id)||0):capacity;if(quantity>capacity)throw new Error("La cantidad preparada excede la necesidad o el stock disponible");if(quantity>0){alloc.push({material_id:id,quantity});committed.set(id,(committed.get(id)||0)+quantity);}stillPending+=Math.max(required-quantity,0);}
+  const alloc:{material_id:string;quantity:number}[]=[];let stillPending=0;const needs:{material_id:string;pending:number}[]=[];
+  for(const l of lines){const id=String((l as any).material_id);const required=Math.floor(Math.max(Number((l as any).shortage_qty||0)-(already.get(id)||0),0));if(required<=0)continue;needs.push({material_id:id,pending:required});const available=Math.max((stock.get(id)||0)-(committed.get(id)||0),0);const capacity=Math.floor(Math.min(required,available));const quantity=manual?Number(chosen.get(id)||0):capacity;if(quantity>capacity)throw new Error("La cantidad preparada excede la necesidad o el stock disponible");if(quantity>0){alloc.push({material_id:id,quantity});committed.set(id,(committed.get(id)||0)+quantity);}stillPending+=Math.max(required-quantity,0);}
   if(!alloc.length)throw new Error("No hay unidades comerciales completas disponibles para generar esta guía. La instalación queda pendiente de revisión o abastecimiento.");
+  // Regla de cliente completo: la sede sale entera o queda pendiente entera; parcial solo por un elemento con motivo.
+  const siteName=String(installation?.name||"Esta instalación");
+  const shortfallReason=String(input.shortfallReason||"").trim().slice(0,300);
+  const siteCheck=classifySite(needs,alloc);
+  if(!manual&&siteCheck.kind!=="complete")throw new Error(`${siteName} no tiene stock para salir completa. Queda pendiente entera hasta completar el abastecimiento.`);
+  const violation=preparationViolation(siteCheck,shortfallReason,siteName);
+  if(violation)throw new Error(violation);
 
   const info=campaignInfo(campaign?.label||"");
   const coverage=campaignCoverage(info.coverageStartMonth,info.months);
@@ -77,7 +85,8 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
   const text=fillTemplate(template,{INSTALACION:installation?.name||"Instalación",PERIODO:coverage?.label||info.deliveryPeriod||info.name||"",CLIENTE:client?.legal_name||"",CONTRATO:contract?.name||""});
    const batch=input.batch?` · TANDA:${String(input.batch.id).slice(0,80)} · FECHA TANDA:${String(input.batch.createdAt).slice(0,32)} · CLIENTE TANDA:${String(input.batch.client).slice(0,160)} · CAMPAÑA TANDA:${String(input.batch.campaign).slice(0,160)} · INSTALACIONES TANDA:${input.batch.installations.map(x=>String(x).slice(0,80)).join(" | ").slice(0,700)}`:"";
    const differences=input.batch?.differenceNote?` · DIFERENCIA PREPARACIÓN:${String(input.batch.differenceNote).slice(0,500)}`:"";
-   const observations=`CAMPAÑA:${survey.campaign_id} · ${text}${manual?" · PREPARACIÓN FÍSICA CONFIRMADA":""}${batch}${differences}`;
+   const completeness=siteCheck.kind==="partial-one"?` · ${PARTIAL_ONE_MARKER}: ${shortfallReason}`:` · ${COMPLETE_RULE_MARKER}`;
+   const observations=`CAMPAÑA:${survey.campaign_id} · ${text}${manual?" · PREPARACIÓN FÍSICA CONFIRMADA":""}${completeness}${batch}${differences}`;
   const {data:dispatchId,error:dispatchError}=await supabase.rpc("create_dispatch_reserved_v1",{p_installation_id:survey.installation_id,p_lines:alloc,p_observations:observations});
   if(dispatchError)throw new Error(dispatchError.message);
   revalidatePath("/");
@@ -98,6 +107,12 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
   if(!email||!email.includes("@"))throw new Error("Ingresa el correo de la persona que recibe");
 
   if(!Array.isArray(input.lines)||!input.lines.length||input.lines.some(l=>!Number.isSafeInteger(l.delivered_qty)||l.delivered_qty<0))throw new Error("Entrega únicamente unidades comerciales completas, sin decimales.");
+  // Regla de cliente completo: parcial solo por un elemento puntual, con motivo registrado.
+  const {data:guideLines,error:guideLinesError}=await supabase.from("dispatch_lines").select("id,required_qty").eq("dispatch_id",input.dispatchId);
+  if(guideLinesError||!guideLines?.length)throw new Error("No se pudieron leer los materiales de la guía");
+  const deliveredById=new Map(input.lines.map(l=>[String(l.line_id),Number(l.delivered_qty)]));
+  const deliveryRule=deliveryViolation(guideLines.map((l:any)=>({pending:Number(l.required_qty||0),delivered:Math.min(Number(deliveredById.get(String(l.id))||0),Number(l.required_qty||0))})),[input.observations,input.carryoverReason].filter(Boolean).join(" "));
+  if(deliveryRule)throw new Error(deliveryRule);
   // El cierre físico es la operación principal. Si esto falla, no se continúa.
   const args={p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null};
   const reason=input.carryoverReason?.trim();

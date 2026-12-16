@@ -2,6 +2,7 @@
 
 import {useEffect,useMemo,useRef,useState,useTransition} from "react";
 import {listDeliveryCarryover,registerDeliveryWithEmail} from "@/app/dispatch-actions";
+import {deliveryViolation} from "@/lib/complete-delivery-rule";
 
 type DispatchLine={id:string;required_qty:number|string;delivered_qty:number|string;pending_qty:number|string;materials?:{name?:string;unit?:string}};
 type Dispatch={id:string;internal_number?:string;guide_number?:string;installations?:any;dispatch_lines:DispatchLine[]};
@@ -41,6 +42,8 @@ export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatc
   const submit=(form:FormData)=>{
     if(!signatureData){alert("Registra la firma de quien recibe antes de confirmar la entrega.");return;}
     if(partial&&!adjustmentReason.trim()){alert("Si modificas una cantidad debes indicar el motivo de la diferencia.");return;}
+    const ruleProblem=deliveryViolation(dispatch.dispatch_lines.map(l=>({pending:n(l.required_qty),delivered:Math.min(n(qty[l.id]),n(l.required_qty))})),adjustmentReason);
+    if(ruleProblem){alert(ruleProblem);return;}
     if(excess&&(!useCarry||!carryReason.trim())){alert("Indica el motivo interno del uso de sobrante.");return;}
     if(dispatch.dispatch_lines.some(l=>!String(qty[l.id]??"").trim()||!Number.isSafeInteger(Number(qty[l.id]))||Number(qty[l.id])<0||Number(qty[l.id])>maxFor(l))){alert("Entrega únicamente unidades comerciales completas sin superar lo disponible en la guía y el vehículo.");return;}
     const lines=dispatch.dispatch_lines.map(l=>({line_id:l.id,delivered_qty:Number(qty[l.id])}));
@@ -56,7 +59,7 @@ export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatc
       <div className="deliveryLines deliveryLinesReadOnly">{dispatch.dispatch_lines.map(l=><div className="deliveryReadOnlyLine" key={l.id}><span><b>{l.materials?.name||"Material"}</b><small>{l.materials?.unit||""} · Guía: {n(l.required_qty)}{useCarry&&carry[l.id]>0?(" · Sobrante: "+carry[l.id]):""}</small></span>{adjust?<input aria-label={`Cantidad entregada ${l.materials?.name||"material"}`} type="number" min="0" max={maxFor(l)} step="1" value={qty[l.id]??String(n(l.required_qty))} onChange={e=>setQty(v=>({...v,[l.id]:e.target.value}))}/>:<strong>{n(l.required_qty)} {l.materials?.unit||""}</strong>}</div>)}</div>
       {excess&&<label className="deliveryAdjustmentReason"><b>Justificación interna</b><textarea maxLength={500} value={carryReason} onChange={e=>setCarryReason(e.target.value)} placeholder="Ej.: sobrante de una entrega anterior" required/></label>}
       {adjust&&partial&&<label className="deliveryAdjustmentReason"><b>Justificación obligatoria del ajuste</b><textarea value={adjustmentReason} onChange={e=>setAdjustmentReason(e.target.value)} placeholder="Ej.: faltaron 2 escobillones en preparación / el conteo previo era incorrecto / el cliente requiere menos material." required/></label>}
-      {partial&&<div className="deliveryPendingWarning"><b>La guía quedará como entrega parcial.</b><span>Saldo no entregado: pendiente de regularización.</span></div>}
+      {partial&&<div className="deliveryPendingWarning"><b>La guía quedará como entrega parcial.</b><span>Solo se permite dejar pendiente un elemento puntual que no apareció, con su motivo. Saldo no entregado: pendiente de regularización.</span></div>}
       <div className="deliveryFields"><input name="recipient_name" required placeholder="Nombre de quien recibe"/><input name="recipient_rut" required placeholder="RUT de quien recibe"/><input name="recipient_role" placeholder="Cargo / receptor"/><input type="email" name="recipient_email" required placeholder="Correo de quien recibe (para enviar respaldo)"/><textarea name="observations" placeholder="Observaciones generales de la entrega"/></div>
       <div className="signatureLaunch"><div><b>Firma de recepción</b><small>{signatureData?"Firma registrada.":"Firma de recepción."}</small></div><button type="button" onClick={()=>setSignatureOpen(true)}>{signatureData?"Ver / repetir firma":"Firmar en pantalla"}</button></div>
       {signatureData&&<div className="signaturePreview"><img src={signatureData} alt="Firma registrada"/><span>Firma registrada</span></div>}
