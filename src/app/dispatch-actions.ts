@@ -8,6 +8,7 @@ import {createClient} from "@/lib/supabase/server";
 import {coveredCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-balance";
 import {enqueueModuleEmail} from "@/lib/email-queue";
 import {formatInternalGuideNumber} from "@/lib/guide-number";
+import {normalizeDeliveryCode} from "@/lib/delivery-people";
 import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
 import {classifySite,preparationViolation,deliveryViolation,completenessNote} from "@/lib/complete-delivery-rule";
 
@@ -101,7 +102,7 @@ export async function listDeliveryCarryover(dispatchId:string){
   return Object.fromEntries((data||[]).map((row:{line_id:string;available:number|string})=>[row.line_id,Number(row.available)]));
 }
 
-export async function registerDeliveryWithEmail(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;carryoverReason?:string;lines:{line_id:string;delivered_qty:number}[]}){
+export async function registerDeliveryWithEmail(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;carryoverReason?:string;delivererCode?:string;lines:{line_id:string;delivered_qty:number}[]}){
   // The delivery RPC checks route assignment; Gerencia has no cross-route exception.
   const {supabase,user,profile}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
   const email=String(input.recipientEmail||"").trim().toLowerCase();
@@ -114,6 +115,14 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
   const deliveredById=new Map(input.lines.map(l=>[String(l.line_id),Number(l.delivered_qty)]));
   const deliveryRule=deliveryViolation(guideLines.map((l:any)=>({pending:Number(l.required_qty||0),delivered:Math.min(Number(deliveredById.get(String(l.id))||0),Number(l.required_qty||0))})),[input.observations,input.carryoverReason].filter(Boolean).join(" "));
   if(deliveryRule)throw new Error(deliveryRule);
+  // Entregado por: con códigos activos en Administración, el código de 4 dígitos es obligatorio y se valida antes de registrar.
+  const delivererCode=normalizeDeliveryCode(input.delivererCode);
+  const {count:activeCodes,error:codesError}=await supabase.from("delivery_people").select("id",{count:"exact",head:true}).eq("active",true);
+  if(!codesError&&activeCodes){
+    if(!delivererCode)throw new Error("Ingresa el código de 4 dígitos de quien entrega.");
+    const {data:person}=await supabase.from("delivery_people").select("id").eq("code",delivererCode).eq("active",true).maybeSingle();
+    if(!person)throw new Error(`El código ${delivererCode} no existe o está inactivo.`);
+  }
   // El cierre físico es la operación principal. Si esto falla, no se continúa.
   const args={p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null};
   const reason=input.carryoverReason?.trim();
@@ -121,6 +130,12 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
    ? await supabase.rpc("register_dispatch_delivery_carryover_v1",{...args,p_carryover_reason:reason})
    : await supabase.rpc("register_dispatch_delivery_v2",args);
   if(error)throw new Error(error.message);
+  let deliveredByName:string|null=null;
+  if(delivererCode&&!codesError&&activeCodes){
+    const {data:name,error:delivererError}=await supabase.rpc("set_dispatch_deliverer_v1",{p_dispatch_id:input.dispatchId,p_code:delivererCode});
+    if(delivererError)console.error("DISPATCH_DELIVERER_CODE_ERROR",{dispatchId:input.dispatchId,error:delivererError.message});
+    else deliveredByName=String(name||"")||null;
+  }
 
   // El saldo físico queda fuera de stock hasta la regularización transaccional.
 
@@ -138,7 +153,7 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
     const installation:any=Array.isArray((d as any)?.installations)?(d as any).installations[0]:(d as any)?.installations;
     const contract:any=Array.isArray(installation?.contracts)?installation.contracts[0]:installation?.contracts;
     const client:any=Array.isArray(contract?.clients)?contract.clients[0]:contract?.clients;
-    const queued=await enqueueModuleEmail(supabase,{module:"dispatch",event:"signed_delivery_copy",emailType:"signed_delivery_copy",relatedTable:"dispatches",relatedId:input.dispatchId,subject:`Comprobante de entrega ${formatInternalGuideNumber(d?.internal_number)} · ALEMSI`,summary:"Se registró la entrega de materiales. Este correo corresponde al respaldo informado por la persona que recibió.",to:[email],facts:{Cliente:client?.legal_name||"—",Contrato:contract?.name||"—",Instalación:installation?.name||"—",Receptor:input.recipientName,Estado:String(status||"Entregado")},actionUrl:base?`${base}/despachos/${input.dispatchId}/guia`:null,idempotencyKey:`signed-delivery:${input.dispatchId}:${String(status)}`});
+    const queued=await enqueueModuleEmail(supabase,{module:"dispatch",event:"signed_delivery_copy",emailType:"signed_delivery_copy",relatedTable:"dispatches",relatedId:input.dispatchId,subject:`Comprobante de entrega ${formatInternalGuideNumber(d?.internal_number)} · ALEMSI`,summary:"Se registró la entrega de materiales. Este correo corresponde al respaldo informado por la persona que recibió.",to:[email],facts:{Cliente:client?.legal_name||"—",Contrato:contract?.name||"—",Instalación:installation?.name||"—",Receptor:input.recipientName,...(deliveredByName?{"Entregado por":deliveredByName}:{}),Estado:String(status||"Entregado")},actionUrl:base?`${base}/despachos/${input.dispatchId}/guia`:null,idempotencyKey:`signed-delivery:${input.dispatchId}:${String(status)}`});
     emailStatus=String((queued as any)?.status||(queued as any)?.delivery?.status||"Pendiente");
   }catch(mailError){
     emailError=mailError instanceof Error?mailError.message:String(mailError);
@@ -146,10 +161,10 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
     await supabase.from("dispatches").update({recipient_email:email,email_status:"Pendiente"}).eq("id",input.dispatchId);
   }
 
-  await supabase.from("activity_log").insert({actor_id:user.id,actor_name:profile.full_name||profile.email,module:"Despachos",action:"Registró entrega y correo de receptor",entity_table:"dispatches",entity_id:input.dispatchId,new_data:{recipient_email:email,email_status:emailStatus,email_error:emailError}});
+  await supabase.from("activity_log").insert({actor_id:user.id,actor_name:profile.full_name||profile.email,module:"Despachos",action:"Registró entrega y correo de receptor",entity_table:"dispatches",entity_id:input.dispatchId,new_data:{recipient_email:email,email_status:emailStatus,email_error:emailError,delivered_by_code:deliveredByName?delivererCode:null,delivered_by_name:deliveredByName}});
   });
   revalidatePath("/");
-  return{ok:true,status:String(status),emailStatus:"Pendiente",emailPending:true};
+  return{ok:true,status:String(status),emailStatus:"Pendiente",emailPending:true,deliveredByName};
 }
 
 // Un error lanzado en una acción de servidor llega oculto en producción ("Server Components render").
