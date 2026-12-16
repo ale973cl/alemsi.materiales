@@ -13,7 +13,7 @@ test("seguimiento anuncia ruta preparada sin iniciarla ni ampliar permisos",()=>
  assert.match(ui,/statusFilter=\{\["Preparada","En tránsito","Parcialmente entregada"\]\}/);
  assert.match(routes,/r.status==="Preparada"\?"Pendiente de salida":r.status/);
  assert.match(routes,/r.status==="Preparada"&&deliveryTask&&<button/);
- assert.match(routes,/await confirmRoutePrepared\(r.id\);await loadRoutes\(\);router.refresh\(\);onPrepared\?\.\(\)/);
+ assert.match(routes,/await confirmRoutePrepared\(r.id\);await loadRoutes\(true\);router.refresh\(\);onPrepared\?\.\(\)/);
 });
 
 test("Preparación ofrece comunas del contexto filtrado y no de toda la base",()=>{

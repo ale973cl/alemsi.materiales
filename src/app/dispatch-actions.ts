@@ -3,6 +3,7 @@ import {campaignCoverage} from "@/lib/campaign-plan";
 
 import {headers} from "next/headers";
 import {revalidatePath} from "next/cache";
+import {after} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {coveredCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-balance";
 import {enqueueModuleEmail} from "@/lib/email-queue";
@@ -124,18 +125,19 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
   // El saldo físico queda fuera de stock hasta la regularización transaccional.
 
   // Desde aquí, PDF/correo son respaldo secundario: nunca deben derribar una entrega ya registrada.
+  // Corren después de responder (after): PDF, archivo en Drive y SMTP tardaban ~10 s y bloqueaban la pantalla.
+  const {error:emailMarkError}=await supabase.from("dispatches").update({recipient_email:email,email_status:"Pendiente"}).eq("id",input.dispatchId);
+  if(emailMarkError)console.error("DISPATCH_DELIVERY_EMAIL_MARK_ERROR",{dispatchId:input.dispatchId,error:emailMarkError.message});
+  const base=await origin();
+  after(async()=>{
   let emailStatus="Pendiente";
   let emailError:string|null=null;
   try{
-    const {error:updateError}=await supabase.from("dispatches").update({recipient_email:email,email_status:"Pendiente"}).eq("id",input.dispatchId);
-    if(updateError)throw updateError;
-
     const {data:d,error:dispatchLoadError}=await supabase.from("dispatches").select("id,internal_number,installations(name,contracts(name,clients(legal_name)))").eq("id",input.dispatchId).single();
     if(dispatchLoadError)throw dispatchLoadError;
     const installation:any=Array.isArray((d as any)?.installations)?(d as any).installations[0]:(d as any)?.installations;
     const contract:any=Array.isArray(installation?.contracts)?installation.contracts[0]:installation?.contracts;
     const client:any=Array.isArray(contract?.clients)?contract.clients[0]:contract?.clients;
-    const base=await origin();
     const queued=await enqueueModuleEmail(supabase,{module:"dispatch",event:"signed_delivery_copy",emailType:"signed_delivery_copy",relatedTable:"dispatches",relatedId:input.dispatchId,subject:`Comprobante de entrega ${formatInternalGuideNumber(d?.internal_number)} · ALEMSI`,summary:"Se registró la entrega de materiales. Este correo corresponde al respaldo informado por la persona que recibió.",to:[email],facts:{Cliente:client?.legal_name||"—",Contrato:contract?.name||"—",Instalación:installation?.name||"—",Receptor:input.recipientName,Estado:String(status||"Entregado")},actionUrl:base?`${base}/despachos/${input.dispatchId}/guia`:null,idempotencyKey:`signed-delivery:${input.dispatchId}:${String(status)}`});
     emailStatus=String((queued as any)?.status||(queued as any)?.delivery?.status||"Pendiente");
   }catch(mailError){
@@ -145,16 +147,29 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
   }
 
   await supabase.from("activity_log").insert({actor_id:user.id,actor_name:profile.full_name||profile.email,module:"Despachos",action:"Registró entrega y correo de receptor",entity_table:"dispatches",entity_id:input.dispatchId,new_data:{recipient_email:email,email_status:emailStatus,email_error:emailError}});
+  });
   revalidatePath("/");
-  return{ok:true,status:String(status),emailStatus,emailPending:emailStatus!=="Enviado"};
+  return{ok:true,status:String(status),emailStatus:"Pendiente",emailPending:true};
 }
 
-export async function createComplementaryDispatch(input:{parentDispatchId:string}){
-  const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
-  const {data,error}=await supabase.rpc("create_complementary_dispatch_v2",{p_parent_dispatch_id:input.parentDispatchId});
-  if(error)throw new Error(error.message);
-  revalidatePath("/");
-  return{ok:true,id:String(data)};
+// Un error lanzado en una acción de servidor llega oculto en producción ("Server Components render").
+// Por eso esta acción responde siempre con un resultado legible y es idempotente.
+export async function createComplementaryDispatch(input:{parentDispatchId:string}):Promise<{ok:true;id:string;existing:boolean;label:string}|{ok:false;message:string}>{
+  try{
+    const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
+    const findChild=async()=>{const {data}=await supabase.from("dispatches").select("id,internal_number,guide_number,status").eq("parent_dispatch_id",input.parentDispatchId).neq("status","Anulado").order("created_at",{ascending:false}).limit(1);return (data||[])[0] as any};
+    const existing=await findChild();
+    if(existing)return{ok:true,id:String(existing.id),existing:true,label:formatInternalGuideNumber(existing.internal_number)||existing.guide_number||"guía complementaria"};
+    const {data,error}=await supabase.rpc("create_complementary_dispatch_v2",{p_parent_dispatch_id:input.parentDispatchId});
+    if(error){
+      const raced=/Ya existe gu[ií]a complementaria/i.test(error.message)?await findChild():null;
+      if(raced)return{ok:true,id:String(raced.id),existing:true,label:formatInternalGuideNumber(raced.internal_number)||raced.guide_number||"guía complementaria"};
+      return{ok:false,message:error.message};
+    }
+    const created=await findChild();
+    revalidatePath("/");
+    return{ok:true,id:String(data),existing:false,label:formatInternalGuideNumber(created?.internal_number)||created?.guide_number||"guía complementaria"};
+  }catch(e){return{ok:false,message:e instanceof Error?e.message:String(e)}}
 }
 
 
