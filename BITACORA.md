@@ -110,3 +110,4 @@
 - Archivos: complete-delivery-rule, dispatch-actions, route-actions, DispatchDeliveryModule, PreparationBeforeGuideModal, DeliveryRegistrationModal, operational-induction, qa-complete-delivery-rule, qa-ux-contract, qa-dispatch-copy, package.json.
 - Pruebas: 9 casos nuevos (Oficina Centro 7 unidades, reparto 70/50, ruta con parada a medias, entrega con dos faltantes); prebuild 502/502.
 - Nota: sin migración; las funciones de base `assign_delivery_route_v2` y `prepare_delivery_route_v2` no validan la regla por sí solas, la validan las acciones de servidor.
+- Ajuste 22:51: la entrega permite entregar menos con motivo (cualquier cantidad de productos); el saldo queda pendiente en la guía. Preparación y ruta siguen por cliente completo.

@@ -7,8 +7,9 @@
  *    completos y el resto queda pendiente entero.
  * 3. Ruta: no se confirma la carga de una ruta hasta que todos sus clientes
  *    estén completos.
- * 4. Excepción: entrega parcial solo por un elemento puntual que no apareció,
- *    con ese faltante registrado (motivo obligatorio).
+ * 4. Excepción: en la preparación, parcial solo por un elemento puntual que no
+ *    apareció, con motivo. En la entrega se puede entregar menos, siempre con
+ *    motivo; lo no entregado queda como saldo pendiente.
  */
 
 export const COMPLETE_RULE_MARKER = "PREPARACIÓN: CLIENTE COMPLETO";
@@ -71,21 +72,21 @@ export function preparationViolation(check: SiteCheck, reason: string | undefine
 }
 
 /**
- * Regla 4 en la entrega: solo una línea puede quedar bajo lo que indica la guía,
- * y con motivo. Devuelve un mensaje en español o null si la entrega es válida.
+ * Regla 4 en la entrega (ajuste del 2026-12-16, 22:51): la entrega no se impide.
+ * Se puede entregar menos de lo que indica la guía, pero siempre con motivo;
+ * lo no entregado queda como saldo pendiente de la guía (entrega parcial).
+ * Devuelve un mensaje en español o null si la entrega es válida.
  */
 export function deliveryViolation(
   lines: { pending: number; delivered: number }[],
   reason: string | undefined,
 ): string | null {
   const short = lines.filter((l) => units(l.delivered) < units(l.pending));
+  if (!short.length) return null;
+  if (String(reason || "").trim()) return null;
   const delivered = lines.reduce((sum, l) => sum + units(l.delivered), 0);
-  if (short.length && delivered === 0)
-    return String(reason || "").trim() ? null : "Si no se entrega nada, registra el motivo antes de confirmar.";
-  if (short.length > MAX_SHORT_ITEMS)
-    return `La entrega debe ser completa. Solo se permite dejar pendiente un elemento puntual que no apareció; esta guía tiene ${short.length} productos con diferencia.`;
-  if (short.length === 1 && !String(reason || "").trim()) return "Registra el motivo del elemento faltante antes de confirmar la entrega parcial.";
-  return null;
+  if (delivered === 0) return "Si no se entrega nada, registra el motivo antes de confirmar.";
+  return `Registra el motivo de lo no entregado (${short.length} ${short.length === 1 ? "producto" : "productos"} con diferencia). El saldo queda pendiente en la guía.`;
 }
 
 /**

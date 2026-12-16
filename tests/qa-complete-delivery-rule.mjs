@@ -41,11 +41,12 @@ test('regla 4: parcial solo de un elemento y con motivo; nunca 3 de 7',()=>{
  assert.equal(preparationViolation({kind:'complete'},''),null);
 });
 
-test('regla 4 en la entrega: no deja pendientes dos productos',()=>{
+test('regla 4 en la entrega: se puede entregar menos, siempre con motivo',()=>{
  assert.equal(deliveryViolation([{pending:2,delivered:2},{pending:3,delivered:3}],''),null);
- assert.match(deliveryViolation([{pending:2,delivered:1},{pending:3,delivered:2}],'faltó'),/debe ser completa/);
- assert.match(deliveryViolation([{pending:2,delivered:1},{pending:3,delivered:3}],''),/motivo/);
- assert.equal(deliveryViolation([{pending:2,delivered:1},{pending:3,delivered:3}],'una no apareció'),null);
+ assert.match(deliveryViolation([{pending:2,delivered:1},{pending:3,delivered:2}],''),/motivo/);
+ assert.equal(deliveryViolation([{pending:2,delivered:1},{pending:3,delivered:2}],'el cliente recibió menos'),null,'no impide entregar menos');
+ assert.match(deliveryViolation([{pending:2,delivered:1},{pending:3,delivered:3}],''),/saldo queda pendiente/);
+ assert.match(deliveryViolation([{pending:2,delivered:0}],''),/no se entrega nada/);
 });
 
 test('regla 3: la ruta no se carga con un cliente a medias',()=>{

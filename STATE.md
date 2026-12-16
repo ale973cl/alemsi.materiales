@@ -2,7 +2,7 @@
 
 ## Cliente completo en entregas · 2026-12-16
 - Rama `work/operaciones-autonoma`. La tanda propone instalaciones completas: si el stock no alcanza para todo lo que pide una sede, queda pendiente entera y el stock sigue libre para la siguiente. El servidor rechaza una guía con más de un producto incompleto, y una con un solo faltante exige motivo (marca «FALTANTE PUNTUAL»).
-- La ruta no se crea ni se marca preparada si una parada no cubre lo que pide su cliente en la campaña (salvo el faltante puntual registrado). La entrega no deja pendientes dos productos de la misma guía.
+- La ruta no se crea ni se marca preparada si una parada no cubre lo que pide su cliente en la campaña (salvo el faltante puntual registrado). La entrega no se impide: se puede entregar menos con motivo obligatorio y lo no entregado queda como saldo pendiente de la guía (ajuste 22:51).
 - Sin migración: la regla vive en `src/lib/complete-delivery-rule.ts` y en las acciones de servidor. Prebuild 502/502 local. Guías anteriores a la regla (Oficina Centro 3 de 7, ya en ruta en tránsito) no se tocan sin su visto bueno.
 
 ## Todos reciben sin OC · 2026-12-16
