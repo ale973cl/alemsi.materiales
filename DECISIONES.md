@@ -1,5 +1,9 @@
 # Decisiones — ALEMSI Materiales
 
+## 2026-12-16 · Todos los usuarios reciben sin OC
+- Decisión de Alejandro: todos los usuarios pueden recibir sin orden de compra, no solo Admin Total. Reemplaza la línea «Sin OC, Operaciones no carga stock» del 2026-12-14. Los demás límites siguen igual: sin cambios en producción fuera de los datos de prueba QA-ALEMSI.
+- Estado del código: aún no aplicada. La rama bloquea a Operaciones (Admin) al confirmar sin OC en `finance-purchase-actions.ts`, `ConnectedReceiptModule.tsx` y la migración sin aplicar `20261214200000_operaciones_sin_oc_no_carga_stock`; Bodega no confirma ninguna recepción. Falta definir si «recibir» incluye cargar stock para Bodega (hoy solo registra).
+
 ## 2026-12-14 · Operaciones no depende de Gerencia
 - Sin OC, Operaciones no carga stock: el cotejo de un documento sin OC queda en Admin Total, Gerencia y Finanzas, como en producción. Operaciones sí puede dejarlo registrado y pendiente.
 - Decisión de Alejandro: Operaciones recibe y carga stock sola, firmado por quien recibe. Gerencia es monitor y observador: se informa, puede asignar tareas, no aprueba cada recepción. Reemplaza la separación registrar/confirmar del 2026-12-10 para el perfil Admin. Ajustes de inventario y diferencias factura vs registro se destacan para Gerencia.

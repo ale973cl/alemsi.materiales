@@ -1,5 +1,10 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-16 · Claude · Prueba de punta a punta (solo lectura)
+- Bloqueo de escritura: Preview comparte base con Production, las claves locales de Supabase están rotadas (401) y Responsively no estaba abierto. No se creó ningún registro QA-ALEMSI remoto ni se disparó correo, SII o impresión.
+- Hecho: prebuild de `6977c9f` 492/492, recepción 34/34 y sonda PGlite por rol para recepción sin OC (fuera del repo). Se registra la decisión «todos reciben sin OC».
+- Siguiente: alinear acción, pantalla y migración con la nueva regla; definir Bodega; luego recorrido cliente → materiales → OC → recepción → entrega → Toma Física en Preview con sesión de Alejandro.
+
 ## 2026-12-14 · Claude · Recepción sin OC
 - Codex aplicó 20261214110000 en su versión d4ba175 (MD5 f5809f67…). El bloqueo sin OC se separa en 20261214200000_operaciones_sin_oc_no_carga_stock, pendiente de aplicar.
 - Codex detectó que, con la migración sin aplicar, Operaciones podía cargar stock sin OC (registro con register_receipt_v2 + cotejo). Se agrega el bloqueo en reconcile_receipt_v2 y reconcile_receipt_installment_v1, en la acción y en la pantalla, más una prueba negativa. Migración sigue sin aplicar.

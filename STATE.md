@@ -1,5 +1,11 @@
 # STATE — ALEMSI Materiales
 
+## Prueba de punta a punta · 2026-12-16
+- Rama `work/operaciones-autonoma`, código `6977c9f`; Production sigue en `main` `2a561da`. Preview y Production usan la misma base `vxqxbjkttymgvyskzheu`, así que una recepción QA-ALEMSI desde el Preview movería stock real y solo se limpia borrando. Sin escrituras remotas: solo lectura y pruebas locales.
+- Local: prebuild 492/492 y recepción 34/34. Con OC, Operaciones registra y confirma en un paso; el stock sube una vez y el reintento no duplica. Bodega registra pero no confirma.
+- Nueva regla (DECISIONES 2026-12-16): todos reciben sin OC. Sonda PGlite: sin `20261214200000` confirman sin OC Admin Total, Admin, Gerencia y Finanzas; con ella, Admin queda bloqueado. Bodega no confirma en ningún caso. No conviene aplicar `20261214200000` tal como está.
+- Pendiente: ajustar código y migración a la nueva regla, prueba autenticada en Preview con datos QA-ALEMSI reversibles y visto bueno de Alejandro. Entrega y Toma Física solo con pruebas locales; sin recorrido en pantalla.
+
 ## Operaciones recibe sola · 2026-12-14
 - Codex aplicó en la base la versión d4ba175 de 20261214110000 (registrada como 20261214190240), sin el bloqueo sin OC. El bloqueo va aparte en 20261214200000_operaciones_sin_oc_no_carga_stock (sin aplicar); 20261214110000 vuelve a ser idéntica a lo aplicado.
 - Revisión de Codex (14 dic): sin OC, Operaciones podía registrar con register_receipt_v2 y luego cotejar. Corregido: ambas confirmaciones rechazan a Operaciones si el documento no tiene OC (Gerencia, Finanzas y Admin Total siguen como en producción); la pantalla y la acción también. Prueba negativa agregada. Registrar sin OC sigue permitido a Operaciones (queda pendiente, sin stock), igual que hoy en producción.
