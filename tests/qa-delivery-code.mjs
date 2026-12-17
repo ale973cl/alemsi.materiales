@@ -78,3 +78,11 @@ test("el botón «Confirmar entrega» queda pegado abajo del formulario sin tapa
   for(const m of modal.matchAll(/\.deliveryFormV3\{[^}]*\}/g))assert.doesNotMatch(m[0],/padding-bottom:(?!0[;}])/,"un padding-bottom en el formulario hace flotar el botón sticky a media altura");
   assert.match(modal,/\.deliveryStickyAction\{position:sticky;bottom:0;[^}]*background:#fff/);
 });
+
+test("en móvil el formulario de entrega queda sobre la barra inferior de accesos",()=>{
+  const modal=readSrc(new URL("../src/components/modules/DeliveryRegistrationModal.tsx",import.meta.url),"utf8");
+  const dock=readSrc(new URL("../src/app/mobile-operations.css",import.meta.url),"utf8");
+  const dockZ=Number(/\.operationsMobileDock\{position:fixed;z-index:(\d+)/.exec(dock)[1]);
+  const modalZ=Number(/\.deliveryModalBg\{align-items:center;z-index:(\d+)/.exec(modal)[1]);
+  assert.ok(modalZ>dockZ,`el modal (${modalZ}) debe quedar sobre la barra móvil (${dockZ}) para no tapar el botón Confirmar`);
+});
