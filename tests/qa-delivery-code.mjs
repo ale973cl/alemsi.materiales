@@ -72,3 +72,9 @@ test("abrir el formulario de entrega no muestra «Entrega registrada» antes de 
   assert.doesNotMatch(start,/setLastDone\(\{/,"el aviso de éxito no puede fijarse al abrir el formulario");
   assert.match(routes,/if\(startedRef\.current\)\{setLastDone\(startedRef\.current\)/,"el aviso aparece solo tras la confirmación (reloadSignal)");
 });
+
+test("el botón «Confirmar entrega» queda pegado abajo del formulario sin tapar materiales",()=>{
+  const modal=readSrc(new URL("../src/components/modules/DeliveryRegistrationModal.tsx",import.meta.url),"utf8");
+  for(const m of modal.matchAll(/\.deliveryFormV3\{[^}]*\}/g))assert.doesNotMatch(m[0],/padding-bottom:(?!0[;}])/,"un padding-bottom en el formulario hace flotar el botón sticky a media altura");
+  assert.match(modal,/\.deliveryStickyAction\{position:sticky;bottom:0;[^}]*background:#fff/);
+});
