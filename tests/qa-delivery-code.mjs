@@ -87,8 +87,10 @@ test("en móvil el formulario de entrega queda sobre la barra inferior de acceso
   assert.ok(modalZ>dockZ,`el modal (${modalZ}) debe quedar sobre la barra móvil (${dockZ}) para no tapar el botón Confirmar`);
 });
 
-test("el formulario de entrega se monta en el body (portal) para no quedar bajo la barra móvil",()=>{
+test("con el formulario de entrega abierto se oculta la barra móvil que tapaba el botón",()=>{
   const modal=readSrc(new URL("../src/components/modules/DeliveryRegistrationModal.tsx",import.meta.url),"utf8");
-  assert.match(modal,/import \{createPortal\} from "react-dom"/);
-  assert.match(modal,/createPortal\(modal,document\.body\)/);
+  const dock=readSrc(new URL("../src/app/mobile-operations.css",import.meta.url),"utf8");
+  assert.match(modal,/document\.body\.classList\.add\("deliveryModalOpen"\)/);
+  assert.match(modal,/classList\.remove\("deliveryModalOpen"\)/,"al cerrar vuelve la barra");
+  assert.match(dock,/body\.deliveryModalOpen \.operationsMobileDock\{display:none!important\}/);
 });

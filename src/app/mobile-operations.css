@@ -62,3 +62,6 @@
 @media(min-width:761px){
  .operationsMobileDock,.operationsMobileExpand{display:none!important}
 }
+
+/* Formulario de entrega abierto: la barra inferior fija no debe tapar el botón Confirmar. */
+body.deliveryModalOpen .operationsMobileDock{display:none!important}
