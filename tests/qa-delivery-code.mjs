@@ -65,3 +65,10 @@ test("registrar dos veces la misma guía responde 'ya registrada' en vez de un e
   assert.match(modal,/if\(submitted\.current\)return;submitted\.current=true;/,"bloquea el doble envío");
   assert.match(modal,/if\(!result\.ok\)/);
 });
+
+test("abrir el formulario de entrega no muestra «Entrega registrada» antes de confirmar",()=>{
+  const routes=readSrc(new URL("../src/components/modules/DeliveryRoutesModule.tsx",import.meta.url),"utf8");
+  const start=routes.slice(routes.indexOf("const startDelivery"),routes.indexOf("onRegisterDelivery?.(x.dispatches)"));
+  assert.doesNotMatch(start,/setLastDone\(\{/,"el aviso de éxito no puede fijarse al abrir el formulario");
+  assert.match(routes,/if\(startedRef\.current\)\{setLastDone\(startedRef\.current\)/,"el aviso aparece solo tras la confirmación (reloadSignal)");
+});
