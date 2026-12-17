@@ -49,6 +49,6 @@ test('contrato: guardar no desmonta la lista ni la vacía; la acción complement
 test('preparación: sin stock libre no ofrece seleccionar y explica qué falta',()=>{
  const ui=read('src/components/modules/DispatchDeliveryModule.tsx');
  assert.match(ui,/disabled=\{!suggestionRows\.some\(s=>s\.allocatable>0\)\}/);
- assert.match(ui,/Sin stock libre: falta comprar o recibir/);
- assert.match(ui,/no hay nada que seleccionar/);
+ assert.match(ui,/Saldo de campaña sin stock libre/);
+ assert.match(ui,/Las guías que ya salieron se confirman en En entrega/);
 });
