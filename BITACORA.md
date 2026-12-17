@@ -112,3 +112,7 @@
 - Nota: sin migración; las funciones de base `assign_delivery_route_v2` y `prepare_delivery_route_v2` no validan la regla por sí solas, la validan las acciones de servidor.
 - Ajuste 22:51: la entrega permite entregar menos con motivo (cualquier cantidad de productos); el saldo queda pendiente en la guía. Preparación y ruta siguen por cliente completo.
 - Versión final 22:52: preparación y ruta aceptan parcial con motivo (sin límite de productos); la propuesta sigue siendo cliente completo. Nuevo `siteBalance` y pruebas del caso 7 pedidos / 3 entregados (descuento único de 3, 4 pendientes, sede y campaña no completas; con guía de 7 y entrega de 3, el saldo vuelve a bodega al regularizar). Prebuild 505/505, tsc limpio.
+
+## 2026-12-17 · Conciliación de guías y reposición
+- Se distingue la salida de bodega pendiente de confirmar del saldo por comprar en Preparación y Abastecimiento. Sin cambios a inventario, guías, órdenes ni migraciones.
+- Evidencia: 20 guías sin confirmación, 12 de ruta simulada; reponer solo el saldo sin cobertura del consolidado.

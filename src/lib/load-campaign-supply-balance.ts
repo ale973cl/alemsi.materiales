@@ -15,13 +15,13 @@ export async function loadCampaignSupplyBalance(db:any,campaignId:string):Promis
  ]);
  const dispatchRows=check(dispatchResult,"guías");
  const {stock,reserved}=inventoryBalance(check(movementResult,"movimientos de bodega"),dispatchRows);
- const covered=new Map<string,number>(),incoming=new Map<string,number>(),draftIncoming=new Map<string,number>();
+ const covered=new Map<string,number>(),inTransit=new Map<string,number>(),incoming=new Map<string,number>(),draftIncoming=new Map<string,number>();
  for(const d of dispatchRows)for(const l of d.dispatch_lines||[]){
   if(!required.has(l.material_id))continue;
-  if(campaignReference(d,campaignId)){const key=d.installation_id+"|"+l.material_id;covered.set(key,(covered.get(key)||0)+guideCoverage(d.status,l.required_qty,l.delivered_qty));}
+  if(campaignReference(d,campaignId)){const key=d.installation_id+"|"+l.material_id;const qty=guideCoverage(d.status,l.required_qty,l.delivered_qty);covered.set(key,(covered.get(key)||0)+qty);if(d.status==="En tránsito")inTransit.set(key,(inTransit.get(key)||0)+qty);}
  }
- const coveredByMaterial=new Map<string,number>();
- for(const [key,q] of bySite){const id=key.split("|")[1];coveredByMaterial.set(id,(coveredByMaterial.get(id)||0)+Math.min(q,covered.get(key)||0));}
+ const coveredByMaterial=new Map<string,number>(),transitByMaterial=new Map<string,number>();
+ for(const [key,q] of bySite){const id=key.split("|")[1];coveredByMaterial.set(id,(coveredByMaterial.get(id)||0)+Math.min(q,covered.get(key)||0));transitByMaterial.set(id,(transitByMaterial.get(id)||0)+Math.min(q,inTransit.get(key)||0));}
  const runs=check(runResult,"consolidados");if(runs.length){
   const orders=check(await db.from("purchase_orders").select("id,status,order_type,purchase_order_lines(id,material_id,ordered_qty)",{count:"exact"}).in("supply_run_id",runs.map((r:any)=>r.id)),"órdenes");
   const open=orders.filter((o:any)=>o.order_type!=="Cotización"&&!isCancelledPurchaseOrder(o.status)&&!isClosedPurchaseOrder(o.status));
@@ -35,5 +35,5 @@ export async function loadCampaignSupplyBalance(db:any,campaignId:string):Promis
    }
   }
  }
- return Object.fromEntries(ids.map(id=>[id,{...supplyBalance(required.get(id),coveredByMaterial.get(id),stock.get(id),reserved.get(id),incoming.get(id)),draftIncoming:draftIncoming.get(id)||0}]));
+ return Object.fromEntries(ids.map(id=>[id,{...supplyBalance(required.get(id),coveredByMaterial.get(id),stock.get(id),reserved.get(id),incoming.get(id)),draftIncoming:draftIncoming.get(id)||0,inTransit:transitByMaterial.get(id)||0}]));
 }

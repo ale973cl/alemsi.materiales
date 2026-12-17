@@ -1,5 +1,5 @@
 export type SupplyBalance={required:number;covered:number;available:number;incoming:number;purchaseRequired:number};
-export type CampaignSupplyBalance=SupplyBalance&{draftIncoming:number};
+export type CampaignSupplyBalance=SupplyBalance&{draftIncoming:number;inTransit?:number};
 export function supplyDisplayState(balance:CampaignSupplyBalance|null){
  if(!balance)return null;
  if(balance.purchaseRequired>0)return "Por comprar";
@@ -9,7 +9,7 @@ export function supplyDisplayState(balance:CampaignSupplyBalance|null){
   if(issued>=uncoveredAfterStock)return "Solicitado · por recibir";
   if(balance.draftIncoming>0)return "OC en borrador";
  }
- if(balance.covered>=balance.required)return "Cubierto por guías";
+ if(balance.covered>=balance.required)return balance.inTransit?"En ruta · falta confirmar entrega":"Cubierto por guías";
  if(balance.available>0)return "Disponible en bodega";
  return null;
 }

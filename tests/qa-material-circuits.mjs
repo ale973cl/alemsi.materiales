@@ -1,3 +1,4 @@
+import {supplyBalance as pendingSupplyBalance,supplyDisplayState as pendingSupplyState} from "../src/lib/campaign-supply-balance.ts";
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {invoiceUnitNet,invoiceLineNet} from '../src/lib/invoice-reconciliation.ts';
@@ -121,4 +122,13 @@ test("de treinta instalaciones, la vista individual no incluye las otras 29",()=
 test("una sede inválida nunca se interpreta como toda la campaña",()=>{
  for(const site of ["","a",[qaSiteScopeId]])assert.deepEqual(parseSupplyScope(qaCampaignScopeId,site),{kind:"invalid"});
  assert.deepEqual(parseSupplyScope(undefined,qaSiteScopeId),{kind:"invalid"});
+});
+
+test("guía en tránsito es cobertura, no entrega ni compra",()=>{
+ const covered={...pendingSupplyBalance(10,10,0,0,0),draftIncoming:0,inTransit:10};
+ assert.equal(covered.purchaseRequired,0);
+ assert.equal(pendingSupplyState(covered),"En ruta · falta confirmar entrega");
+ const partial={...pendingSupplyBalance(10,6,0,0,0),draftIncoming:0,inTransit:6};
+ assert.equal(partial.purchaseRequired,4);
+ assert.equal(pendingSupplyState(partial),"Por comprar");
 });
