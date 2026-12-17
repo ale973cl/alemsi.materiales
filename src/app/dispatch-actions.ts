@@ -9,6 +9,7 @@ import {coveredCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-
 import {enqueueModuleEmail} from "@/lib/email-queue";
 import {formatInternalGuideNumber} from "@/lib/guide-number";
 import {normalizeDeliveryCode} from "@/lib/delivery-people";
+import {isFinalDeliveryStatus,deliveryAlreadyRegisteredMessage,deliveryNotInTransitMessage} from "@/lib/delivery-idempotency";
 import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
 import {classifySite,preparationViolation,deliveryViolation,completenessNote} from "@/lib/complete-delivery-rule";
 
@@ -102,7 +103,40 @@ export async function listDeliveryCarryover(dispatchId:string){
   return Object.fromEntries((data||[]).map((row:{line_id:string;available:number|string})=>[row.line_id,Number(row.available)]));
 }
 
-export async function registerDeliveryWithEmail(input:{dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;carryoverReason?:string;delivererCode?:string;lines:{line_id:string;delivered_qty:number}[]}){
+type DeliveryInput={dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;carryoverReason?:string;delivererCode?:string;lines:{line_id:string;delivered_qty:number}[]};
+export type DeliveryResult={ok:true;alreadyRegistered:boolean;status:string;emailStatus?:string;emailPending?:boolean;deliveredByName?:string|null;message?:string}|{ok:false;message:string};
+
+// Un error lanzado en una acción de servidor llega oculto ("Server Components render").
+// Esta acción responde siempre con un resultado legible y es idempotente: si la guía ya quedó
+// entregada (doble clic, otra pestaña, lista desactualizada), lo informa en vez de fallar.
+export async function registerDeliveryWithEmail(input:DeliveryInput):Promise<DeliveryResult>{
+  const readState=async()=>{try{const {supabase}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);const {data}=await supabase.from("dispatches").select("status,internal_number").eq("id",input.dispatchId).maybeSingle();return data as {status?:string|null;internal_number?:number|null}|null}catch{return null}};
+  const settled=(d:{status?:string|null;internal_number?:number|null}|null):DeliveryResult|null=>{
+    const st=String(d?.status||"");
+    if(isFinalDeliveryStatus(st))return{ok:true,alreadyRegistered:true,status:st,message:deliveryAlreadyRegisteredMessage(formatInternalGuideNumber(d?.internal_number),st)};
+    return null;
+  };
+  const before=await readState();
+  const done=settled(before);
+  if(done)return done;
+  if(before&&before.status&&before.status!=="En tránsito")return{ok:false,message:deliveryNotInTransitMessage(formatInternalGuideNumber(before.internal_number),String(before.status))};
+  try{
+    const r=await registerDeliveryCore(input);
+    return{ok:true,alreadyRegistered:false,...r};
+  }catch(e){
+    const message=e instanceof Error?e.message:String(e);
+    if(/en tr[aá]nsito|confirmarse dos veces/i.test(message)){
+      const later=await readState();
+      const raced=settled(later);
+      if(raced)return raced;
+      if(later?.status)return{ok:false,message:deliveryNotInTransitMessage(formatInternalGuideNumber(later.internal_number),String(later.status))};
+    }
+    console.error("DISPATCH_DELIVERY_REGISTER_ERROR",{dispatchId:input.dispatchId,error:message});
+    return{ok:false,message};
+  }
+}
+
+async function registerDeliveryCore(input:DeliveryInput){
   // The delivery RPC checks route assignment; Gerencia has no cross-route exception.
   const {supabase,user,profile}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
   const email=String(input.recipientEmail||"").trim().toLowerCase();
@@ -164,7 +198,7 @@ export async function registerDeliveryWithEmail(input:{dispatchId:string;recipie
   await supabase.from("activity_log").insert({actor_id:user.id,actor_name:profile.full_name||profile.email,module:"Despachos",action:"Registró entrega y correo de receptor",entity_table:"dispatches",entity_id:input.dispatchId,new_data:{recipient_email:email,email_status:emailStatus,email_error:emailError,delivered_by_code:deliveredByName?delivererCode:null,delivered_by_name:deliveredByName}});
   });
   revalidatePath("/");
-  return{ok:true,status:String(status),emailStatus:"Pendiente",emailPending:true,deliveredByName};
+  return{status:String(status),emailStatus:"Pendiente",emailPending:true,deliveredByName};
 }
 
 // Un error lanzado en una acción de servidor llega oculto en producción ("Server Components render").

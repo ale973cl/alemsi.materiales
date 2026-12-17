@@ -12,6 +12,7 @@ const n=(value:unknown)=>Number(value||0);
 
 export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatch:Dispatch;close:()=>void;done:()=>void}){
   const [pending,start]=useTransition();
+  const submitted=useRef(false);
   const [signatureOpen,setSignatureOpen]=useState(false);
   const [signatureData,setSignatureData]=useState("");
   const [adjust,setAdjust]=useState(false);
@@ -65,7 +66,8 @@ export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatc
     const lines=dispatch.dispatch_lines.map(l=>({line_id:l.id,delivered_qty:Number(qty[l.id])}));
     const baseObs=String(form.get("observations")||"").trim();
     const observations=[baseObs,partial?`AJUSTE DE ENTREGA: ${adjustmentReason.trim()}`:""].filter(Boolean).join(" · ");
-    start(async()=>{try{await registerDeliveryWithEmail({dispatchId:dispatch.id,recipientName:String(form.get("recipient_name")||""),recipientRut:String(form.get("recipient_rut")||""),recipientRole:String(form.get("recipient_role")||""),recipientEmail:String(form.get("recipient_email")||""),observations,signature:signatureData,lines,carryoverReason:excess?carryReason:undefined,delivererCode:deliverer?delivererCode:undefined});done()}catch(e:any){alert(e.message)}});
+    if(submitted.current)return;submitted.current=true;
+    start(async()=>{try{const result=await registerDeliveryWithEmail({dispatchId:dispatch.id,recipientName:String(form.get("recipient_name")||""),recipientRut:String(form.get("recipient_rut")||""),recipientRole:String(form.get("recipient_role")||""),recipientEmail:String(form.get("recipient_email")||""),observations,signature:signatureData,lines,carryoverReason:excess?carryReason:undefined,delivererCode:deliverer?delivererCode:undefined});if(!result.ok){submitted.current=false;alert(result.message);return}if(result.alreadyRegistered&&result.message)alert(result.message);done()}catch(e:any){submitted.current=false;alert(e?.message||"No se pudo registrar la entrega. Revisa la conexión y vuelve a intentar.")}});
   };
 
   return <div className="modalBg deliveryModalBg"><div className="modal deliveryModal deliveryModalV3"><div className="modalHead"><div><h2>Registrar entrega</h2><p>{dispatch.internal_number||dispatch.guide_number} · {dispatch.installations?.name||"Instalación"}</p></div><button type="button" onClick={close}>Cerrar</button></div>

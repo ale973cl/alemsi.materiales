@@ -48,3 +48,20 @@ test('contrato: código pedido al confirmar, validado en servidor y llevado a gu
  const actions=read('src/app/delivery-people-actions.ts');
  assert.doesNotMatch(actions,/throw new Error/);
 });
+
+import {isFinalDeliveryStatus,deliveryAlreadyRegisteredMessage,deliveryNotInTransitMessage} from "../src/lib/delivery-idempotency.ts";
+import {readFileSync as readSrc} from "node:fs";
+
+test("registrar dos veces la misma guía responde 'ya registrada' en vez de un error oculto",()=>{
+  for(const s of ["Entregado conforme","Entrega con observaciones","Entrega parcial","Entrega parcial regularizada"])assert.equal(isFinalDeliveryStatus(s),true,s);
+  for(const s of ["En tránsito","En preparación","Preparada","",null])assert.equal(isFinalDeliveryStatus(s),false,String(s));
+  assert.match(deliveryAlreadyRegisteredMessage("GI0086","Entregado conforme"),/GI0086 ya estaba registrada \(Entregado conforme\)\. No se volvió a descontar stock\./);
+  assert.match(deliveryNotInTransitMessage("GI0090","Preparada"),/no está en tránsito \(estado: Preparada\)/);
+  const action=readSrc(new URL("../src/app/dispatch-actions.ts",import.meta.url),"utf8");
+  const body=action.slice(action.indexOf("export async function registerDeliveryWithEmail"),action.indexOf("async function registerDeliveryCore"));
+  assert.match(body,/Promise<DeliveryResult>/);
+  assert.match(body,/catch\(e\)/,"la acción no debe lanzar errores ocultos");
+  const modal=readSrc(new URL("../src/components/modules/DeliveryRegistrationModal.tsx",import.meta.url),"utf8");
+  assert.match(modal,/if\(submitted\.current\)return;submitted\.current=true;/,"bloquea el doble envío");
+  assert.match(modal,/if\(!result\.ok\)/);
+});
