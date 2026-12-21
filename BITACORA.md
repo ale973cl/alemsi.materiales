@@ -1,5 +1,12 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-21 · Recorrido de Clientes, Recepción, Entregas y Nueva campaña
+- Clientes: Alejandro verificó en Preview la confirmación visible de «Guardar monto». El alta usa el mismo patrón; sigue pendiente verla en pantalla sin crear datos de prueba. Recepción manual: correcciones de IVA, total y entradas vacías subidas; pendiente prueba de interfaz.
+- Entregas: el responsable figura en la tarjeta cerrada. Un perfil autorizado a ver una ruta ajena consulta; los botones de ejecución conservan la asignación y sus validaciones. La confirmación de preparación va dentro de ALEMSI y no inicia la ruta. El consolidado se usa en Preparación; pendiente confirmar el PDF visible. No se modificaron permisos ni inventario.
+- Nueva campaña: selector agrupado por cliente y región, con tarjetas en grilla de hasta tres columnas y una en móvil. El bloqueo sigue por instalación en campaña abierta, no por cliente. Pendiente probar la grilla y el flujo en un teléfono de terreno con el usuario asignado.
+- Pendientes separados de esta mejora visual: permitir seleccionar instalaciones independientemente de su frecuencia; convertir la cantidad mensual a la cobertura elegida sin multiplicar la cantidad ya configurada para esa cobertura; avisar 30 días antes del siguiente ciclo; evitar confirmar filas con cero unidades preparadas.
+- Rama: `work/feedback-recepcion-consolidado`. Código de la grilla: `fa862ed`. Sin cambios en `main`, producción ni datos.
+
 ## 2026-12-21 · Toma física: hoja y referencia de stock
 - Hoja previa por familias del Maestro, 12 líneas por página, cantidad encontrada y espacios para movimientos, folio y saldo final. Enter avanza por cantidades; doble Enter cambia página. Claude Code revisó la intervención: excluir líneas sin ajustes, identificar conflictos antes de escribir y mantener roles y aprobación. Función v2 aditiva conserva la v1.
 
