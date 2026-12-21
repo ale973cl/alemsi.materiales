@@ -1,5 +1,8 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-20 · Recepción automática y manual
+- Acceso directo con ID de OC; bloqueo de campos conciliados en lectura automática y referencia opcional sin OC en el documento de recepción. Sin modificar stock, roles ni migraciones.
+
 ## 2026-12-16 · Claude · Todos reciben sin OC con código de movimiento
 - Migración nueva `20261216120000_todos_reciben_sin_oc_codigo_movimiento` (sin aplicar): código MOV automático e inmutable, RPC `receive_without_order_v1` para Admin Total, Operaciones, Gerencia, Finanzas y Bodega, y quita el bloqueo de `20261214200000`. Acción, pantalla de Recepción y cotejo de Finanzas alineados.
 - Pruebas locales (PGlite, sin base remota): por cada perfil, la recepción sin OC carga stock una vez, el reintento no duplica y quedan código, receptor, confirmador y motivo en receipts y bitácora. Rechaza motivo corto, OC, inactivo, anónimo y Bodega con OC. Prebuild 493/493.
