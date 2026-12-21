@@ -1,5 +1,11 @@
 # Decisiones — ALEMSI Materiales
 
+## 2026-12-21 · Reserva de stock al preparar una guía
+- Seleccionar una campaña o registrar una necesidad no reserva inventario, aunque la pantalla muestre suficiencia de stock libre.
+- Una guía en «En preparación» debe tener reservadas de inmediato solo las cantidades que incluye. No se pueden ofrecer como stock libre a otras campañas o guías.
+- Al registrar salida de bodega, se descuenta el inventario físico una sola vez. Si se anula antes de salir, se libera la reserva sin descontar físico.
+- En una salida parcial, lo que no figura en la guía queda como saldo pendiente; una entrega confirmada no cubre cantidades que nunca se despacharon. No forzar entregas para liberar saldos.
+
 ## 2026-12-21 · Toma física por familias
 - Asignar no congela stock. Al iniciar se fija una referencia operativa; la hoja permite anotar movimientos y declarar el saldo final. Al aprobar se agrega solo la diferencia; no se reescribe el Kardex. Cero escrito equivale a contado, no a vacío.
 
