@@ -18,6 +18,8 @@ export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatc
   const [adjust,setAdjust]=useState(false);
   const [qty,setQty]=useState<Record<string,string>>(()=>Object.fromEntries(dispatch.dispatch_lines.map(l=>[l.id,String(n(l.required_qty))])));
   const [adjustmentReason,setAdjustmentReason]=useState("");
+  const [partialCause,setPartialCause]=useState("");
+  const [deliveryError,setDeliveryError]=useState("");
   const [carry,setCarry]=useState<Record<string,number>>({});
   const [useCarry,setUseCarry]=useState(false);
   const [carryReason,setCarryReason]=useState("");
@@ -53,19 +55,21 @@ export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatc
   const end=(e:any)=>{drawing.current=false;canvas.current?.releasePointerCapture?.(e.pointerId);e.preventDefault()};
   const clear=()=>{canvas.current?.getContext("2d")?.clearRect(0,0,1200,650);hasInk.current=false;setSignatureData("")};
   const registerSignature=()=>{if(!canvas.current||!hasInk.current){alert("Firma dentro del recuadro antes de registrarla.");return;}setSignatureData(canvas.current.toDataURL("image/png"));setSignatureOpen(false)};
-  const resetFull=()=>{setAdjust(false);setAdjustmentReason("");setUseCarry(false);setCarryReason("");setQty(Object.fromEntries(dispatch.dispatch_lines.map(l=>[l.id,String(n(l.required_qty))])))};
+  const resetFull=()=>{setAdjust(false);setAdjustmentReason("");setPartialCause("");setDeliveryError("");setUseCarry(false);setCarryReason("");setQty(Object.fromEntries(dispatch.dispatch_lines.map(l=>[l.id,String(n(l.required_qty))])))};
 
   const submit=(form:FormData)=>{
     if(!signatureData){alert("Registra la firma de quien recibe antes de confirmar la entrega.");return;}
-    if(partial&&!adjustmentReason.trim()){alert("Si modificas una cantidad debes indicar el motivo de la diferencia.");return;}
-    const ruleProblem=deliveryViolation(dispatch.dispatch_lines.map(l=>({pending:n(l.required_qty),delivered:Math.min(n(qty[l.id]),n(l.required_qty))})),adjustmentReason);
+    if(partial&&(!partialCause||partialCause==="Dañado o en mal estado"&&!adjustmentReason.trim())){setDeliveryError("Indica el motivo de la entrega parcial; si hay daño, descríbelo.");return;}
+    setDeliveryError("");
+    const partialReason=[partialCause,adjustmentReason.trim()].filter(Boolean).join(": ");
+    const ruleProblem=deliveryViolation(dispatch.dispatch_lines.map(l=>({pending:n(l.required_qty),delivered:Math.min(n(qty[l.id]),n(l.required_qty))})),partialReason);
     if(ruleProblem){alert(ruleProblem);return;}
     if(excess&&(!useCarry||!carryReason.trim())){alert("Indica el motivo interno del uso de sobrante.");return;}
     if(dispatch.dispatch_lines.some(l=>!String(qty[l.id]??"").trim()||!Number.isSafeInteger(Number(qty[l.id]))||Number(qty[l.id])<0||Number(qty[l.id])>maxFor(l))){alert("Entrega únicamente unidades comerciales completas sin superar lo disponible en la guía y el vehículo.");return;}
     if(codeRequired&&!deliverer){alert(codeMessage||"Ingresa el código de 4 dígitos de quien entrega.");return;}
     const lines=dispatch.dispatch_lines.map(l=>({line_id:l.id,delivered_qty:Number(qty[l.id])}));
     const baseObs=String(form.get("observations")||"").trim();
-    const observations=[baseObs,partial?`AJUSTE DE ENTREGA: ${adjustmentReason.trim()}`:""].filter(Boolean).join(" · ");
+    const observations=[baseObs,partial?`AJUSTE DE ENTREGA: ${partialReason}`:""].filter(Boolean).join(" · ");
     if(submitted.current)return;submitted.current=true;
     start(async()=>{try{const result=await registerDeliveryWithEmail({dispatchId:dispatch.id,recipientName:String(form.get("recipient_name")||""),recipientRut:String(form.get("recipient_rut")||""),recipientRole:String(form.get("recipient_role")||""),recipientEmail:String(form.get("recipient_email")||""),observations,signature:signatureData,lines,carryoverReason:excess?carryReason:undefined,delivererCode:deliverer?delivererCode:undefined});if(!result.ok){submitted.current=false;alert(result.message);return}if(result.alreadyRegistered&&result.message)alert(result.message);done()}catch(e:any){submitted.current=false;alert(e?.message||"No se pudo registrar la entrega. Revisa la conexión y vuelve a intentar.")}});
   };
@@ -78,12 +82,13 @@ export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatc
       {adjust&&Object.values(carry).some(q=>q>0)&&<label className="deliveryAdjustmentReason"><span><input type="checkbox" checked={useCarry} onChange={e=>{setUseCarry(e.target.checked);if(!e.target.checked)setQty(v=>Object.fromEntries(dispatch.dispatch_lines.map(l=>[l.id,n(v[l.id])>n(l.required_qty)?String(n(l.required_qty)):v[l.id]])))}}/> Usar sobrante de una parada anterior</span>{useCarry&&<small>El motivo y el origen no aparecen en la guía del cliente.</small>}</label>}
       <div className="deliveryLines deliveryLinesReadOnly">{dispatch.dispatch_lines.map(l=><div className="deliveryReadOnlyLine" key={l.id}><span><b>{l.materials?.name||"Material"}</b><small>{l.materials?.unit||""} · Guía: {n(l.required_qty)}{useCarry&&carry[l.id]>0?(" · Sobrante: "+carry[l.id]):""}</small></span>{adjust?<input aria-label={`Cantidad entregada ${l.materials?.name||"material"}`} type="number" min="0" max={maxFor(l)} step="1" value={qty[l.id]??String(n(l.required_qty))} onChange={e=>setQty(v=>({...v,[l.id]:e.target.value}))}/>:<strong>{n(l.required_qty)} {l.materials?.unit||""}</strong>}</div>)}</div>
       {excess&&<label className="deliveryAdjustmentReason"><b>Justificación interna</b><textarea maxLength={500} value={carryReason} onChange={e=>setCarryReason(e.target.value)} placeholder="Ej.: sobrante de una entrega anterior" required/></label>}
-      {adjust&&partial&&<label className="deliveryAdjustmentReason"><b>Justificación obligatoria del ajuste</b><textarea value={adjustmentReason} onChange={e=>setAdjustmentReason(e.target.value)} placeholder="Ej.: faltaron 2 escobillones en preparación / el conteo previo era incorrecto / el cliente requiere menos material." required/></label>}
+      {adjust&&partial&&<div className="deliveryAdjustmentReason"><label><b>Motivo de la entrega parcial</b><select required value={partialCause} onChange={e=>{setPartialCause(e.target.value);setDeliveryError("");}}><option value="">Seleccionar motivo</option><option>Exceso de material en la instalación</option><option>No estaba todo el material previsto en la camioneta</option><option>Dañado o en mal estado</option></select></label><label><b>{partialCause==="Dañado o en mal estado"?"Describe el daño (obligatorio)":"Detalle (opcional)"}</b><textarea value={adjustmentReason} onChange={e=>setAdjustmentReason(e.target.value)} maxLength={500} required={partialCause==="Dañado o en mal estado"}/></label></div>}
       {partial&&<div className="deliveryPendingWarning"><b>La guía quedará como entrega parcial.</b><span>Registra el motivo. Lo no entregado queda como saldo pendiente de esta guía, por regularizar.</span></div>}
       <div className="deliveryFields"><input name="recipient_name" required placeholder="Nombre de quien recibe"/><input name="recipient_rut" required placeholder="RUT de quien recibe"/><input name="recipient_role" placeholder="Cargo / receptor"/><input type="email" name="recipient_email" required placeholder="Correo de quien recibe (para enviar respaldo)"/><textarea name="observations" placeholder="Observaciones generales de la entrega"/></div>
       <div className="signatureLaunch"><div><b>Firma de recepción</b><small>{signatureData?"Firma registrada.":"Firma de recepción."}</small></div><button type="button" onClick={()=>setSignatureOpen(true)}>{signatureData?"Ver / repetir firma":"Firmar en pantalla"}</button></div>
       {signatureData&&<div className="signaturePreview"><img src={signatureData} alt="Firma registrada"/><span>Firma registrada</span></div>}
       {codeRequired&&<label className="delivererCode"><span><b>Código de quien entrega</b><small>4 dígitos. Queda en la guía como «Entregado por».</small></span><input aria-label="Código de quien entrega" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4} value={delivererCode} onChange={e=>changeCode(e.target.value)} placeholder="0000"/>{deliverer?<strong className="delivererFound">Entregado por: {deliverer.name}{deliverer.role?` · ${deliverer.role}`:""}</strong>:codeMessage?<em className="delivererMissing">{codeMessage}</em>:null}</label>}
+      {deliveryError&&<p role="alert" className="deliveryPendingWarning">{deliveryError}</p>}
       <div className="deliveryStickyAction"><button className="deliveryConfirm" disabled={pending}>{pending?"Registrando...":partial?"Confirmar entrega parcial y guardar":"Confirmar entrega y guardar respaldo"}</button></div>
     </form>
     {signatureOpen&&<div className="signatureFullscreen"><div className="signatureFullscreenCard"><div className="signatureFullscreenHead"><div><b>Firma de quien recibe</b><small>Firme dentro del recuadro y luego pulse “Registrar firma”.</small></div><button type="button" onClick={()=>setSignatureOpen(false)}>Cancelar</button></div><canvas ref={canvas} width="1200" height="650" onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={end} className="signatureBigCanvas"/><div className="signatureFullscreenActions"><button type="button" onClick={clear}>Limpiar</button><button type="button" className="signatureSave" onClick={registerSignature}>Registrar firma</button></div></div></div>}
