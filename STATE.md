@@ -1,3 +1,8 @@
+## 2026-12-21 · Guías internas directas de campaña
+- Confirmar materiales en Preparación muestra el consolidado y bloquea la edición de esa selección. Generar guía emite una guía interna por instalación preparada. Los pendientes no abastecidos se muestran por separado, sin crear guías vacías.
+- Asignación de rutas nueva pausada en el flujo temporal; las rutas en curso y las guías históricas conservan sus reglas. El ajuste es reversible con NEXT_PUBLIC_ALEMSI_DIRECT_CAMPAIGN_GUIDES=0; los documentos directos ya emitidos conservan su acceso.
+- No se cambian los movimientos de inventario ni el registro de firma con esta entrega. El momento del descuento físico para el modo directo requiere confirmar el hito de salida antes de modificarlo.
+
 # STATE — ALEMSI Materiales
 
 ## 2026-12-21 · Toma física

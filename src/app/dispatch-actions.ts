@@ -5,7 +5,7 @@ import {headers} from "next/headers";
 import {revalidatePath} from "next/cache";
 import {after} from "next/server";
 import {createClient} from "@/lib/supabase/server";
-import {coveredCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-balance";
+import {coveredCampaignQuantity,inventoryBalance,DIRECT_CAMPAIGN_GUIDES,DIRECT_GUIDE_MARKER} from "@/lib/campaign-dispatch-balance";
 import {enqueueModuleEmail} from "@/lib/email-queue";
 import {formatInternalGuideNumber} from "@/lib/guide-number";
 import {normalizeDeliveryCode} from "@/lib/delivery-people";
@@ -89,7 +89,8 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
    const batch=input.batch?` · TANDA:${String(input.batch.id).slice(0,80)} · FECHA TANDA:${String(input.batch.createdAt).slice(0,32)} · CLIENTE TANDA:${String(input.batch.client).slice(0,160)} · CAMPAÑA TANDA:${String(input.batch.campaign).slice(0,160)} · INSTALACIONES TANDA:${input.batch.installations.map(x=>String(x).slice(0,80)).join(" | ").slice(0,700)}`:"";
    const differences=input.batch?.differenceNote?` · DIFERENCIA PREPARACIÓN:${String(input.batch.differenceNote).slice(0,500)}`:"";
    const completeness=` · ${completenessNote(siteCheck,shortfallReason)}`;
-   const observations=`CAMPAÑA:${survey.campaign_id} · ${text}${manual?" · PREPARACIÓN FÍSICA CONFIRMADA":""}${completeness}${batch}${differences}`;
+   const direct=DIRECT_CAMPAIGN_GUIDES&&manual?` · ${DIRECT_GUIDE_MARKER}`:"";
+   const observations=`CAMPAÑA:${survey.campaign_id} · ${text}${manual?" · PREPARACIÓN FÍSICA CONFIRMADA":""}${direct}${completeness}${batch}${differences}`;
   const {data:dispatchId,error:dispatchError}=await supabase.rpc("create_dispatch_reserved_v1",{p_installation_id:survey.installation_id,p_lines:alloc,p_observations:observations});
   if(dispatchError)throw new Error(dispatchError.message);
   revalidatePath("/");
