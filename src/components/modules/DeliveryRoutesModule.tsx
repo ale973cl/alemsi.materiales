@@ -27,6 +27,8 @@ export default function DeliveryRoutesModule({currentUser,role,statusFilter,relo
  const router=useRouter();
  const [routes,setRoutes]=useState<DeliveryRoute[]>([]),[loading,setLoading]=useState(true),[message,setMessage]=useState("");
  const [tags,setTags]=useState<DispatchTag[]>([]),[query,setQuery]=useState("");
+ const [prepConfirmation,setPrepConfirmation]=useState<string|null>(null),[prepReviewed,setPrepReviewed]=useState(false),[preparingRoute,setPreparingRoute]=useState(false),[prepError,setPrepError]=useState("");
+ const prepInFlight=useRef(false);
  const [editing,setEditing]=useState<string>(""),[draft,setDraft]=useState<any[]>([]),[reason,setReason]=useState("");
  const upper=["Admin Total","Gerencia","Admin","Bodega"].includes(role);
  const [focus,setFocus]=useState<string|null>(null),[open,setOpen]=useState<string|null>(null),[lastDone,setLastDone]=useState<{route:string;name:string;number:number}|null>(null);
@@ -38,6 +40,19 @@ export default function DeliveryRoutesModule({currentUser,role,statusFilter,relo
  useEffect(()=>{const f=readFocus();setFocus(f);void loadRoutes().then(list=>{if(list)setOpen(defaultOpenRoute(list,f))})},[]);
  useEffect(()=>{if(!reloadSignal)return;if(startedRef.current){setLastDone(startedRef.current);startedRef.current=null}void loadRoutes(true).then(list=>{if(!list)return;const keep=defaultOpenRoute(list,focus);setOpen(keep);if(keep)window.requestAnimationFrame(()=>cardRefs.current[keep]?.scrollIntoView({block:"start",behavior:"smooth"}))})},[reloadSignal]);
  const startDelivery=(r:DeliveryRoute,x:any,number:number)=>{writeFocus(r.id);setFocus(r.id);setOpen(r.id);setLastDone(null);startedRef.current={route:r.id,name:inst(x.dispatches)?.name||"Instalación",number};onRegisterDelivery?.(x.dispatches)};
+ const closePrepConfirmation=()=>{setPrepConfirmation(null);setPrepReviewed(false);setPrepError("");};
+ const saveRoutePreparation=async(route:DeliveryRoute)=>{
+  if(prepInFlight.current||!prepReviewed||prepConfirmation!==route.id)return;
+  prepInFlight.current=true;setPreparingRoute(true);setPrepError("");setMessage("");
+  try{
+   await confirmRoutePrepared(route.id);
+   closePrepConfirmation();
+   const updated=await loadRoutes(true);
+   setMessage(updated?`Ruta ${route.route_name} marcada como preparada. Todavía no registra salida.`:`Preparación guardada para ${route.route_name}, pero no se pudo actualizar el listado. Recarga antes de repetir.`);
+   router.refresh();onPrepared?.();
+  }catch{setPrepError("No se pudo confirmar la preparación. Revisa el estado de la ruta antes de volver a confirmar.");}
+  finally{prepInFlight.current=false;setPreparingRoute(false);}
+ };
  let visible=(statusFilter?.length?routes.filter(r=>statusFilter.includes(r.status)):routes).filter(r=>upper||r.preparation_assignee_id===currentUser.id||r.delivery_assignee_id===currentUser.id).sort((a,b)=>String(a.planned_date).localeCompare(String(b.planned_date))||String(a.created_at).localeCompare(String(b.created_at)));
  const contexts=(r:DeliveryRoute):DispatchContextRecord[]=>routeLinks(r).map(x=>{const d=x.dispatches||{},i=inst(d)||{},c=person(i.contracts)||{},cl=person(c.clients)||{},cid=campaignIdForDispatch(d),ca=person(d.campaigns);let name=ca?.label||cid;try{name=JSON.parse(name).name||name}catch{}const tag=(kind:DispatchTag["kind"],id:any,label:any,detail?:string):DispatchTag[]=>id&&label?[{kind,id:String(id),label:String(label),detail}]:[];return {text:[r.route_name,d.internal_number,d.guide_number,i.name,i.address,cl.legal_name].join(" "),tags:[...tag("route",r.id,r.route_name),...tag("campaign",cid,name),...tag("client",cl.id,cl.legal_name),...tag("contract",c.id,c.name,cl.legal_name),...tag("installation",i.id,i.name,cl.legal_name),...tag("guide",d.id,d.internal_number||d.guide_number,i.name)]}});
  const records=visible.flatMap(contexts);
@@ -46,7 +61,7 @@ export default function DeliveryRoutesModule({currentUser,role,statusFilter,relo
  return <section style={{margin:"12px 0 16px",border:"1px solid #c8dce8",borderRadius:14,overflow:"hidden",background:"#fff"}}>
   <div style={{padding:"12px 14px",background:"#f5fafb",borderBottom:"1px solid #dce8ef"}}><h3 style={{margin:"0 0 4px"}}>{upper?"Seguimiento de rutas":"Mis tareas de ruta"}</h3><small>Se muestran las rutas autorizadas para tu perfil. Una ruta preparada queda pendiente de salida hasta que la inicie quien entrega.</small></div>
   <DispatchContextSearch records={records} tags={tags} query={query} onTags={setTags} onQuery={setQuery} placeholder="Ruta, campaña, cliente, instalación o guía"/>
-  {message&&<div className="notice" style={{margin:12}}>{message}</div>}
+  {message&&<div className="notice" role="status" style={{margin:12}}>{message}</div>}
   <div style={{display:"grid",gap:10,padding:12}}>{loading?<div className="empty"><b>Cargando rutas…</b></div>:visible.map((r,index)=>{const links=routeLinks(r),prep=person(r.preparation_assignee),del=person(r.delivery_assignee);const canAdjust=upper||r.preparation_assignee_id===currentUser.id;const prepTask=r.preparation_assignee_id===currentUser.id;const deliveryTask=r.delivery_assignee_id===currentUser.id;const batches=routeBatches(r);const pendingAddress=links.filter(x=>!navigationAddress(x)).length;const {pending,registered,total}=stopBuckets(r);const next=pending.find(p=>isDeliverableStop(p.stop));const isOpen=open===r.id;const active=["En tránsito","Parcialmente entregada"].includes(r.status);return <article key={r.id} ref={el=>{cardRefs.current[r.id]=el}} style={{border:isOpen?"2px solid #5daea2":"1px solid #c8dce8",borderRadius:12,padding:12,scrollMarginTop:12}}>
  <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"start",flexWrap:"wrap"}}>
   <button type="button" onClick={()=>setOpen(isOpen?null:r.id)} aria-expanded={isOpen} style={{all:"unset",cursor:"pointer",flex:"1 1 260px"}}>
@@ -54,8 +69,15 @@ export default function DeliveryRoutesModule({currentUser,role,statusFilter,relo
    <b style={{fontSize:16}}>{isOpen?"▾":"▸"} {r.route_name}</b><br/>
    <small><b>{pending.length} por entregar</b> de {total}{registered?` · ${registered} ya registrada${registered===1?"":"s"}`:""} · {r.planned_date} · {r.status==="Preparada"?"Pendiente de salida":r.status}</small>
   </button>
-  <div style={{display:"flex",gap:7,flexWrap:"wrap"}}><button type="button" onClick={()=>setOpen(isOpen?null:r.id)}>{isOpen?"Ocultar paradas":"Ver paradas"}</button>{r.status==="Asignada"&&prepTask&&<button onClick={async()=>{try{if(!window.confirm("Confirmo que revisé físicamente todos los materiales y cantidades del consolidado de esta ruta."))return;await confirmRoutePrepared(r.id);await loadRoutes(true);router.refresh();onPrepared?.()}catch(e:any){setMessage(e.message)}}}>Marcar preparada</button>}{r.status==="Preparada"&&deliveryTask&&<button onClick={async()=>{try{writeFocus(r.id);setFocus(r.id);await startDeliveryRoute(r.id);await loadRoutes(true);setOpen(r.id);router.refresh()}catch(e:any){setMessage(e.message)}}}>Iniciar ruta</button>}</div>
+  <div style={{display:"flex",gap:7,flexWrap:"wrap"}}><button type="button" onClick={()=>setOpen(isOpen?null:r.id)}>{isOpen?"Ocultar paradas":"Ver paradas"}</button>{r.status==="Asignada"&&prepTask&&<button type="button" disabled={preparingRoute} aria-expanded={prepConfirmation===r.id} aria-controls={prepConfirmation===r.id?`prep-confirm-${r.id}`:undefined} onClick={()=>{setPrepConfirmation(r.id);setPrepReviewed(false);setPrepError("");}}>Marcar preparada</button>}{r.status==="Preparada"&&deliveryTask&&<button onClick={async()=>{try{writeFocus(r.id);setFocus(r.id);await startDeliveryRoute(r.id);await loadRoutes(true);setOpen(r.id);router.refresh()}catch(e:any){setMessage(e.message)}}}>Iniciar ruta</button>}</div>
  </div>
+ {prepConfirmation===r.id&&r.status==="Asignada"&&prepTask&&<section id={`prep-confirm-${r.id}`} aria-label={`Confirmar preparación de ${r.route_name}`} className="note" style={{marginTop:10,padding:12}}>
+  <strong>Confirmar preparación de «{r.route_name}»</strong>
+  <p>Esto habilita la siguiente etapa. No registra una salida de bodega.</p>
+  <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" disabled={preparingRoute} checked={prepReviewed} onChange={e=>setPrepReviewed(e.target.checked)}/>Revisé físicamente los materiales y las cantidades de esta ruta.</label>
+  <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><button type="button" className="secondary" disabled={preparingRoute} onClick={closePrepConfirmation}>Cancelar</button><button type="button" disabled={!prepReviewed||preparingRoute} onClick={()=>void saveRoutePreparation(r)}>{preparingRoute?"Confirmando…":"Confirmar preparación"}</button></div>
+  {prepError&&<p role="alert">{prepError}</p>}
+ </section>}
  {isOpen&&<>
  {lastDone?.route===r.id&&<div className="notice" role="status" style={{marginTop:10}}>Entrega registrada: parada {lastDone.number}, {lastDone.name}. {pending.length?`Quedan ${pending.length} por entregar en esta ruta.`:"No quedan paradas por entregar en esta ruta."} El comprobante se envía en segundo plano.</div>}
  <div style={{marginTop:8,display:"flex",gap:7,flexWrap:"wrap",alignItems:"center"}}><small>Campaña: <b>{routeCampaign(r)}</b> · Prepara: <b>{prep?.full_name||"—"}</b> · Entrega: <b>{del?.full_name||"—"}</b></small><Link className="btn" href={`/rutas/${r.id}/consolidado`} target="_blank">Ver ruta / consolidado</Link>{batches.map((batch,batchIndex)=>{const map=mapsUrl(batch);return map?<a key={batchIndex} className="btn" href={map} target="_blank" rel="noreferrer">{batches.length===1?"Abrir ruta en Google Maps":`Google Maps · Parte ${batchIndex+1}/${batches.length}`}</a>:null})}{canAdjust&&["Asignada","Preparada"].includes(r.status)&&<button onClick={()=>{setEditing(editing===r.id?"":r.id);setDraft(links);setReason("")}}>Adaptar orden</button>}</div>
