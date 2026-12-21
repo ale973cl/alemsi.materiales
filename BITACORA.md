@@ -1,6 +1,7 @@
 # Bitácora — ALEMSI Materiales
 
 - Revisión Claude Code: se alinea el acceso a Recepción con OC por rol, se aclara Bodega, y se distingue un fallo de carga de una OC inexistente. Sin cambios de permisos, datos o migraciones.
+- Segunda pasada Claude Code: el PDF y ZIP de guías firmadas muestran sólo lo entregado, incluso cero; la guía sin firma conserva lo planificado.
 ## 2026-12-20 · Recepción automática y manual
 - Acceso directo con ID de OC; bloqueo de campos conciliados en lectura automática y referencia opcional sin OC en el documento de recepción. Sin modificar stock, roles ni migraciones.
 

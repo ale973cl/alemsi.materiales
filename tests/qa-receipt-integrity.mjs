@@ -466,3 +466,15 @@ test('Compras y Recepción ofrecen registro con OC sólo a los perfiles admitido
  const action=await readFile(new URL('../src/app/receipt-actions.ts',import.meta.url),'utf8');
  assert.ok(action.indexOf('if(profile.role==="Bodega"){')<action.indexOf('supabase.rpc("reconcile_receipt_v2"'));
 });
+
+test('La guía firmada y su exportación nunca reemplazan un cero por cantidad pedida',async()=>{
+ const {dispatchGuideQuantity}=await import('../src/lib/dispatch-guide-quantity.ts');
+ assert.equal(dispatchGuideQuantity({required_qty:7,delivered_qty:0},true),0);
+ assert.equal(dispatchGuideQuantity({required_qty:7,delivered_qty:null},true),0);
+ assert.equal(dispatchGuideQuantity({required_qty:7,delivered_qty:'3'},true),3);
+ assert.equal(dispatchGuideQuantity({required_qty:7,delivered_qty:0},false),7);
+ const route=await readFile(new URL('../src/app/api/reports/deliveries-zip/route.ts',import.meta.url),'utf8');
+ const screen=await readFile(new URL('../src/app/despachos/[id]/guia/page.tsx',import.meta.url),'utf8');
+ assert.match(route,/quantity:dispatchGuideQuantity\(l,true\)/);
+ assert.match(screen,/dispatchGuideQuantity\(l,Boolean\(d.delivered_at\)\)/);
+});
