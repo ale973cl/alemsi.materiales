@@ -2,7 +2,7 @@
 import {OperationalBack} from "@/components/OperationalBack";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
-import {useEffect,useMemo,useState,useTransition} from "react";
+import {useEffect,useMemo,useRef,useState,useTransition} from "react";
 import {createDispatchV1,decideManualDispatchBudget,listManualDispatchBudget,transitionDispatchV1} from "@/app/actions";
 import {deliveryGuideAvailable} from "@/lib/campaign-dispatch-balance";
 import {createCampaignDispatch,createComplementaryDispatch,regularizeDispatchPending} from "@/app/dispatch-actions";
@@ -12,7 +12,7 @@ import type {ClientInstallationGroup} from "./ClientInstallationsModule";
 import DeliveryRegistrationModal from "./DeliveryRegistrationModal";
 import PreparationBeforeGuideModal from "./PreparationBeforeGuideModal";
 import DeliveryRoutesModule from "./DeliveryRoutesModule";
-import {printPreparationConsolidated} from "@/lib/print-batch-consolidated";
+import {buildPreparationConsolidated} from "@/lib/print-batch-consolidated";
 import {allocateWholeSites,classifySite,preparationViolation} from "@/lib/complete-delivery-rule";
 import {formatInternalGuideNumber} from "@/lib/guide-number";
 import {matchesDispatchContext,campaignIdForDispatch,normalizeDispatchText,type DispatchTag,type DispatchContextRecord} from "@/lib/dispatch-search";
@@ -155,6 +155,8 @@ export default function DispatchDeliveryModule({dispatches,campaigns,clients,mat
 }
 
 function BatchPreparationWorkspace({suggestions,busy,close,confirm}:{suggestions:Suggestion[];busy:boolean;close:()=>void;confirm:(lines:Record<string,{material_id:string;quantity:number}[]>,differenceNote:string,shortfall:Record<string,string>)=>void}){
+ const [printPreview,setPrintPreview]=useState<string|null>(null),[printReady,setPrintReady]=useState(false);
+ const printFrame=useRef<HTMLIFrameElement>(null);
  const availability=useMemo(()=>{const map=new Map<string,number>();for(const s of suggestions)for(const l of s.lines)map.set(l.material_id,Math.max(map.get(l.material_id)||0,l.available));return map},[suggestions]);
  const [checked,setChecked]=useState<Record<string,boolean>>({}),[editing,setEditing]=useState(""),[adjustments,setAdjustments]=useState<Record<string,number>>({}),[reasons,setReasons]=useState<Record<string,string>>({});
  // Regla de cliente: la propuesta deja cada instalación entera o pendiente entera; un parcial vale con motivo.
@@ -190,7 +192,11 @@ function BatchPreparationWorkspace({suggestions,busy,close,confirm}:{suggestions
   <header className="batchPrepHeader"><div><h2>Preparación de tanda</h2><small>{distinctClients} clientes · {distinctCampaigns} campañas · {suggestions.length} instalaciones</small></div><OperationalBack depth={2}><button type="button" className="batchSecondary" disabled={busy} onClick={close}>← Volver</button></OperationalBack></header>
   <div className="batchPrepSummary"><div><small>Confirmadas</small><b>{confirmed}/{suggestions.length}</b></div><div><small>Productos para cargar</small><b>{preparedCatalog.length}</b></div><div><small>Unidades preparadas</small><b>{total}</b></div></div>
   <div className="batchPrepProgress" role="progressbar" aria-label="Instalaciones confirmadas" aria-valuemin={0} aria-valuemax={Math.max(1,suggestions.length)} aria-valuenow={confirmed}><span style={{width:(suggestions.length?confirmed/suggestions.length*100:0)+"%"}}/></div>
-  <div className="batchPrepToolbar"><div className="batchPrepTabs" role="group" aria-label="Vista de preparación"><button type="button" className="batchSecondary" aria-pressed={view==="sites"} onClick={()=>setView("sites")}>Instalaciones ({suggestions.length})</button><button type="button" className="batchSecondary" aria-pressed={view==="materials"} onClick={()=>setView("materials")}>Consolidado ({preparedCatalog.length})</button></div><button type="button" className="batchSecondary" disabled={busy||!total} onClick={()=>{if(!printPreparationConsolidated(suggestions,prepared))alert("Habilita las ventanas emergentes para imprimir.");}}>Imprimir consolidado para bodega</button></div>
+  <div className="batchPrepToolbar"><div className="batchPrepTabs" role="group" aria-label="Vista de preparación"><button type="button" className="batchSecondary" aria-pressed={view==="sites"} onClick={()=>setView("sites")}>Instalaciones ({suggestions.length})</button><button type="button" className="batchSecondary" aria-pressed={view==="materials"} onClick={()=>setView("materials")}>Consolidado ({preparedCatalog.length})</button></div><button type="button" className="batchSecondary" disabled={busy||!total||!!printPreview} onClick={()=>{const report=buildPreparationConsolidated(suggestions,prepared);if(report){setPrintReady(false);setPrintPreview(report);}}}>Imprimir consolidado para bodega</button></div>
+  {printPreview&&<section aria-label="Vista previa del consolidado" className="batchPrintPreview">
+   <div className="batchPrepToolbar"><strong>Vista previa del consolidado</strong><div><button type="button" className="batchSecondary" onClick={()=>setPrintPreview(null)}>Cerrar vista previa</button>{" "}<button type="button" disabled={!printReady} onClick={()=>printFrame.current?.contentWindow?.print()}>{printReady?"Imprimir / guardar PDF":"Cargando vista previa…"}</button></div></div>
+   <iframe ref={printFrame} onLoad={()=>setPrintReady(true)} title="Consolidado de preparación para bodega" sandbox="allow-same-origin allow-modals" srcDoc={printPreview}/>
+  </section>}
   {view==="sites"?<>
    <div className="batchPrepToolbar"><label className="batchSearch"><span>Buscar instalación, cliente o campaña</span><input value={query} onChange={e=>{setQuery(e.target.value);setSitePage(0)}} placeholder="Buscar instalación, cliente o campaña"/></label><button type="button" className="batchSecondary" disabled={busy||!total||overStock||allChecked} onClick={()=>{if(blockedSites.length){alert(siteProblem(blockedSites[0]));return;}setChecked(Object.fromEntries(suggestions.map(s=>[s.survey_id,true])));setEditing("");}}>Confirmar preparación de toda la tanda</button></div>
    <div className="batchSiteList">{matching.slice(sp*pageSize,(sp+1)*pageSize).map(s=>{

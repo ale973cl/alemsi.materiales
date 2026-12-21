@@ -254,3 +254,17 @@ textarea{min-height:88px}
 .simpleApp .workspace>.panel,.simpleApp .workspace>.mastersHub{max-width:100%}
 @media(max-width:950px){.simpleBody{grid-template-columns:1fr}.simpleSidebar{display:flex;gap:6px;overflow-x:auto;padding:10px;background:#0b2740}.simpleSidebar .productTitle{display:none}.simpleSidebar .nav{white-space:nowrap;flex-shrink:0;width:auto;margin:0;padding:11px}.simpleWorkspace{padding:18px}.simpleHomeGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.simpleTop{height:64px}.simpleTopRight>span{display:none}.simplePageHead h1{font-size:23px}.simpleHomeGrid{grid-template-columns:1fr}.simpleHomeTile{min-height:88px;gap:8px;padding:14px}.simpleTileArrow{position:absolute;right:14px}.simpleHomeTile{position:relative}.simpleSubnav button{flex:1}.simpleWorkspace{padding:14px}}
+
+/* Compact contract editor: one label/control pair per action. */
+.contractEditActions{display:grid;gap:12px;max-width:720px;margin:12px 0}
+.actionFeedbackForm{min-width:0;display:grid;gap:4px}
+.actionFeedbackForm fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 9rem;gap:10px;align-items:start}
+.actionFeedbackFields,.actionFeedbackFields label{min-width:0;display:grid;gap:4px}
+.actionFeedbackFields label{font-size:.93rem}
+.actionFeedbackFields input:not([type=hidden]),.actionFeedbackForm button{width:100%;min-height:42px;box-sizing:border-box}
+.actionFeedbackForm button{margin-top:1.45rem;white-space:normal}
+.actionFeedbackFields small,.actionFeedbackMessage{font-size:.85rem}
+.actionFeedbackMessage:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:520px){.actionFeedbackForm fieldset{grid-template-columns:1fr}.actionFeedbackForm button{margin-top:0;justify-self:start;width:auto}}
+
+.sharedActionEditor fieldset{margin:0;padding:0;border:0;min-width:0}

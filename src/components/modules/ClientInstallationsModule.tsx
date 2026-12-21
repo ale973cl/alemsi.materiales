@@ -1,4 +1,5 @@
 "use client";
+import ActionFeedbackForm from "@/components/ActionFeedbackForm";
 import {OperationalBack} from "@/components/OperationalBack";
 import DispatchContextSearch from "./DispatchContextSearch";
 import {installationSearchContext,materialSearchContext,matchesDispatchContext,type DispatchTag} from "@/lib/dispatch-search";
@@ -159,7 +160,16 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
   const contract=clients.flatMap(client=>client.contracts||[]).find(item=>item.id===editingContract);
   if(contract)return <section className="panel clientCore materialProfilePage">
    <div className="materialProfilePageHead"><div><p className="eyebrow">CLIENTES · CONTRATOS</p><h2>Editar contrato</h2><p>{contract.name}</p></div><OperationalBack depth={3}><button type="button" className="backButton" onClick={()=>setEditingContract(null)}>← Volver al contrato</button></OperationalBack></div>
-   <div className="adminForm"><form action={renameContract} className="inlineAdminForm"><input type="hidden" name="contract_id" value={contract.id}/><input name="name" required defaultValue={contract.name}/><button>Guardar nombre</button></form><form action={updateContractBudget} className="inlineAdminForm"><input type="hidden" name="contract_id" value={contract.id}/><label style={{display:"grid",gap:4}}>Flujo económico mensual autorizado<input name="net_budget" type="number" min="0" step="1" required defaultValue={Number(contract.net_budget||0)}/></label><button>Guardar monto</button></form><small>CLP neto mensual · independiente de los máximos.</small></div>
+   <div className="contractEditActions">
+    <ActionFeedbackForm action={renameContract} submitLabel="Guardar nombre" successMessage="Nombre del contrato guardado." errorMessage="No se pudo confirmar el cambio de nombre. Verifica el valor antes de repetir.">
+     <input type="hidden" name="contract_id" value={contract.id}/>
+     <label>Nombre del contrato<input name="name" required defaultValue={contract.name}/></label>
+    </ActionFeedbackForm>
+    <ActionFeedbackForm action={updateContractBudget} submitLabel="Guardar monto" successMessage={data=>`Presupuesto guardado: ${money(Number(data.get("net_budget")))} netos al mes.`} errorMessage="No se pudo confirmar el presupuesto. Verifica el monto antes de repetir.">
+     <input type="hidden" name="contract_id" value={contract.id}/>
+     <label>Flujo económico mensual autorizado<input name="net_budget" type="number" min="0" step="1" required defaultValue={contract.net_budget??""} aria-describedby="edit-contract-budget-note"/><small id="edit-contract-budget-note">CLP neto mensual. No cambia los máximos por instalación.</small></label>
+    </ActionFeedbackForm>
+   </div>
   </section>;
  }
  if(newInstallation&&!profileTarget){
