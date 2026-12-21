@@ -1,5 +1,25 @@
 # Decisiones — ALEMSI Materiales
 
+## 2026-12-21 · Entrega parcial: motivo y destino del sobrante
+- Cada diferencia de entrega registra cuánto se recibió, cuánto faltó, el motivo y su resolución. La guía firmada conserva lo recibido; cerrar la ruta no convierte una entrega parcial en completa.
+- Exceso de material en la instalación: el cliente no necesita la diferencia. El saldo se cancela para ese destino, sin compra ni segunda guía. El destino físico se registra aparte.
+- Reasignación en la misma ruta: se usa un sobrante comprobado en la camioneta para otra parada. Vincular guía de origen, destino, material, cantidad y motivo. Respetar la cantidad autorizada y pendiente del destino. Solo computar como entregado cuando el destino recibe; no simular retorno ni descontar stock nuevamente. Si se resolvió toda la diferencia, se cierran las guías con lo entregado realmente.
+- Sobrante no reasignado: queda por regularizar hasta confirmar el retorno físico a bodega. Si vuelve dañado, declarar merma en bodega con motivo escrito; no sumar al stock disponible.
+- Material no encontrado: «Diferencia de carga · pendiente de verificar». Si no se vuelve a esa instalación, la constancia del cliente sigue mostrando entrega parcial y el motivo «No estaba todo el material previsto en la camioneta». No imputar pérdida sin validar conteo, carga y bodega; no registrar retorno ficticio. La necesidad no desaparece.
+- Implementación pendiente: no alterar retroactivamente guías firmadas, inventario o datos de entregas de esta prueba.
+
+## 2026-12-21 · Reserva de stock al preparar una guía
+- Seleccionar una campaña o registrar una necesidad no reserva inventario, aunque la pantalla muestre suficiencia de stock libre.
+- Una guía en «En preparación» debe tener reservadas de inmediato solo las cantidades que incluye. No se pueden ofrecer como stock libre a otras campañas o guías.
+- Al registrar salida de bodega, se descuenta el inventario físico una sola vez. Si se anula antes de salir, se libera la reserva sin descontar físico.
+- En una salida parcial, lo que no figura en la guía queda como saldo pendiente; una entrega confirmada no cubre cantidades que nunca se despacharon. No forzar entregas para liberar saldos.
+
+## 2026-12-21 · Toma física por familias
+- Asignar no congela stock. Al iniciar se fija una referencia operativa; la hoja permite anotar movimientos y declarar el saldo final. Al aprobar se agrega solo la diferencia; no se reescribe el Kardex. Cero escrito equivale a contado, no a vacío.
+
+## 2026-12-20 · Recepción automática y manual
+- Desde una OC se precargan proveedor y líneas sin volver a pedir justificación. La lectura Gemini deja inmutables los datos conciliados y el original; el ingreso manual pide completar únicamente los campos necesarios. Sin OC, la referencia libre es opcional y no reemplaza el motivo.
+
 ## 2026-12-16 · Cliente completo en preparación, ruta y entrega
 - Decisión de Alejandro (llamada, 22:31–22:34): «si yo pido 100 y voy a entregar 100, se preparan 100… si la camioneta cae en 70, se preparan 70 y quedan 30 pendientes». Es la regla de asignación aprobada que pedía la nota del 2026-12-08.
 - 1) Se prepara completo lo que pide cada cliente de la campaña, nunca repartido. 2) Si no alcanza, se cargan clientes completos y el resto queda pendiente entero. 3) La ruta no se confirma hasta que todos sus clientes estén completos. 4) Parcial solo por un elemento puntual que no apareció, con el faltante registrado.

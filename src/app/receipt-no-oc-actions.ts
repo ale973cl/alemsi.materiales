@@ -30,6 +30,9 @@ export async function registerReceiptWithoutOrder(formData:FormData){
  const paymentDue=String(formData.get("payment_due")||"");
  const paymentData=validateReceiptPayment(date,paymentCondition,paymentDays,paymentDue);
  const notes=String(formData.get("observation")||"").trim();
+ const orderReference=String(formData.get("purchase_order_reference")||"").trim();
+ if(orderReference.length>100)throw new Error("La referencia de OC no puede superar 100 caracteres.");
+ if(String(formData.get("purchase_order_id")||"").trim())throw new Error("La orden vinculada debe recibirse por el flujo con OC.");
  let lines:MaterialLine[];
  try{lines=JSON.parse(String(formData.get("lines")||"[]"));}catch{throw new Error("Productos recibidos inválidos");}
  validateReceiptDraft({documentType,folio,date,net,vat,total,lines,withOrder:false,reason,shipping,freight});
@@ -62,7 +65,7 @@ export async function registerReceiptWithoutOrder(formData:FormData){
  if(!invoiceRut||cleanRut(invoiceRut)!==cleanRut(supplier.rut||""))throw new Error("RUT del emisor de factura distinto del proveedor seleccionado.");
  const billingRecipientRut=await verifyReceiptBuyer(supabase,documentType,formData.get("billing_recipient_rut"));
  // Una sola transacción: registra, asigna el código de movimiento y carga el stock a nombre de quien recibe.
- const {data:result,error}=await supabase.rpc("receive_without_order_v1",{p_document:{billing_recipient_rut:billingRecipientRut,supplier_id:supplierId,supplier_rut:invoiceRut,document_type:documentType,document_folio:folio,document_date:date,document_net:net,vat_amount:vat,document_total:total,no_oc_reason:reason,shipping_condition:shipping,freight_net:shipping==="Por pagar"?freight:0,observation:notes,...paymentData},p_lines:lines});
+ const {data:result,error}=await supabase.rpc("receive_without_order_v1",{p_document:{billing_recipient_rut:billingRecipientRut,supplier_id:supplierId,supplier_rut:invoiceRut,document_type:documentType,document_folio:folio,document_date:date,document_net:net,vat_amount:vat,document_total:total,no_oc_reason:reason,shipping_condition:shipping,freight_net:shipping==="Por pagar"?freight:0,observation:notes,...(orderReference?{purchase_order_reference:orderReference}:{}),...paymentData},p_lines:lines});
  if(error&&/receive_without_order_v1|schema cache|does not exist/i.test(error.message||""))throw new Error("No se pudo recibir sin OC: falta aplicar en la base la migración 20261216120000 (código de movimiento).");
  if(error||!result?.id)throw new Error(error?.message||"No se pudo confirmar compra sin OC ni ingresar inventario.");
  revalidatePath("/");return{ok:true as const,id:String(result.id),inventory_updated:true,status:String(result.status||"Confirmada sin OC"),movementCode:String(result.movementCode||""),alreadyPosted:result.alreadyPosted===true};

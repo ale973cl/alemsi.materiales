@@ -1,4 +1,5 @@
 "use client";
+import ActionFeedbackForm from "@/components/ActionFeedbackForm";
 import {OperationalBack} from "@/components/OperationalBack";
 import DispatchContextSearch from "./DispatchContextSearch";
 import {installationSearchContext,materialSearchContext,matchesDispatchContext,type DispatchTag} from "@/lib/dispatch-search";
@@ -19,13 +20,34 @@ export type ClientInstallationGroup={id:string;legal_name:string;rut?:string|nul
 type Assignment={campaign_quantity_span_months?:number|null;id?:string;material_id:string;installation_id?:string|null;authorized:boolean;authorized_qty:number;source_quantity?:number|null;source_reference?:string|null;notes?:string|null;manually_overridden?:boolean};
 type ProfileMaterial={id:string;family?:string|null;name:string;presentation?:string|null;unit?:string|null;supplier_code?:string|null;current_net_price?:number|null};
 type HistorySummary={count:number;total_qty:number;average_qty:number;max_qty:number;total_net:number;periods:any[]};
-type ProfileRow={assigned:boolean;authorized_qty:number;historical_reference_qty:number|null;period_type:string;original_period_type?:string;notes:string;source:"general"|"exception"|"none";manual:boolean;original_qty:number;original_historical_reference_qty:number|null;original_assigned:boolean;original_notes:string};
+type ProfileRow={assigned:boolean;authorized_qty:number;authorized_input?:string;historical_input?:string;historical_reference_qty:number|null;period_type:string;original_period_type?:string;notes:string;source:"general"|"exception"|"none";manual:boolean;original_qty:number;original_historical_reference_qty:number|null;original_assigned:boolean;original_notes:string};
 type ProfileTarget={client:string;contract:Contract;installation:Installation|null;mode:"contract"|"exception"};
 const periodLabels:Record<number,string>={1:"Mensual",2:"Bimensual",3:"Trimestral",4:"Cuatrimestral",6:"Semestral"};
 const clean=(v:unknown)=>String(v??"").trim();
 const normalized=(v:unknown)=>clean(v).toLocaleLowerCase("es-CL");
 const money=(value:number|null|undefined)=>new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(Number(value||0));
 const number=(value:number|null|undefined)=>new Intl.NumberFormat("es-CL",{maximumFractionDigits:2}).format(Number(value||0));
+function monthlyMaterialNet(qty:number, months:number, price:number|null|undefined):number|null{
+ if(!Number.isFinite(qty)||qty<0)return null;
+ if(qty===0)return 0;
+ if(!Number.isFinite(months)||months<=0||price==null||!Number.isFinite(Number(price))||Number(price)<0)return null;
+ return qty*Number(price)/months;
+}
+function matrixMonthlyNet(materials:ProfileMaterial[], quantities:Record<string,Record<string,string>>, periods:Record<string,Record<string,string>>, includeSite:(id:string)=>boolean):number|null{
+ let sum=0;
+ for(const m of materials)for(const [id,raw] of Object.entries(quantities[m.id]||{})){
+  if(!includeSite(id))continue;
+  const line=monthlyMaterialNet(Number(raw||0),Number(periods[m.id]?.[id]),m.current_net_price);
+  if(line===null)return null;
+  sum+=line;
+ }
+ return sum;
+}
+function projectedMonthlyBudget(site:number|null,others:number|null,budget:number|null|undefined){
+ const total=site===null||others===null?null:site+others;
+ const remaining=total===null||budget==null||!Number.isFinite(Number(budget))?null:Number(budget)-total;
+ return{total,remaining};
+}
 const sameIds=(a:string[]|undefined,b:string[]|undefined)=>[...(a||[])].sort().join("|")===[...(b||[])].sort().join("|");
 
 export default function ClientInstallationsModule({clients,forceExpanded=false,role="",planningOnly=false}:{clients:ClientInstallationGroup[];forceExpanded?:boolean;role?:string;planningOnly?:boolean}){
@@ -33,6 +55,7 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
  const [deliveryHistoryContractId,setDeliveryHistoryContractId]=useState<string|null>(null);
  const [profileTarget,setProfileTarget]=useState<ProfileTarget|null>(null),[profileMaterials,setProfileMaterials]=useState<ProfileMaterial[]>([]),[catalogMaterials,setCatalogMaterials]=useState<ProfileMaterial[]>([]),[profileRows,setProfileRows]=useState<Record<string,ProfileRow>>({}),[history,setHistory]=useState<Record<string,HistorySummary>>({}),[historyMaterialId,setHistoryMaterialId]=useState<string|null>(null),[canEditHistory,setCanEditHistory]=useState(false),[profileSearch,setProfileSearch]=useState(""),[profileLoading,setProfileLoading]=useState(false),[profileMessage,setProfileMessage]=useState(""),[addMode,setAddMode]=useState(false),[removeMode,setRemoveMode]=useState(false);
  const [installationNavigating,setInstallationNavigating]=useState(false);
+ const [otherSitesMonthly,setOtherSitesMonthly]=useState<number|null>(null);
  const [matrixSiteId,setMatrixSiteId]=useState(""),[matrixPage,setMatrixPage]=useState(0),[sitePicker,setSitePicker]=useState(false);
  const [matrixGeneral,setMatrixGeneral]=useState<string[]>([]),[matrixGeneralOriginal,setMatrixGeneralOriginal]=useState<string[]>([]),[focusRequest,setFocusRequest]=useState(0);
  const saveLock=useRef(false),quantityScope=useRef<HTMLElement>(null),focusPending=useRef(false);
@@ -51,13 +74,20 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
  const assignedMaterialIds=useMemo(()=>new Set(matrixMode?matrixGeneral:profileMaterials.map(m=>m.id)),[matrixMode,matrixGeneral,profileMaterials]);
  const [catalogPage,setCatalogPage]=useState(0);
  const catalogPages=Math.max(1,Math.ceil(candidateMaterials.length/8)),activeCatalogPage=Math.min(catalogPage,catalogPages-1);
+ const [showProfileValidation,setShowProfileValidation]=useState(false);
+ const missingMax=(r:ProfileRow|undefined)=>Boolean(r?.assigned&&((!r.original_assigned&&r.authorized_input===undefined)||r.authorized_input===""||!Number.isFinite(r.authorized_qty)||r.authorized_qty<0));
+ const missingPeriod=(r:ProfileRow|undefined)=>Boolean(r?.assigned&&r.authorized_qty>0&&!r.period_type);
+ const revealProfileField=(id:string,field:"max"|"period",message:string)=>{
+  setShowProfileValidation(true);setAddMode(false);setProfileSearch("");setMaterialTags([]);setProfileMessage(message);
+  window.requestAnimationFrame(()=>document.getElementById(`profile-${field}-${id}`)?.focus());
+ };
  const dirtyCount=useMemo(()=>Object.values(profileRows).filter(r=>r&&(r.assigned!==r.original_assigned||r.authorized_qty!==r.original_qty||r.historical_reference_qty!==r.original_historical_reference_qty||r.notes!==r.original_notes||r.period_type!==(r.original_period_type||""))).length,[profileRows]);
 
  function hydrateProfile(data:any,target:ProfileTarget){
   const materials=(data.materials||[]) as ProfileMaterial[];
   setProfileTarget(target);setProfileMaterials(materials);setCatalogMaterials((data.catalogMaterials||data.materials||[]) as ProfileMaterial[]);setHistory((data.historyByMaterial||{}) as Record<string,HistorySummary>);setCanEditHistory(Boolean(data.canEditHistoricalReference));
   const assignments=(data.assignments||[]) as Assignment[],general=new Map(assignments.filter(x=>!x.installation_id).map(x=>[x.material_id,x])),specific=new Map(assignments.filter(x=>target.installation&&x.installation_id===target.installation.id).map(x=>[x.material_id,x])),next:Record<string,ProfileRow>={};
-  for(const m of materials){const s=target.installation?specific.get(m.id):undefined,g=general.get(m.id),a=s||g,h=(data.historyByMaterial||{})[m.id],initial=Number(a?.authorized_qty??0),assigned=Boolean(a?.authorized),notes=String(a?.notes||""),historicalReference=Number(a?.source_quantity??h?.max_qty??0);next[m.id]={assigned,authorized_qty:initial,historical_reference_qty:historicalReference,period_type:periodLabels[Number(a?.campaign_quantity_span_months)]||(initial>0?"Mensual":""),original_period_type:periodLabels[Number(a?.campaign_quantity_span_months)]||(initial>0?"Mensual":""),notes,source:s?"exception":g?"general":"none",manual:Boolean(a?.manually_overridden),original_qty:initial,original_historical_reference_qty:historicalReference,original_assigned:assigned,original_notes:notes};}
+  for(const m of materials){const s=target.installation?specific.get(m.id):undefined,g=general.get(m.id),a=s||g,h=(data.historyByMaterial||{})[m.id],initial=Number(a?.authorized_qty??0),assigned=Boolean(a?.authorized),notes=String(a?.notes||""),historicalReference=a?.source_quantity!=null||h?.max_qty!=null?Number(a?.source_quantity??h?.max_qty):null;next[m.id]={assigned,authorized_qty:initial,historical_reference_qty:historicalReference,period_type:periodLabels[Number(a?.campaign_quantity_span_months)]||(initial>0?"Mensual":""),original_period_type:periodLabels[Number(a?.campaign_quantity_span_months)]||(initial>0?"Mensual":""),notes,source:s?"exception":g?"general":"none",manual:Boolean(a?.manually_overridden),original_qty:initial,original_historical_reference_qty:historicalReference,original_assigned:assigned,original_notes:notes};}
   setProfileRows(next);setMatrixQuantities({});setMatrixOriginal({});setMatrixInstallationSearch("");setSiteTags([]);setAddMode(false);setRemoveMode(false);setProfileSearch("");setMaterialTags([]);
  }
  function hydrateMatrix(data:any,target:ProfileTarget){
@@ -66,6 +96,7 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
   setProfileTarget(target);setProfileMaterials(materials);setCatalogMaterials((data.catalogMaterials||[]) as ProfileMaterial[]);setProfileRows({});setHistory({});setCanEditHistory(false);setMatrixSiteId((data.installations||[])[0]?.id||"");setMatrixGeneral(data.generalMaterialIds||[]);setMatrixGeneralOriginal(data.generalMaterialIds||[]);setMatrixPage(0);setMatrixQuantities(quantities);setMatrixOriginal(quantities);setMatrixPeriods(data.periodsByMaterial||{});setMatrixPeriodsOriginal(data.periodsByMaterial||{});setPeriodsAvailable(Boolean(data.periodsAvailable));setMatrixInstallationSearch("");setSiteTags([]);setAddMode(false);setRemoveMode(false);setProfileSearch("");setMaterialTags([]);
  }
  function beginProfile(target:ProfileTarget){
+  setShowProfileValidation(false);setOtherSitesMonthly(null);
   setMasterView("clients");setShowNewClient(false);setNewInstallation(null);setEditingContract(null);setEditingInstallation(null);setProfileTarget(target);setProfileMaterials([]);setCatalogMaterials([]);setProfileRows({});setHistory({});setMatrixQuantities({});setMatrixOriginal({});setMatrixInstallationSearch("");setSiteTags([]);setProfileSearch("");setMaterialTags([]);setAddMode(false);setRemoveMode(false);setProfileMessage("");setProfileLoading(true);setMatrixNeedsReload(false);setSitePicker(false);setMatrixGeneral([]);setMatrixGeneralOriginal([]);
  }
  async function openContractProfile(client:string,contract:Contract){
@@ -73,16 +104,20 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
   try{const data=await loadContractMaterialMatrix(contract.id);hydrateMatrix(data,{...target,contract:{...target.contract,installations:data.installations||[]}});}
   catch(e:any){setProfileMessage(e?.message||"No fue posible cargar la configuración");}finally{setProfileLoading(false)}
  }
- async function openProfile(client:string,contract:Contract,installation:Installation){const target:ProfileTarget={client,contract,installation,mode:"exception"};beginProfile(target);try{const data=await loadMaterialProfile(contract.id,installation.id);hydrateProfile(data,target);}catch(e:any){setProfileMessage(e?.message||"No fue posible cargar la configuración");}finally{setProfileLoading(false)}}
+ async function openProfile(client:string,contract:Contract,installation:Installation){const target:ProfileTarget={client,contract,installation,mode:"exception"};beginProfile(target);try{
+  const [data,matrix]=await Promise.all([loadMaterialProfile(contract.id,installation.id),loadContractMaterialMatrix(contract.id).catch(()=>null)]);
+  hydrateProfile(data,target);
+  if(matrix)setOtherSitesMonthly(matrixMonthlyNet(matrix.materials,matrix.quantitiesByMaterial,matrix.periodsByMaterial,id=>id!==installation.id));
+ }catch(e:any){setProfileMessage(e?.message||"No fue posible cargar la configuración");}finally{setProfileLoading(false)}}
  async function reloadProfile(){if(!profileTarget)return;if(profileTarget.installation)await openProfile(profileTarget.client,profileTarget.contract,profileTarget.installation);else await openContractProfile(profileTarget.client,profileTarget.contract)}
  async function saveEditedInstallation(formData:FormData){await saveInstallationDetails(formData);setEditingInstallation(null)}
  const patch=(id:string,values:Partial<ProfileRow>)=>setProfileRows(c=>({...c,[id]:{...c[id],...values}}));
- const setDirectMax=(id:string,value:number)=>setProfileRows(c=>({...c,[id]:{...c[id],authorized_qty:value,assigned:value>0?true:c[id].assigned}}));
+ const setDirectMax=(id:string,value:string)=>setProfileRows(c=>({...c,[id]:{...c[id],authorized_input:value,authorized_qty:value===""?c[id].original_qty:Number(value),assigned:value!==""&&Number(value)>0?true:c[id].assigned}}));
  function addMaterial(m:ProfileMaterial){
   if(profileLoading||matrixSaving!==null||matrixNeedsReload||assignedMaterialIds.has(m.id))return;
   setProfileMaterials(c=>c.some(x=>x.id===m.id)?c:[...c,m]);
   if(profileTarget&&!profileTarget.installation){setMatrixGeneral(c=>c.includes(m.id)?c:[...c,m.id]);setMatrixQuantities(c=>c[m.id]?c:({...c,[m.id]:{}}));setMatrixOriginal(c=>c[m.id]?c:({...c,[m.id]:{}}));setProfileMessage(`${m.name} · material general sin máximo asignado.`);}
-  else{setProfileRows(c=>({...c,[m.id]:{assigned:true,authorized_qty:0,historical_reference_qty:0,period_type:"",notes:"",source:profileTarget?.installation?"exception":"general",manual:true,original_qty:0,original_historical_reference_qty:0,original_assigned:false,original_notes:""}}));setProfileMessage(`${m.name} agregado. Define cantidad y guarda los cambios.`);}
+  else{setProfileRows(c=>({...c,[m.id]:{assigned:true,authorized_qty:0,historical_reference_qty:null,period_type:"",notes:"",source:profileTarget?.installation?"exception":"general",manual:true,original_qty:0,original_historical_reference_qty:null,original_assigned:false,original_notes:""}}));setProfileMessage(`${m.name} agregado. Define cantidad y guarda los cambios.`);}
   // Preserve the search and open catalog for consecutive selections.
  }
  const [matrixNeedsReload,setMatrixNeedsReload]=useState(false);
@@ -114,7 +149,10 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
  async function saveAll(reload=true):Promise<boolean>{
   if(!profileTarget||saveLock.current)return false;
   const changed=profileMaterials.filter(m=>{const r=profileRows[m.id];return r&&(r.assigned!==r.original_assigned||r.authorized_qty!==r.original_qty||r.historical_reference_qty!==r.original_historical_reference_qty||r.notes!==r.original_notes||r.period_type!==(r.original_period_type||""));});
-  if(changed.some(m=>{const r=profileRows[m.id];return r.assigned&&r.authorized_qty>0&&!r.period_type;})){setProfileMessage("Confirma la vigencia de cada máximo en Historial y configuración.");return false;}
+  const incompleteMax=profileMaterials.find(m=>missingMax(profileRows[m.id]));
+  if(incompleteMax){revealProfileField(incompleteMax.id,"max",`${incompleteMax.name}: ingresa el máximo autorizado.`);return false;}
+  const incompletePeriod=changed.find(m=>missingPeriod(profileRows[m.id]));
+  if(incompletePeriod){revealProfileField(incompletePeriod.id,"period",`${incompletePeriod.name}: elige la vigencia del máximo.`);return false;}
   if(!changed.length){setProfileMessage("Sin cambios pendientes: configuración conservada.");return true;}
   const adjustment=changed.some(m=>{const r=profileRows[m.id];return (r.original_qty>0&&r.authorized_qty!==r.original_qty)||r.historical_reference_qty!==r.original_historical_reference_qty||(!r.assigned&&r.original_assigned)});
   const reason=adjustment?window.prompt("Motivo del ajuste de configuración vigente:")?.trim():"Configuración inicial de máximos por instalación";
@@ -159,7 +197,16 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
   const contract=clients.flatMap(client=>client.contracts||[]).find(item=>item.id===editingContract);
   if(contract)return <section className="panel clientCore materialProfilePage">
    <div className="materialProfilePageHead"><div><p className="eyebrow">CLIENTES · CONTRATOS</p><h2>Editar contrato</h2><p>{contract.name}</p></div><OperationalBack depth={3}><button type="button" className="backButton" onClick={()=>setEditingContract(null)}>← Volver al contrato</button></OperationalBack></div>
-   <div className="adminForm"><form action={renameContract} className="inlineAdminForm"><input type="hidden" name="contract_id" value={contract.id}/><input name="name" required defaultValue={contract.name}/><button>Guardar nombre</button></form><form action={updateContractBudget} className="inlineAdminForm"><input type="hidden" name="contract_id" value={contract.id}/><label style={{display:"grid",gap:4}}>Flujo económico mensual autorizado<input name="net_budget" type="number" min="0" step="1" required defaultValue={Number(contract.net_budget||0)}/></label><button>Guardar monto</button></form><small>CLP neto mensual · independiente de los máximos.</small></div>
+   <div className="contractEditActions">
+    <ActionFeedbackForm action={renameContract} submitLabel="Guardar nombre" successMessage="Nombre del contrato guardado." errorMessage="No se pudo confirmar el cambio de nombre. Verifica el valor antes de repetir.">
+     <input type="hidden" name="contract_id" value={contract.id}/>
+     <label>Nombre del contrato<input name="name" required defaultValue={contract.name}/></label>
+    </ActionFeedbackForm>
+    <ActionFeedbackForm action={updateContractBudget} submitLabel="Guardar monto" successMessage={data=>`Presupuesto guardado: ${money(Number(data.get("net_budget")))} netos al mes.`} errorMessage="No se pudo confirmar el presupuesto. Verifica el monto antes de repetir.">
+     <input type="hidden" name="contract_id" value={contract.id}/>
+     <label>Flujo económico mensual autorizado<input name="net_budget" type="number" min="0" step="1" required defaultValue={contract.net_budget??""} aria-describedby="edit-contract-budget-note"/><small id="edit-contract-budget-note">CLP neto mensual. No cambia los máximos por instalación.</small></label>
+    </ActionFeedbackForm>
+   </div>
   </section>;
  }
  if(newInstallation&&!profileTarget){
@@ -192,7 +239,18 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
   const matrixDirty=profileMaterials.some(m=>matrixChanges(m.id).length)||matrixGeneral.some(id=>!matrixGeneralOriginal.includes(id));
   async function moveMatrixSite(nextId?:string){if(profileLoading||matrixSaving!==null||matrixNeedsReload||saveLock.current)return;const ok=await saveMatrixRows(profileMaterials);if(ok&&nextId){setMatrixSiteId(nextId);setMatrixPage(0);setSitePicker(false);setSiteTags([]);setMatrixInstallationSearch("");focusFirst();}}
   function handleQuantityEnter(e:KeyboardEvent<HTMLInputElement>,index:number,matrix:boolean){if(e.key!=="Enter"||e.nativeEvent.isComposing)return;e.preventDefault();if(e.repeat||saveLock.current||profileLoading||matrixSaving!==null)return;if(!e.currentTarget.validity.valid){e.currentTarget.reportValidity();return;}const nodes=Array.from(quantityScope.current?.querySelectorAll<HTMLInputElement>("input[data-max-cell]:not(:disabled)")||[]),i=nodes.indexOf(e.currentTarget);if(i>=0&&i+1<nodes.length){nodes[i+1].focus();nodes[i+1].select();return;}if(matrix){if(nextMatrixPosition(index,siteMaterials.length,activePage,12)==="page"){setMatrixPage(activePage+1);focusFirst();return;}const next=matrixSite&&sites[sites.indexOf(matrixSite)+1];void moveMatrixSite(next?.id);}else{const sites=profileTarget?.contract.installations||[],next=profileTarget?.installation&&sites[sites.findIndex(x=>x.id===profileTarget.installation?.id)+1];if(next)void navigateInstallation(1);else void saveAll();}}
-  const valueFor=(installationId?:string)=>{let total=0;for(const m of profileMaterials){for(const [id,raw] of Object.entries(matrixQuantities[m.id]||{})){if(installationId&&id!==installationId)continue;const qty=Number(raw||0),span=Number(matrixPeriods[m.id]?.[id]);if(!Number.isFinite(qty)||qty<0)return null;if(qty>0){if(!span||m.current_net_price==null||!Number.isFinite(Number(m.current_net_price)))return null;total+=qty*Number(m.current_net_price)/span;}}}return total;};
+  const valueFor=(installationId?:string)=>matrixMonthlyNet(profileMaterials,matrixQuantities,matrixPeriods,id=>!installationId||id===installationId);
+  const editorSiteNet=(!isInstallation||profileLoading)?null:profileMaterials.reduce<number|null>((sum,m)=>{
+   const row=profileRows[m.id];
+   if(sum===null||!row?.assigned)return sum;
+   if(missingMax(row))return null;
+   const span=Number(Object.keys(periodLabels).find(key=>periodLabels[Number(key)]===row.period_type));
+   const line=monthlyMaterialNet(row.authorized_qty,span,m.current_net_price);
+   return line===null?null:sum+line;
+  },0);
+  const editorBudget=profileTarget.contract.net_budget;
+  const editorProjection=projectedMonthlyBudget(editorSiteNet,otherSitesMonthly,editorBudget);
+  const projectedBalance=editorProjection.remaining;
   const siteNet=matrixSite?valueFor(matrixSite.id):null,contractNet=valueFor();
   const sitePeriod=(id:string)=>{const keys=profileMaterials.map(m=>m.id).filter(k=>Number(matrixQuantities[k]?.[id])>0);const spans=keys.map(k=>matrixPeriods[k]?.[id]||"");return !keys.length?"Sin máximos":spans.some(v=>!v)?"Vigencia pendiente":new Set(spans).size>1?"Mixta":periodLabels[Number(spans[0])]||spans[0]+" meses";};
   const siteMaximumIds=matrixSite?profileMaterials.map(m=>m.id).filter(id=>Number(matrixQuantities[id]?.[matrixSite.id])>0):[];
@@ -207,7 +265,15 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
     <strong>Instalación {(profileTarget.contract.installations||[]).findIndex(item=>item.id===profileTarget.installation?.id)+1} de {(profileTarget.contract.installations||[]).length}</strong>
     <button type="button" disabled={installationNavigating||profileLoading||(profileTarget.contract.installations||[]).findIndex(item=>item.id===profileTarget.installation?.id)>=(profileTarget.contract.installations||[]).length-1} onClick={()=>void navigateInstallation(1)}>{installationNavigating?"Guardando…":"Guardar y siguiente →"}</button>
    </div>}
-   
+   {isInstallation&&<div role="status" aria-live="polite">
+    <div className="matrixEconomics">
+     <div><small>Proyección mensual · instalación</small><b>{editorSiteNet===null?"Por calcular":money(editorSiteNet)}</b></div>
+     <div><small>Proyección mensual · contrato</small><b>{editorProjection.total===null?"Por calcular":money(editorProjection.total)}</b></div>
+     <div><small>Saldo mensual proyectado</small><b>{editorBudget==null?"Sin presupuesto":projectedBalance===null?"Por calcular":money(projectedBalance)}</b></div>
+    </div>
+    {projectedBalance!==null&&projectedBalance<0?<p className="matrixVariance"><strong>Presupuesto excedido en {money(-projectedBalance)}</strong></p>:null}
+    {!profileLoading&&editorProjection.total===null&&<p className="note">Proyección incompleta. Revisa cantidades, vigencias y precios del Maestro.</p>}
+   </div>}
    {isMatrix?<>
     <div className="materialProfileToolbar profileToolbarStandard"><DispatchContextSearch records={(addMode?catalogMaterials:profileMaterials.filter(m=>matrixMaterialVisible(m.id,matrixSiteId,matrixGeneral,matrixQuantities))).map(materialSearchContext)} tags={materialTags} query={profileSearch} onTags={v=>{setMaterialTags(v);setMatrixPage(0);setCatalogPage(0)}} onQuery={v=>{setProfileSearch(v);setMatrixPage(0);setCatalogPage(0)}} placeholder="Código, producto o familia"/><div className="profileToolbarActions"><button type="button" className={addMode?"active":""} onClick={()=>{if(addMode){setProfileSearch("");setMaterialTags([]);setMatrixPage(0);focusFirst()}setAddMode(v=>!v);setCatalogPage(0)}} aria-pressed={addMode}>{addMode?"Terminar selección":"+ Material general"}</button></div></div>
     {addMode&&<div className="profileAddResults multiMaterialResults">{candidateMaterials.length?<><p className="materialSelectionSummary" role="status">{candidateMaterials.filter(m=>assignedMaterialIds.has(m.id)).length} de {candidateMaterials.length} agregados a la configuración</p>{candidateMaterials.slice(activeCatalogPage*8,(activeCatalogPage+1)*8).map(m=>{const added=assignedMaterialIds.has(m.id);return <button type="button" key={m.id} className={added?"materialAlreadyAdded":""} disabled={added||profileLoading||matrixSaving!==null||matrixNeedsReload} onClick={()=>addMaterial(m)} aria-label={(added?"Agregado: ":"Agregar: ")+m.name}><span><b>{m.name}</b><small>{[m.family,m.supplier_code,m.presentation,m.unit].filter(Boolean).join(" · ")}</small></span><strong>{added?"✓ Agregado":"Agregar"}</strong></button>})}{catalogPages>1&&<div className="campaignPagination"><span>{activeCatalogPage+1}/{catalogPages}</span><button type="button" disabled={activeCatalogPage===0} onClick={()=>setCatalogPage(activeCatalogPage-1)}>Anterior</button><button type="button" disabled={activeCatalogPage+1>=catalogPages} onClick={()=>setCatalogPage(activeCatalogPage+1)}>Siguiente</button></div>}</>:<p className="muted">Sin coincidencias.</p>}</div>}
@@ -225,7 +291,7 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
     <div className="materialProfileToolbar profileToolbarStandard"><DispatchContextSearch records={(addMode?catalogMaterials:profileMaterials).map(materialSearchContext)} tags={materialTags} query={profileSearch} onTags={v=>{setMaterialTags(v);setMatrixPage(0);setCatalogPage(0)}} onQuery={v=>{setProfileSearch(v);setMatrixPage(0);setCatalogPage(0)}} placeholder="Código, producto o familia"/><div className="profileToolbarActions"><button type="button" className={addMode?"active":""} onClick={()=>{if(addMode){setProfileSearch("");setMaterialTags([]);focusFirst()}setAddMode(v=>!v);setRemoveMode(false);setCatalogPage(0)}} aria-pressed={addMode}>{addMode?"Terminar selección":"+ Agregar material"}</button><button type="button" className={removeMode?"active dangerAction":""} onClick={()=>{setRemoveMode(v=>!v);setAddMode(false);setProfileSearch("")}}>Quitar material</button></div></div>
     {addMode&&<div className="profileAddResults multiMaterialResults">{candidateMaterials.length?<><p className="materialSelectionSummary" role="status">{candidateMaterials.filter(m=>assignedMaterialIds.has(m.id)).length} de {candidateMaterials.length} agregados a la configuración</p>{candidateMaterials.slice(activeCatalogPage*8,(activeCatalogPage+1)*8).map(m=>{const added=assignedMaterialIds.has(m.id);return <button type="button" key={m.id} className={added?"materialAlreadyAdded":""} disabled={added||profileLoading||matrixSaving!==null||matrixNeedsReload} onClick={()=>addMaterial(m)} aria-label={(added?"Agregado: ":"Agregar: ")+m.name}><span><b>{m.name}</b><small>{[m.family,m.supplier_code,m.presentation,m.unit].filter(Boolean).join(" · ")}</small></span><strong>{added?"✓ Agregado":"Agregar"}</strong></button>})}{catalogPages>1&&<div className="campaignPagination"><span>{activeCatalogPage+1}/{catalogPages}</span><button type="button" disabled={activeCatalogPage===0} onClick={()=>setCatalogPage(activeCatalogPage-1)}>Anterior</button><button type="button" disabled={activeCatalogPage+1>=catalogPages} onClick={()=>setCatalogPage(activeCatalogPage+1)}>Siguiente</button></div>}</>:<p className="muted">Sin coincidencias.</p>}</div>}
     {profileMessage&&<p className="note">{profileMessage}</p>}
-    {profileLoading?<div className="empty"><b>Cargando...</b></div>:profileMaterials.length?<div className="materialProfileList materialProfileDedicated">{filteredMaterials.map(m=>{const r=profileRows[m.id],h=history[m.id],hasHistory=Boolean(h?.count);return <article key={m.id} className={`${r?.assigned?"assigned":""} ${!r?.assigned?"pendingRemoval":""}`}><div className="materialProfileIdentity"><div className="materialProfileToggle">{removeMode&&<input aria-label={`Quitar ${m.name}`} type="checkbox" checked={!Boolean(r?.assigned)} onChange={e=>patch(m.id,{assigned:!e.target.checked})}/>}<span><b>{m.name}</b><small>{[...new Set([m.family,m.supplier_code,m.presentation===m.name?null:m.presentation,m.unit].filter(Boolean))].join(" · ")}</small>{r?.source==="exception"&&isInstallation?<small className="linkedState">Excepción local</small>:null}</span></div></div><label className="profileField">Máximo autorizado<input data-max-cell inputMode="decimal" enterKeyHint="next" onKeyDown={e=>handleQuantityEnter(e,0,false)} type="number" min="0" step="any" disabled={!r?.assigned||matrixSaving!==null||installationNavigating} value={r?.authorized_qty??0} onChange={e=>setDirectMax(m.id,Number(e.target.value))}/></label><details className="profileAdvanced"><summary>Historial y configuración</summary><div className="profileAdvancedFields"><div className="profileMetric"><small>Hist. acum.</small><b>{hasHistory?h.total_qty:"ND"}</b></div><div className="profileMetric"><small>Prom. hist.</small><b>{hasHistory?h.average_qty.toFixed(2):"ND"}</b></div><div className="profileMetric"><small>Máx. hist.</small><b>{hasHistory?h.max_qty:"ND"}</b></div><label className="profileField">Base hist.<input type="number" inputMode="decimal" min="0" step="any" disabled={!canEditHistory||!r?.assigned} value={r?.historical_reference_qty??0} onChange={e=>patch(m.id,{historical_reference_qty:Number(e.target.value)})}/></label><label className="profileField">Vigencia del máximo<select disabled={!r?.assigned} value={r?.period_type||""} onChange={e=>patch(m.id,{period_type:e.target.value})}><option value="">Elegir meses</option><option value="Mensual">1 mes</option><option value="Bimensual">2 meses</option><option value="Trimestral">3 meses</option><option value="Cuatrimestral">4 meses</option>{r?.period_type==="Semestral"&&<option value="Semestral">6 meses (vigente)</option>}</select></label><label className="materialProfileNotes profileField">Obs.<input disabled={!r?.assigned} value={r?.notes||""} onChange={e=>patch(m.id,{notes:e.target.value})}/></label>{h?.periods?.length?<button type="button" className="historyOpenButton" onClick={()=>setHistoryMaterialId(m.id)}>Historial ({h.periods.length}) →</button>:null}</div></details></article>})}</div>:<div className="empty"><b>Sin materiales configurados</b></div>}
+    {addMode?null:profileLoading?<div className="empty"><b>Cargando...</b></div>:profileMaterials.length?<div className="materialProfileList materialProfileDedicated">{filteredMaterials.map(m=>{const r=profileRows[m.id],h=history[m.id],hasHistory=Boolean(h?.count),maxError=showProfileValidation&&missingMax(r),periodError=showProfileValidation&&missingPeriod(r);return <article key={m.id} className={`${r?.assigned?"assigned":""} ${!r?.assigned?"pendingRemoval":""}`}><div className="materialProfileIdentity"><div className="materialProfileToggle">{removeMode&&<input aria-label={`Quitar ${m.name}`} type="checkbox" checked={!Boolean(r?.assigned)} onChange={e=>patch(m.id,{assigned:!e.target.checked})}/>}<span><b>{m.name}</b><small>{[...new Set([m.family,m.supplier_code,m.presentation===m.name?null:m.presentation,m.unit].filter(Boolean))].join(" · ")}</small>{r?.source==="exception"&&isInstallation?<small className="linkedState">Excepción local</small>:null}</span></div></div><label className="profileField">Máximo autorizado<input id={`profile-max-${m.id}`} aria-invalid={maxError||undefined} aria-describedby={maxError?`profile-max-error-${m.id}`:undefined} style={maxError?{border:"2px solid #b42318",background:"#fff4f2"}:undefined} data-max-cell inputMode="decimal" enterKeyHint="next" onKeyDown={e=>handleQuantityEnter(e,0,false)} type="number" min="0" step="any" disabled={!r?.assigned||matrixSaving!==null||installationNavigating} value={r?.authorized_input??(r?.authorized_qty||"")} onChange={e=>setDirectMax(m.id,e.target.value)}/>{maxError&&<small id={`profile-max-error-${m.id}`} style={{color:"#9d2016",fontWeight:700}}>Ingresa el máximo autorizado.</small>}</label><details className="profileAdvanced" open={periodError||undefined}><summary>Historial y configuración</summary><div className="profileAdvancedFields"><div className="profileMetric"><small>Hist. acum.</small><b>{hasHistory?h.total_qty:"ND"}</b></div><div className="profileMetric"><small>Prom. hist.</small><b>{hasHistory?h.average_qty.toFixed(2):"ND"}</b></div><div className="profileMetric"><small>Máx. hist.</small><b>{hasHistory?h.max_qty:"ND"}</b></div><label className="profileField">Base hist.<input type="number" inputMode="decimal" min="0" step="any" disabled={!canEditHistory||!r?.assigned} value={r?.historical_input??r?.historical_reference_qty??""} onChange={e=>patch(m.id,{historical_input:e.target.value,historical_reference_qty:e.target.value===""?r?.original_historical_reference_qty??null:Number(e.target.value)})}/></label><label className="profileField">Vigencia del máximo<select id={`profile-period-${m.id}`} aria-invalid={periodError||undefined} aria-describedby={periodError?`profile-period-error-${m.id}`:undefined} style={periodError?{border:"2px solid #b42318",background:"#fff4f2"}:undefined} disabled={!r?.assigned} value={r?.period_type||""} onChange={e=>patch(m.id,{period_type:e.target.value})}><option value="">Elegir meses</option><option value="Mensual">1 mes</option><option value="Bimensual">2 meses</option><option value="Trimestral">3 meses</option><option value="Cuatrimestral">4 meses</option>{r?.period_type==="Semestral"&&<option value="Semestral">6 meses (vigente)</option>}</select>{periodError&&<small id={`profile-period-error-${m.id}`} style={{color:"#9d2016",fontWeight:700}}>Elige la vigencia.</small>}</label><label className="materialProfileNotes profileField">Obs.<input disabled={!r?.assigned} value={r?.notes||""} onChange={e=>patch(m.id,{notes:e.target.value})}/></label>{h?.periods?.length?<button type="button" className="historyOpenButton" onClick={()=>setHistoryMaterialId(m.id)}>Historial ({h.periods.length}) →</button>:null}</div></details></article>})}</div>:<div className="empty"><b>Sin materiales configurados</b></div>}
     {dirtyCount>0&&<div className="profileSaveBar"><span><b>{dirtyCount}</b> cambio{dirtyCount===1?"":"s"} pendiente{dirtyCount===1?"":"s"}</span><button type="button" onClick={reloadProfile}>Descartar</button><button type="button" disabled={matrixSaving!==null||installationNavigating} onClick={()=>void saveAll()}>Guardar cambios</button></div>}
    </>}
   </section>

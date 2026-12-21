@@ -385,18 +385,21 @@ test('Todos reciben sin OC: código de movimiento, quién y por qué en cada rec
   for(const [i,role] of roles.entries()){
    await as(100+i);
    const before=await posted();
-   const r=await receive(doc('QA-ALEMSI-MOV-'+i,{movement_code:'MOV-FALSO'}));
+   const submitted=doc('QA-ALEMSI-MOV-'+i,{movement_code:'MOV-FALSO',...(i===0?{purchase_order_reference:'OC externa QA 0042'}:{})});
+   const r=await receive(submitted);
    assert.equal(r.ok,true,role);assert.equal(r.status,'Confirmada sin OC',role);
    assert.match(r.movementCode,/^MOV-\d{4}-\d{6}$/,role);assert.notEqual(r.movementCode,'MOV-FALSO');
    assert.equal(r.receivedBy,id(100+i),role);assert.equal(r.reason,'QA-ALEMSI compra urgente sin OC',role);
    assert.equal(await posted(),before+2,role+': el stock sube una vez');
    // Reintento con el mismo documento: no duplica stock ni cambia el código.
-   const again=await receive(doc('QA-ALEMSI-MOV-'+i,{movement_code:'MOV-FALSO'}));
+   const again=await receive(submitted);
    assert.equal(again.alreadyPosted,true,role);assert.equal(again.movementCode,r.movementCode,role);assert.equal(await posted(),before+2,role);
    codes.add(r.movementCode);
    await db.exec('reset role');
    const row=(await db.query('select movement_code,received_by,reconciled_by,no_oc_reason,purchase_order_id,inventory_posted from receipts where id=$1',[r.id])).rows[0];
    assert.deepEqual(row,{movement_code:r.movementCode,received_by:id(100+i),reconciled_by:id(100+i),no_oc_reason:'QA-ALEMSI compra urgente sin OC',purchase_order_id:null,inventory_posted:true},role);
+   const ref=(await db.query("select registration_payload->'document'->>'purchase_order_reference' ref from receipts where id=$1",[r.id])).rows[0].ref;
+   assert.equal(ref,i===0?'OC externa QA 0042':null,role+': se conserva referencia opcional sin crear vínculo');
    const log=(await db.query("select actor_id,actor_name,new_data from activity_log where entity_id=$1 and action='Recepción sin OC con código de movimiento'",[r.id])).rows;
    assert.equal(log.length,1,role+': una sola línea de bitácora pese al reintento');
    assert.equal(log[0].actor_id,id(100+i));assert.equal(log[0].actor_name,'QA-ALEMSI '+role);
@@ -427,4 +430,51 @@ test('Todos reciben sin OC: código de movimiento, quién y por qué en cada rec
   await db.exec('reset role');
   assert.equal(await posted(),stock,'los rechazos no mueven stock');
  }finally{await db.close();}
+});
+
+test('Gemini bloquea los datos cotejados y deja corregir sólo discrepancias',async()=>{
+ const {receiptReadLocks,receiptLineLocks}=await import('../src/lib/receipt-read-locks.ts');
+ const valid={supplier_rut:'79.722.860-5',document_type:'Factura',folio:'96201205',date:'2026-12-20',net:29480,vat:5601,total:35081};
+ assert.deepEqual(receiptReadLocks(valid),{issuer:true,recipient:false,type:true,folio:true,date:true,totals:true});
+ assert.equal(receiptReadLocks({...valid,date:'2026-02-30'}).date,false);
+ assert.equal(receiptReadLocks({...valid,total:null}).totals,false);
+ assert.equal(receiptReadLocks({...valid,vat:100}).totals,false);
+ assert.deepEqual(receiptLineLocks({quantity:7,line_net:7280},7,1040),{quantity:true,price:true});
+ assert.deepEqual(receiptLineLocks({quantity:6,unit_net:1040},7,1040),{quantity:false,price:true});
+ assert.deepEqual(receiptLineLocks({quantity:7,unit_net:1044},7,1040),{quantity:true,price:false});
+ assert.deepEqual(receiptLineLocks({quantity:null,unit_net:null}),{quantity:false,price:false});
+});
+
+test('Compras conserva la OC y la referencia manual nunca sustituye ese vínculo',async()=>{
+ const file=async p=>readFile(new URL(p,import.meta.url),'utf8');
+ const purchase=await file('../src/components/modules/PurchaseOrdersModule.tsx');
+ assert.match(purchase,/vista=recepcion&oc="\+encodeURIComponent\(o.id\)/);
+ const panel=await file('../src/components/modules/ReceiptNoOcPanel.tsx');
+ assert.match(panel,/method==="manual"&&ocReference.trim\(\)/);
+ assert.match(panel,/Referencia de OC \(opcional\)/);
+ assert.doesNotMatch(panel,/purchase_order_id:/);
+ const action=await file('../src/app/receipt-no-oc-actions.ts');
+ assert.match(action,/orderReference\?\{purchase_order_reference:orderReference\}:\{\}/);
+ assert.match(action,/orden vinculada debe recibirse por el flujo con OC/);
+});
+
+test('Compras y Recepción ofrecen registro con OC sólo a los perfiles admitidos',async()=>{
+ const {canRegisterReceiptWithOrder}=await import('../src/lib/receipt-transactions.ts');
+ assert.deepEqual(['Admin Total','Admin','Gerencia','Finanzas','Bodega'].map(canRegisterReceiptWithOrder),[true,true,false,false,true]);
+ const env={ALEMSI_RECEIPT_V2:'1',ALEMSI_RECEIPT_V3:'1',NEXT_PUBLIC_SUPABASE_URL:'https://vxqxbjkttymgvyskzheu.supabase.co',ALEMSI_RECEIPT_TEST_SUPABASE_REF:'vxqxbjkttymgvyskzheu'};
+ assert.match(receiptConfirmationForRole('Bodega',env).reason,/pendiente de cotejo/);
+ const action=await readFile(new URL('../src/app/receipt-actions.ts',import.meta.url),'utf8');
+ assert.ok(action.indexOf('if(profile.role==="Bodega"){')<action.indexOf('supabase.rpc("reconcile_receipt_v2"'));
+});
+
+test('La guía firmada y su exportación nunca reemplazan un cero por cantidad pedida',async()=>{
+ const {dispatchGuideQuantity}=await import('../src/lib/dispatch-guide-quantity.ts');
+ assert.equal(dispatchGuideQuantity({required_qty:7,delivered_qty:0},true),0);
+ assert.equal(dispatchGuideQuantity({required_qty:7,delivered_qty:null},true),0);
+ assert.equal(dispatchGuideQuantity({required_qty:7,delivered_qty:'3'},true),3);
+ assert.equal(dispatchGuideQuantity({required_qty:7,delivered_qty:0},false),7);
+ const route=await readFile(new URL('../src/app/api/reports/deliveries-zip/route.ts',import.meta.url),'utf8');
+ const screen=await readFile(new URL('../src/app/despachos/[id]/guia/page.tsx',import.meta.url),'utf8');
+ assert.match(route,/quantity:dispatchGuideQuantity\(l,true\)/);
+ assert.match(screen,/dispatchGuideQuantity\(l,Boolean\(d.delivered_at\)\)/);
 });

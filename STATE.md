@@ -1,5 +1,12 @@
 # STATE — ALEMSI Materiales
 
+## 2026-12-21 · Toma física
+- Hoja previa por familias, paginación equivalente en papel y pantalla, captura por teclado. RPC v2 aditiva para iniciar con el saldo vigente y validar solo las líneas con un ajuste propuesto; no se cambia el flujo de Recepción ni permisos.
+
+- Revisión Claude Code: se alinea el acceso a Recepción con OC por rol, se aclara Bodega, y se distingue un fallo de carga de una OC inexistente. Sin cambios de permisos, datos o migraciones.
+## 2026-12-20 · Recepción automática y manual
+- Se corrige el acceso desde Compras que perdía la OC. Con Gemini se bloquea lo leído y conciliado; sólo se editan las diferencias. Manual sin OC acepta referencia libre opcional sin vincular orden. Sin migración ni cambios en producción.
+
 ## Cliente completo en entregas · 2026-12-16 (versión final 22:52)
 - Rama `work/operaciones-autonoma`. La tanda propone instalaciones completas: si el stock no alcanza para todo lo que pide una sede, la propuesta la deja pendiente entera y el stock sigue libre para la siguiente. Completa es lo preferido, pero no bloquea: se puede preparar y entregar menos, con cualquier cantidad de productos, siempre con motivo (marca «PARCIAL CON MOTIVO»; se sigue aceptando la antigua «FALTANTE PUNTUAL»).
 - La ruta no se crea ni se marca preparada con una parada incompleta sin motivo registrado. En la entrega se puede entregar menos con motivo; lo no entregado queda como saldo pendiente de la guía.

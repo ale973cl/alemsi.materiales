@@ -13,7 +13,9 @@ test("seguimiento anuncia ruta preparada sin iniciarla ni ampliar permisos",()=>
  assert.match(ui,/statusFilter=\{\["Preparada","En tránsito","Parcialmente entregada"\]\}/);
  assert.match(routes,/r.status==="Preparada"\?"Pendiente de salida":r.status/);
  assert.match(routes,/r.status==="Preparada"&&deliveryTask&&<button/);
- assert.match(routes,/await confirmRoutePrepared\(r.id\);await loadRoutes\(true\);router.refresh\(\);onPrepared\?\.\(\)/);
+ assert.match(routes,/if\(prepInFlight\.current\|\|!prepReviewed\|\|prepConfirmation!==route\.id\)return;/);
+ assert.match(routes,/await confirmRoutePrepared\(route\.id\);[\s\S]*?await loadRoutes\(true\);[\s\S]*?router.refresh\(\);onPrepared\?\.\(\)/);
+ assert.doesNotMatch(routes.slice(routes.indexOf("const saveRoutePreparation"),routes.indexOf("let visible=")),/startDeliveryRoute\(/);
 });
 
 test("Preparación ofrece comunas del contexto filtrado y no de toda la base",()=>{

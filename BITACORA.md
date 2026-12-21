@@ -1,5 +1,20 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-21 · Recorrido de Clientes, Recepción, Entregas y Nueva campaña
+- Clientes: Alejandro verificó en Preview la confirmación visible de «Guardar monto». El alta usa el mismo patrón; sigue pendiente verla en pantalla sin crear datos de prueba. Recepción manual: correcciones de IVA, total y entradas vacías subidas; pendiente prueba de interfaz.
+- Entregas: el responsable figura en la tarjeta cerrada. Un perfil autorizado a ver una ruta ajena consulta; los botones de ejecución conservan la asignación y sus validaciones. La confirmación de preparación va dentro de ALEMSI y no inicia la ruta. El consolidado se usa en Preparación; pendiente confirmar el PDF visible. No se modificaron permisos ni inventario.
+- Nueva campaña: selector agrupado por cliente y región, con tarjetas en grilla de hasta tres columnas y una en móvil. El bloqueo sigue por instalación en campaña abierta, no por cliente. Pendiente probar la grilla y el flujo en un teléfono de terreno con el usuario asignado.
+- Pendientes separados de esta mejora visual: permitir seleccionar instalaciones independientemente de su frecuencia; convertir la cantidad mensual a la cobertura elegida sin multiplicar la cantidad ya configurada para esa cobertura; avisar 30 días antes del siguiente ciclo; evitar confirmar filas con cero unidades preparadas.
+- Rama: `work/feedback-recepcion-consolidado`. Código de la grilla: `fa862ed`. Sin cambios en `main`, producción ni datos.
+
+## 2026-12-21 · Toma física: hoja y referencia de stock
+- Hoja previa por familias del Maestro, 12 líneas por página, cantidad encontrada y espacios para movimientos, folio y saldo final. Enter avanza por cantidades; doble Enter cambia página. Claude Code revisó la intervención: excluir líneas sin ajustes, identificar conflictos antes de escribir y mantener roles y aprobación. Función v2 aditiva conserva la v1.
+
+- Revisión Claude Code: se alinea el acceso a Recepción con OC por rol, se aclara Bodega, y se distingue un fallo de carga de una OC inexistente. Sin cambios de permisos, datos o migraciones.
+- Segunda pasada Claude Code: el PDF y ZIP de guías firmadas muestran sólo lo entregado, incluso cero; la guía sin firma conserva lo planificado.
+## 2026-12-20 · Recepción automática y manual
+- Acceso directo con ID de OC; bloqueo de campos conciliados en lectura automática y referencia opcional sin OC en el documento de recepción. Sin modificar stock, roles ni migraciones.
+
 ## 2026-12-16 · Claude · Todos reciben sin OC con código de movimiento
 - Migración nueva `20261216120000_todos_reciben_sin_oc_codigo_movimiento` (sin aplicar): código MOV automático e inmutable, RPC `receive_without_order_v1` para Admin Total, Operaciones, Gerencia, Finanzas y Bodega, y quita el bloqueo de `20261214200000`. Acción, pantalla de Recepción y cotejo de Finanzas alineados.
 - Pruebas locales (PGlite, sin base remota): por cada perfil, la recepción sin OC carga stock una vez, el reintento no duplica y quedan código, receptor, confirmador y motivo en receipts y bitácora. Rechaza motivo corto, OC, inactivo, anónimo y Bodega con OC. Prebuild 493/493.

@@ -45,12 +45,16 @@ export async function registerPurchaseOrderReceipt(formData:FormData){
   // Operaciones recibe sola: document lleva keep_purchase_order_open, el saldo queda en la misma OC y una recepción completa la cierra.
   const {data:id,error}=await supabase.rpc("register_receipt_partial_draft_v1",{p_document:document,p_lines:lines});
   if(error||!id)throw new Error(error?.message||"No se pudo guardar la recepción.");
-  // El stock entra de inmediato, firmado por quien recibe. Gerencia queda informada por la bitácora; no aprueba.
+  if(profile.role==="Bodega"){
+   revalidatePath("/");
+   return{ok:true as const,id:String(id),inventory_posted:false,status:"Pendiente cotejo",outstanding:0,keptOpen:true,alreadyPosted:false,notice:"Factura registrada. El stock queda pendiente de cotejo por un perfil autorizado."};
+  }
+  // Operaciones ingresa stock; Gerencia queda informada por la bitácora.
   const {data:posted,error:postError}=await supabase.rpc("reconcile_receipt_v2",{p_receipt_id:String(id)});
   revalidatePath("/");
   if(postError||!posted?.ok){
    console.error("receipt_operational_post_pending",{message:String(postError?.message||"sin resultado").slice(0,240)});
-   return{ok:true as const,id:String(id),inventory_posted:false,status:"Pendiente cotejo",outstanding:0,keptOpen:true,alreadyPosted:false,notice:"Factura registrada, pero el stock aún no se cargó: falta aplicar en la base la actualización que permite a Operaciones confirmar sola. Puedes reintentar desde la recepción con «Cargar stock»."};
+   return{ok:true as const,id:String(id),inventory_posted:false,status:"Pendiente cotejo",outstanding:0,keptOpen:true,alreadyPosted:false,notice:"Factura registrada, pero el stock quedó pendiente de cotejo. Abre la recepción y revisa el motivo antes de volver a confirmar."};
   }
   return{ok:true as const,id:String(id),inventory_posted:true,status:String(posted.status||"Conforme"),outstanding:Number(posted.outstanding||0),keptOpen:posted.keptOpen===true,alreadyPosted:posted.alreadyPosted===true};
  }

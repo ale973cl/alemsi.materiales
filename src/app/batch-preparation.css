@@ -59,3 +59,5 @@
  .simpleApp .batchMaterialHead,.simpleApp .batchMaterialRow{grid-template-columns:minmax(0,1fr) 65px 72px;gap:4px;padding:5px}
  .simpleApp .batchPrepFooter{padding:5px 0}
 }
+
+.batchPrintPreview{margin:10px 0;min-width:0}.batchPrintPreview iframe{width:100%;height:min(56vh,500px);border:1px solid var(--line);border-radius:8px;background:white}

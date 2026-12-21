@@ -1,5 +1,6 @@
 "use client";
 import type {BusinessCenter} from "@/lib/business-centers";
+import ActionFeedbackForm from "@/components/ActionFeedbackForm";
 import {OperationalBack} from "@/components/OperationalBack";
 import DispatchContextSearch from "./DispatchContextSearch";
 import {contextTag,installationSearchContext,matchesDispatchContext,type DispatchTag,type DispatchContextRecord} from "@/lib/dispatch-search";
@@ -48,7 +49,10 @@ export default function ClientsMasterView({clients,campaigns=[],role="",listNavi
    <div><p className="eyebrow">CLIENTES · CREACIÓN</p><h2>Nuevo cliente y contrato inicial</h2></div>
    <OperationalBack depth={2}><button type="button" className="backButton" onClick={()=>setShowNew(false)}>← Volver a clientes</button></OperationalBack>
   </div>
-  <form action={createClientContract} className="adminForm"><h3>Crear cliente y contrato inicial</h3><input name="legal_name" required placeholder="Razón social / cliente"/><input name="rut" placeholder="RUT"/><input name="contract_name" required placeholder="Nombre contrato / región"/><CenterField centers={centers}/><input name="net_budget" type="number" min="0"/><button>Guardar cliente</button></form>
+  <ActionFeedbackForm variant="editor" action={createClientContract} submitLabel="Guardar cliente" successMessage="Cliente y contrato creados." errorMessage="No se pudo confirmar la creación. Revisa los datos y la lista antes de volver a guardar." onCancel={()=>setShowNew(false)} onSaved={()=>{setContractMessage("Cliente y contrato creados.");setShowNew(false)}}>
+   <div className="supplierSection"><span className="supplierSectionTitle">Identificación</span><div className="supplierGrid"><label>Razón social<input name="legal_name" required/></label><label>RUT<input name="rut"/></label><CenterField centers={centers}/></div></div>
+   <div className="supplierSection"><span className="supplierSectionTitle">Contrato inicial</span><div className="supplierGrid"><label>Nombre del contrato o región<input name="contract_name" required/></label><label>Flujo económico mensual (CLP netos)<input name="net_budget" type="number" min="0"/></label></div></div>
+  </ActionFeedbackForm>
  </section>;
  if(selected&&editIdentity)return <section className="panel clientFocusedMaster"><style dangerouslySetInnerHTML={{__html:css}}/><div className="focusHead"><div><p className="eyebrow">CLIENTE · DATOS</p><h2>Editar cliente</h2><p>{selected.legal_name}</p></div><OperationalBack depth={2}><button type="button" className="backButton" onClick={()=>setEditIdentity(false)}>← Volver al cliente</button></OperationalBack></div>{contractMessage&&<p className="note">{contractMessage}</p>}<form action={saveIdentity} className="newContractPanel"><input type="hidden" name="id" value={selected.id}/><label>Razón social<input name="legal_name" required defaultValue={selected.legal_name}/></label><label>RUT<input name="rut" defaultValue={selected.rut||""}/></label><CenterField centers={centers} client={selected}/><div className="newContractActions"><button type="button" className="clearFilters" disabled={savingIdentity} onClick={()=>setEditIdentity(false)}>Cancelar</button><button disabled={savingIdentity}>{savingIdentity?"Guardando…":"Guardar corrección"}</button></div></form></section>;
  if(selected&&showNewContract)return <section className="panel clientFocusedMaster"><style dangerouslySetInnerHTML={{__html:css}}/>
