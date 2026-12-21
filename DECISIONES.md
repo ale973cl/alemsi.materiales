@@ -1,5 +1,13 @@
 # Decisiones — ALEMSI Materiales
 
+## 2026-12-21 · Entrega parcial: motivo y destino del sobrante
+- Cada diferencia de entrega registra cuánto se recibió, cuánto faltó, el motivo y su resolución. La guía firmada conserva lo recibido; cerrar la ruta no convierte una entrega parcial en completa.
+- Exceso de material en la instalación: el cliente no necesita la diferencia. El saldo se cancela para ese destino, sin compra ni segunda guía. El destino físico se registra aparte.
+- Reasignación en la misma ruta: se usa un sobrante comprobado en la camioneta para otra parada. Vincular guía de origen, destino, material, cantidad y motivo. Respetar la cantidad autorizada y pendiente del destino. Solo computar como entregado cuando el destino recibe; no simular retorno ni descontar stock nuevamente. Si se resolvió toda la diferencia, se cierran las guías con lo entregado realmente.
+- Sobrante no reasignado: queda por regularizar hasta confirmar el retorno físico a bodega. Si vuelve dañado, declarar merma en bodega con motivo escrito; no sumar al stock disponible.
+- Material no encontrado: «Diferencia de carga · pendiente de verificar». Si no se vuelve a esa instalación, la constancia del cliente sigue mostrando entrega parcial y el motivo «No estaba todo el material previsto en la camioneta». No imputar pérdida sin validar conteo, carga y bodega; no registrar retorno ficticio. La necesidad no desaparece.
+- Implementación pendiente: no alterar retroactivamente guías firmadas, inventario o datos de entregas de esta prueba.
+
 ## 2026-12-21 · Reserva de stock al preparar una guía
 - Seleccionar una campaña o registrar una necesidad no reserva inventario, aunque la pantalla muestre suficiencia de stock libre.
 - Una guía en «En preparación» debe tener reservadas de inmediato solo las cantidades que incluye. No se pueden ofrecer como stock libre a otras campañas o guías.
