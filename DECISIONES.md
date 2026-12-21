@@ -1,5 +1,8 @@
 # Decisiones — ALEMSI Materiales
 
+## 2026-12-21 · Toma física por familias
+- Asignar no congela stock. Al iniciar se fija una referencia operativa; la hoja permite anotar movimientos y declarar el saldo final. Al aprobar se agrega solo la diferencia; no se reescribe el Kardex. Cero escrito equivale a contado, no a vacío.
+
 ## 2026-12-20 · Recepción automática y manual
 - Desde una OC se precargan proveedor y líneas sin volver a pedir justificación. La lectura Gemini deja inmutables los datos conciliados y el original; el ingreso manual pide completar únicamente los campos necesarios. Sin OC, la referencia libre es opcional y no reemplaza el motivo.
 

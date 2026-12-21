@@ -1,5 +1,8 @@
 # Bitácora — ALEMSI Materiales
 
+## 2026-12-21 · Toma física: hoja y referencia de stock
+- Hoja previa por familias del Maestro, 12 líneas por página, cantidad encontrada y espacios para movimientos, folio y saldo final. Enter avanza por cantidades; doble Enter cambia página. Claude Code revisó la intervención: excluir líneas sin ajustes, identificar conflictos antes de escribir y mantener roles y aprobación. Función v2 aditiva conserva la v1.
+
 - Revisión Claude Code: se alinea el acceso a Recepción con OC por rol, se aclara Bodega, y se distingue un fallo de carga de una OC inexistente. Sin cambios de permisos, datos o migraciones.
 - Segunda pasada Claude Code: el PDF y ZIP de guías firmadas muestran sólo lo entregado, incluso cero; la guía sin firma conserva lo planificado.
 ## 2026-12-20 · Recepción automática y manual

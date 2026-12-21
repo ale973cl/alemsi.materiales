@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";import {PGlite} from "@electric-sql/pglite";import {countLine,countReport} from "../src/lib/inventory-count-report.ts";import {movementDescription} from "../src/lib/inventory-movement-description.ts";
+import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";import {PGlite} from "@electric-sql/pglite";import {countLine,countReport,countWorksheetPages} from "../src/lib/inventory-count-report.ts";import {movementDescription} from "../src/lib/inventory-movement-description.ts";
 const id=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
 test("merma, faltantes y sobrantes no se compensan en informe",()=>{const row={id:"m",snapshot:{stock:100},net:1000,counted:102,losses:{expired:2,damaged:3,other:0,note:"QA"}};const r=countReport([row]);assert.equal(r.systemNet,100000);assert.equal(r.physicalNet,102000);assert.equal(r.usableNet,97000);assert.equal(r.lossNet,5000);assert.equal(r.surplusNet,2000);assert.equal(r.differenceNet,-3000);assert.equal(countLine(row,"2",row.losses).valid,false);assert.equal(countReport([{...row,counted:95,losses:{expired:2,damaged:1}}]).lossNet,8000);});
 test("Kardex conserva folios y cliente; no inventa referencias",()=>{assert.equal(movementDescription({movement_type:"receipt",signed_quantity:5,receipt_lines:{receipts:{document_type:"Factura",document_folio:"12"}}}).title,"Entrada por factura N.º 12");const d=movementDescription({movement_type:"dispatch",signed_quantity:-2,dispatch_lines:{dispatches:{guide_number:"G-1",installations:{name:"Sede",contracts:{clients:{legal_name:"Cliente QA"}}}}}});assert.match(d.detail,/Cliente QA/);assert.match(d.title,/G-1/);assert.match(movementDescription({movement_type:"receipt",signed_quantity:1}).title,/no vinculado/);});
@@ -21,3 +21,40 @@ await user(1);const code=(await run("issue",{id:task})).code;assert.equal((await
 assert.equal((await q("select sum(signed_quantity)::int n from inventory_movements")).rows[0].n,97);assert.equal((await q("select count(*)::int n from inventory_movements where movement_type='adjustment'")).rows[0].n,3);await assert.rejects(run("approve",{id:task,code}),/pendiente/);
 const second=(await run("create",{assignee:id(2)})).id;await user(2);await run("submit",{id:second,counts:{[id(4)]:97},reason:"Toma QA"});await user(1);const c2=(await run("issue",{id:second})).code;await q("insert into inventory_movements(material_id,movement_type,quantity,signed_quantity) values($1,'receipt',1,1)",[id(4)]);await assert.rejects(run("approve",{id:second,code:c2}),/Kardex cambió/);assert.equal((await q("select sum(signed_quantity)::int n from inventory_movements")).rows[0].n,98);
 }finally{await db.close()}});
+
+test("Hoja y pantalla conservan familia, orden y 12 líneas por página",()=>{const rows=Array.from({length:14},(_,i)=>({id:String(i),family:i%2===0?"Bolsas":"Paños"}));const pages=countWorksheetPages(rows);
+assert.deepEqual(pages.map(p=>p.flatMap(g=>g.rows.map(r=>r.id))),[["0","2","4","6","8","10","12","1","3","5","7","9"],["11","13"]]);assert.equal(countLine({snapshot:{stock:5}},"").valid,false);assert.equal(countLine({snapshot:{stock:5}},"0").missing,5);});
+test("Toma v2: saldo al iniciar, no repite movimientos, y protege diferencias reales",async()=>{const db=new PGlite();try{await db.exec(`
+create schema auth;create role anon;create role authenticated;create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
+create table user_profiles(id uuid primary key,role text,active boolean,full_name text,email text);
+create table materials(id uuid primary key,name text,family text,presentation text,unit text,supplier_code text,current_net_price numeric,active boolean);
+create table dispatches(id uuid primary key,status text);create table dispatch_lines(id uuid primary key,dispatch_id uuid,pending_qty numeric);
+create table inventory_movements(id uuid primary key default gen_random_uuid(),material_id uuid,movement_type text,quantity numeric,signed_quantity numeric,created_by uuid,observation text,dispatch_line_id uuid);
+alter table inventory_movements enable row level security;
+create table activity_log(actor_id uuid,actor_name text,module text,action text,entity_table text,entity_id uuid,new_data jsonb,observation text);
+`);
+await db.exec(await readFile(new URL("../supabase/setup/inventory-count-tasks.sql",import.meta.url),"utf8"));
+await db.exec(await readFile(new URL("../supabase/migrations/20261221053000_toma_fisica_inicio_conteo.sql",import.meta.url),"utf8"));
+const q=(s,p=[])=>db.query(s,p),user=n=>q("select set_config('test.uid',$1,false)",[id(n)]),run=async(a,p={})=>(await q("select public.inventory_count_task_v2($1,$2::jsonb) result",[a,JSON.stringify(p)])).rows[0].result;
+await q("insert into user_profiles values($1,'Gerencia',true,'Gerencia QA','g@qa.invalid'),($2,'Bodega',true,'Bodega QA','b@qa.invalid'),($3,'Bodega',true,'Otro QA','o@qa.invalid')",[id(1),id(2),id(3)]);
+await q("insert into materials values($1,'Bolsas QA','Bolsas','Pack','UN','B',520,true),($2,'Paño amarillo QA','Paños','Unidad','UN','P',465,true)",[id(4),id(5)]);
+const receipt=n=>q("insert into inventory_movements(material_id,movement_type,quantity,signed_quantity) values($1,'receipt',$2,$2)",[id(5),n]);
+await user(1);const task=(await run("create",{assignee:id(2)})).id;await receipt(2);
+await user(3);await assert.rejects(run("start",{id:task}),/no autorizada/);
+await user(2);await assert.rejects(run("draft",{id:task,counts:{[id(4)]:1}}),/Inicia el conteo/);
+await run("start",{id:task});let listed=(await run("list")).tasks[0];
+assert.equal(listed.rows.find(x=>x.id===id(5)).snapshot.stock,2);assert.ok(listed.rows[0].started_at);
+const counts={[id(4)]:1,[id(5)]:2},losses={[id(4)]:{note:"Un paquete encontrado"}};
+await run("submit",{id:task,counts,losses,reason:"Toma de prueba"});await receipt(1);await user(1);
+const code=(await run("issue",{id:task})).code;assert.equal((await run("approve",{id:task,code})).adjusted,1);
+await assert.rejects(run("approve",{id:task,code}),/pendiente/);
+assert.equal((await q("select sum(signed_quantity)::int n from inventory_movements where material_id=$1",[id(5)])).rows[0].n,3);
+assert.equal((await q("select count(*)::int n from inventory_movements where movement_type='adjustment'")).rows[0].n,1);
+const t2=(await run("create",{assignee:id(2)})).id;await user(2);await run("start",{id:t2});
+await assert.rejects(run("submit",{id:t2,counts:{[id(4)]:1,[id(5)]:0},reason:"Toma de prueba"}),/Justifica/);
+await run("submit",{id:t2,counts:{[id(4)]:1,[id(5)]:0},losses:{[id(5)]:{note:"No se encontró en el sector"}},reason:"Toma de prueba"});
+await receipt(1);await user(1);const code2=(await run("issue",{id:t2})).code;
+const conflict=await run("approve",{id:t2,code:code2});assert.equal(conflict.ok,false);assert.deepEqual(conflict.conflicts,["Paño amarillo QA"]);
+assert.equal((await q("select count(*)::int n from inventory_movements where movement_type='adjustment'")).rows[0].n,1);
+assert.equal((await q("select status from inventory_count_tasks where id=$1",[t2])).rows[0].status,"review");
+}finally{await db.close();}});

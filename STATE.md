@@ -1,5 +1,8 @@
 # STATE — ALEMSI Materiales
 
+## 2026-12-21 · Toma física
+- Hoja previa por familias, paginación equivalente en papel y pantalla, captura por teclado. RPC v2 aditiva para iniciar con el saldo vigente y validar solo las líneas con un ajuste propuesto; no se cambia el flujo de Recepción ni permisos.
+
 - Revisión Claude Code: se alinea el acceso a Recepción con OC por rol, se aclara Bodega, y se distingue un fallo de carga de una OC inexistente. Sin cambios de permisos, datos o migraciones.
 ## 2026-12-20 · Recepción automática y manual
 - Se corrige el acceso desde Compras que perdía la OC. Con Gemini se bloquea lo leído y conciliado; sólo se editan las diferencias. Manual sin OC acepta referencia libre opcional sin vincular orden. Sin migración ni cambios en producción.
