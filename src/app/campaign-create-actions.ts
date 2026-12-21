@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {campaignCoverage,validMonths} from "@/lib/campaign-plan";
-import {siteCampaignPeriod,siteCampaignPeriodName,type InstallationPeriodAssignment} from "@/lib/campaign-installation-period";
+import {siteCampaignSpans,supportsCampaignCoverage,type InstallationPeriodAssignment} from "@/lib/campaign-installation-period";
 
 export type CampaignCreateResult = { ok: boolean; message: string };
 
@@ -28,7 +28,7 @@ export async function loadInstallationCampaignPeriods(){
  if(error||count!==data?.length)return {periods:{},error:"No se pudo consultar la lista completa de instalaciones."};
  try{
   const grouped=rowsByContract(await periodRows(db,[...new Set((data||[]).map(s=>String(s.contract_id)))]));
-  return {periods:Object.fromEntries((data||[]).map(s=>[s.id,siteCampaignPeriod(grouped.get(s.contract_id)||[],s.id)])),error:null};
+  return {periods:Object.fromEntries((data||[]).map(s=>[s.id,siteCampaignSpans(grouped.get(s.contract_id)||[],s.id)])),error:null};
  }catch(e){return {periods:{},error:e instanceof Error?e.message:"No se pudieron consultar las periodicidades."};}
 }
 
@@ -73,8 +73,11 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   const contractIds = [...new Set(installations.map((item: any) => String(item.contract_id)))];
   try{
     const groups=rowsByContract(await periodRows(supabase,contractIds));
-    const invalid=installations.find(site=>siteCampaignPeriod(groups.get(site.contract_id)||[],site.id)!==months);
-    if(invalid)return {ok:false,message:`${invalid.name} no está configurada como ${siteCampaignPeriodName(months)}. Ajusta la selección antes de guardar.`};
+    for(const site of installations){
+      const spans=siteCampaignSpans(groups.get(site.contract_id)||[],site.id);
+      if(!spans.length)return {ok:false,message:`${site.name}: no tiene materiales autorizados en la matriz.`};
+      if(!supportsCampaignCoverage(spans,months))return {ok:false,message:`${site.name}: tiene cantidades autorizadas para otro período. Revisa la matriz antes de guardar.`};
+    }
   }catch(e){return {ok:false,message:e instanceof Error?e.message:"No se pudieron verificar las periodicidades."};}
   // Una campaña puede agrupar instalaciones de múltiples contratos.
   // En ese caso el contrato se resuelve por instalación; no se asigna
@@ -94,7 +97,7 @@ export async function createRegionalCampaign(formData: FormData):Promise<Campaig
   const clientIds = [...new Set(installations.map((item: any) => item.contracts?.client_id).filter(Boolean))];
   const regions = [...new Set(installations.map((item: any) => String(item.region || "Sin región").trim()))];
   const label = {
-    name,months,mode,planningLeadDays,coverageStartMonth,installationPeriodMatches:true,
+    name,months,mode,planningLeadDays,coverageStartMonth,
     coverageEndMonth:coverage.endMonth,
     deliveryPeriod:coverage.label,
     deliveryTemplate: deliveryTemplate || "Entrega materiales {PERIODO} · {CLIENTE} · {INSTALACION}",
