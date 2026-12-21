@@ -5,7 +5,7 @@ import {headers} from "next/headers";
 import {revalidatePath} from "next/cache";
 import {after} from "next/server";
 import {createClient} from "@/lib/supabase/server";
-import {coveredCampaignQuantity,inventoryBalance,DIRECT_CAMPAIGN_GUIDES,DIRECT_GUIDE_MARKER} from "@/lib/campaign-dispatch-balance";
+import {coveredCampaignQuantity,inventoryBalance,DIRECT_CAMPAIGN_GUIDES,DIRECT_GUIDE_MARKER,OPTIONAL_DELIVERY_SIGNATURE} from "@/lib/campaign-dispatch-balance";
 import {enqueueModuleEmail} from "@/lib/email-queue";
 import {formatInternalGuideNumber} from "@/lib/guide-number";
 import {normalizeDeliveryCode} from "@/lib/delivery-people";
@@ -104,7 +104,7 @@ export async function listDeliveryCarryover(dispatchId:string){
   return Object.fromEntries((data||[]).map((row:{line_id:string;available:number|string})=>[row.line_id,Number(row.available)]));
 }
 
-type DeliveryInput={dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;carryoverReason?:string;delivererCode?:string;lines:{line_id:string;delivered_qty:number}[]};
+type DeliveryInput={dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;withoutSignature?:boolean;carryoverReason?:string;delivererCode?:string;lines:{line_id:string;delivered_qty:number}[]};
 export type DeliveryResult={ok:true;alreadyRegistered:boolean;status:string;emailStatus?:string;emailPending?:boolean;deliveredByName?:string|null;message?:string}|{ok:false;message:string};
 
 // Un error lanzado en una acción de servidor llega oculto ("Server Components render").
@@ -161,9 +161,11 @@ async function registerDeliveryCore(input:DeliveryInput){
   // El cierre físico es la operación principal. Si esto falla, no se continúa.
   const args={p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null};
   const reason=input.carryoverReason?.trim();
+  if(input.withoutSignature&&!OPTIONAL_DELIVERY_SIGNATURE)throw new Error("La recepción sin firma aún no está habilitada.");
+  if(input.withoutSignature&&reason)throw new Error("La reasignación en ruta todavía requiere firma digital.");
   const {data:status,error}=reason
    ? await supabase.rpc("register_dispatch_delivery_carryover_v1",{...args,p_carryover_reason:reason})
-   : await supabase.rpc("register_dispatch_delivery_v2",args);
+   : input.withoutSignature?await supabase.rpc("register_dispatch_delivery_unsigned_v1",{...args,p_signature:null}):await supabase.rpc("register_dispatch_delivery_v2",args);
   if(error)throw new Error(error.message);
   let deliveredByName:string|null=null;
   if(delivererCode&&!codesError&&activeCodes){

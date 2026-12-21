@@ -1,3 +1,4 @@
+import {UNSIGNED_DELIVERY_MARKER} from "@/lib/campaign-dispatch-balance";
 import {dispatchGuideQuantity} from "@/lib/dispatch-guide-quantity";
 import JSZip from "jszip";
 import {createClient} from "@/lib/supabase/server";
@@ -21,7 +22,7 @@ export async function GET(request:Request){
   const matches:any[]=[];
   for(let page=0;page<25;page++){
    let query=supabase.from("dispatches").select("id,campaign_id,internal_number,guide_number,delivered_at,observations,installation_id,installations(id,name,region,contracts(id,name,clients(id,legal_name)))")
-    .not("recipient_signature","is",null).order("delivered_at",{ascending:false}).range(page*1000,(page+1)*1000-1);
+    .not("delivered_at","is",null).or(`recipient_signature.not.is.null,observations.ilike.*${UNSIGNED_DELIVERY_MARKER}*`).order("delivered_at",{ascending:false}).range(page*1000,(page+1)*1000-1);
    if(range)query=query.gte("delivered_at",range.start).lt("delivered_at",range.next);
    if(installationId)query=query.eq("installation_id",installationId);
    if(campaignId)query=query.ilike("observations",`%CAMPAÑA:${campaignId}%`);
@@ -39,7 +40,7 @@ export async function GET(request:Request){
  if(selectedIds.length>250)return new Response("Selecciona como máximo 250 guías por ZIP",{status:400});
  const all:any[]=[];
  for(let page=0;page<25;page++){
-  let query=supabase.from("dispatches").select("*,installations(id,name,address,commune,city,region,contracts(id,name,clients(id,legal_name,rut))),dispatch_lines(id,required_qty,delivered_qty,materials(name,family,supplier_code,presentation,unit))").not("recipient_signature","is",null).order("delivered_at",{ascending:true}).range(page*1000,(page+1)*1000-1);
+  let query=supabase.from("dispatches").select("*,installations(id,name,address,commune,city,region,contracts(id,name,clients(id,legal_name,rut))),dispatch_lines(id,required_qty,delivered_qty,materials(name,family,supplier_code,presentation,unit))").not("delivered_at","is",null).or(`recipient_signature.not.is.null,observations.ilike.*${UNSIGNED_DELIVERY_MARKER}*`).order("delivered_at",{ascending:true}).range(page*1000,(page+1)*1000-1);
   // Una selección explícita siempre gana sobre el mes para no excluir guías antiguas.
   if(range&&!selectedIds.length)query=query.gte("delivered_at",range.start).lt("delivered_at",range.next);
   if(installationId)query=query.eq("installation_id",installationId);
@@ -53,7 +54,7 @@ export async function GET(request:Request){
  const data=all;
 
  const rows=(data||[]).filter((d:any)=>{if(!clientId||selectedIds.length)return true;const c=relation(relation(d.installations)?.contracts)?.clients;return String(relation(c)?.id||"")===clientId;});
- if(!rows.length)return new Response("No hay guías firmadas para los filtros seleccionados",{status:404});if(format==="pdf"&&rows.length!==1)return new Response("Selecciona una sola guía para descargar PDF",{status:400});
+ if(!rows.length)return new Response("No hay guías entregadas para los filtros seleccionados",{status:404});if(format==="pdf"&&rows.length!==1)return new Response("Selecciona una sola guía para descargar PDF",{status:400});
  const campaignIds=[...new Set(rows.map((d:any)=>String(d.observations||"").match(/CAMPAÑA:([a-f0-9-]{36})/i)?.[1]).filter(Boolean))] as string[];
  const {data:campaignRecords}=campaignIds.length?await supabase.from("campaigns").select("id,label").in("id",campaignIds):{data:[] as any[]};
  const campaignFolders=new Map((campaignRecords||[]).map((c:any)=>{

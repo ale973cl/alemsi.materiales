@@ -35,13 +35,18 @@ export function inventoryBalance(movements:{material_id:string;signed_quantity:u
 // Temporal: NEXT_PUBLIC_ALEMSI_DIRECT_CAMPAIGN_GUIDES=0 restablece asignación para nuevas guías.
 export const DIRECT_CAMPAIGN_GUIDES=process.env.NEXT_PUBLIC_ALEMSI_DIRECT_CAMPAIGN_GUIDES!=="0";
 export const DIRECT_GUIDE_MARKER="GUÍA DIRECTA DE CAMPAÑA";
+export const OPTIONAL_DELIVERY_SIGNATURE=process.env.NEXT_PUBLIC_ALEMSI_OPTIONAL_DELIVERY_SIGNATURE==="1";
+export const UNSIGNED_DELIVERY_MARKER="RECEPCION SIN FIRMA DIGITAL";
+export function isUnsignedDelivery(d:{delivered_at?:string|null;observations?:string|null}){
+ return Boolean(d.delivered_at&&String(d.observations||"").split(/\s*·\s*/).includes(UNSIGNED_DELIVERY_MARKER));
+}
 export function isDirectCampaignGuide(d:{status?:string|null;observations?:string|null}){
  const parts=String(d.observations||"").split(/\s*·\s*/);
  return /^CAMPAÑA:[0-9a-f-]{36}$/i.test(parts[0]||"")&&parts.includes("PREPARACIÓN FÍSICA CONFIRMADA")&&parts.includes(DIRECT_GUIDE_MARKER);
 }
 /** Guide for distribution is distinct from the internal picking document. */
 export function deliveryGuideAvailable(d:{status?:string|null;delivered_at?:string|null;recipient_signature?:string|null;observations?:string|null},routes:{status?:string|null;prepared_at?:string|null;prepared_by?:string|null}[]){
- if(DELIVERY_FINAL.has(d.status||"")||d.status==="Entregado")return Boolean(d.delivered_at&&d.recipient_signature);
+ if(DELIVERY_FINAL.has(d.status||"")||d.status==="Entregado")return Boolean(d.delivered_at&&(d.recipient_signature||isUnsignedDelivery(d)));
  if(!["En preparación","Preparado","Listo para despacho","Listo para ruta","En tránsito"].includes(d.status||""))return false;
  if(isDirectCampaignGuide(d)&&!routes.some(r=>r.status!=="Anulada"))return true;
  return routes.some(r=>["Preparada","En tránsito","Parcialmente entregada","Completada"].includes(r.status||"")&&Boolean(r.prepared_at&&r.prepared_by));
