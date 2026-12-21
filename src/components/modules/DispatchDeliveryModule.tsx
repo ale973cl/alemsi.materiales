@@ -99,6 +99,7 @@ export default function DispatchDeliveryModule({dispatches,campaigns,clients,mat
  const archiveFiltered=archiveGuides.filter(g=>matchesDispatchContext(archiveContext(g),tags,searchQuery));
  const archiveSelectable=archiveFiltered.map(g=>g.id);
  const archiveAllSelected=archiveSelectable.length>0&&archiveSelectable.every(id=>archiveSelected.includes(id));
+ const archiveHiddenSelected=archiveSelected.filter(id=>!archiveSelectable.includes(id)).length;
  const archiveParams=new URLSearchParams();if(archiveSelected.length)archiveParams.set("dispatch_ids",archiveSelected.join(","));
 
  const toggleSelected=(id:string)=>setSelected(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);
@@ -131,9 +132,10 @@ export default function DispatchDeliveryModule({dispatches,campaigns,clients,mat
    <label style={{display:"grid",gap:5,fontWeight:700}}>Filtrar por mes (opcional)<input type="month" value={archiveMonth} onChange={e=>{setArchiveMonth(e.target.value);setArchiveSelected([])}}/></label>
    <button type="button" onClick={()=>{setArchiveMonth("");setArchiveSelected([])}}>Todos los meses</button>
    <button type="button" disabled={!archiveSelectable.length} onClick={()=>setArchiveSelected(old=>archiveAllSelected?old.filter(id=>!archiveSelectable.includes(id)):[...new Set([...old,...archiveSelectable])].slice(0,250))}>{archiveAllSelected?"Deseleccionar las visibles":"Seleccionar todas las visibles"}</button>
+   <button type="button" disabled={!archiveSelected.length} onClick={()=>setArchiveSelected([])}>Deseleccionar todas</button>
    <a className="btn" aria-disabled={!archiveSelected.length} onClick={e=>{if(!archiveSelected.length)e.preventDefault()}} href={archiveSelected.length?"/api/reports/deliveries-zip?"+archiveParams.toString():"#"} download>Descargar ZIP ({archiveSelected.length} guías)</a>
   </div>
-  <p style={{fontSize:12,margin:"10px 0"}}>Máximo 250 guías por descarga ZIP. {archiveLoading?"Consultando guías firmadas…":`${archiveFiltered.length} guías históricas encontradas`} {archiveError&&`· ${archiveError}`}</p>
+  <p style={{fontSize:12,margin:"10px 0"}}>Máximo 250 guías por descarga ZIP. <span role="status">{archiveSelected.length} seleccionadas{archiveHiddenSelected>0?` · ${archiveHiddenSelected} fuera del filtro`:""}. </span>{archiveLoading?"Consultando guías firmadas…":`${archiveFiltered.length} guías históricas encontradas`} {archiveError&&`· ${archiveError}`}</p>
   <div style={{maxHeight:430,overflow:"auto",border:"1px solid #e0e9ef",borderRadius:10}}>
    {archiveFiltered.map(g=><label key={g.id} style={{display:"grid",gridTemplateColumns:"30px minmax(150px,1fr) minmax(150px,1fr) minmax(110px,1fr) auto",gap:10,alignItems:"center",padding:10,borderBottom:"1px solid #e2edf2",fontSize:12}}>
     <input type="checkbox" checked={archiveSelected.includes(g.id)} onChange={()=>setArchiveSelected(old=>old.includes(g.id)?old.filter(x=>x!==g.id):old.length>=250?old:[...old,g.id])}/>
