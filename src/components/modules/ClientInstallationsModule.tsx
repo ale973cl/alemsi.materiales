@@ -251,6 +251,7 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
   const editorBudget=profileTarget.contract.net_budget;
   const editorProjection=projectedMonthlyBudget(editorSiteNet,otherSitesMonthly,editorBudget);
   const projectedBalance=editorProjection.remaining;
+  const overBudget=projectedBalance!==null&&projectedBalance<0;
   const siteNet=matrixSite?valueFor(matrixSite.id):null,contractNet=valueFor();
   const sitePeriod=(id:string)=>{const keys=profileMaterials.map(m=>m.id).filter(k=>Number(matrixQuantities[k]?.[id])>0);const spans=keys.map(k=>matrixPeriods[k]?.[id]||"");return !keys.length?"Sin máximos":spans.some(v=>!v)?"Vigencia pendiente":new Set(spans).size>1?"Mixta":periodLabels[Number(spans[0])]||spans[0]+" meses";};
   const siteMaximumIds=matrixSite?profileMaterials.map(m=>m.id).filter(id=>Number(matrixQuantities[id]?.[matrixSite.id])>0):[];
@@ -265,13 +266,13 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
     <strong>Instalación {(profileTarget.contract.installations||[]).findIndex(item=>item.id===profileTarget.installation?.id)+1} de {(profileTarget.contract.installations||[]).length}</strong>
     <button type="button" disabled={installationNavigating||profileLoading||(profileTarget.contract.installations||[]).findIndex(item=>item.id===profileTarget.installation?.id)>=(profileTarget.contract.installations||[]).length-1} onClick={()=>void navigateInstallation(1)}>{installationNavigating?"Guardando…":"Guardar y siguiente →"}</button>
    </div>}
-   {isInstallation&&<div role="status" aria-live="polite">
-    <div className="matrixEconomics">
+   {isInstallation&&<div>
+    <div className="matrixEconomics" role="status" aria-live="polite">
      <div><small>Proyección mensual · instalación</small><b>{editorSiteNet===null?"Por calcular":money(editorSiteNet)}</b></div>
      <div><small>Proyección mensual · contrato</small><b>{editorProjection.total===null?"Por calcular":money(editorProjection.total)}</b></div>
-     <div><small>Saldo mensual proyectado</small><b>{editorBudget==null?"Sin presupuesto":projectedBalance===null?"Por calcular":money(projectedBalance)}</b></div>
+     <div><small>Saldo mensual proyectado</small><b style={overBudget?{color:"#9d2016"}:undefined}>{editorBudget==null?"Sin presupuesto":projectedBalance===null?"Por calcular":money(projectedBalance)}</b></div>
     </div>
-    {projectedBalance!==null&&projectedBalance<0?<p className="matrixVariance"><strong>Presupuesto excedido en {money(-projectedBalance)}</strong></p>:null}
+    {projectedBalance!==null&&overBudget?<p className="matrixVariance" role="alert" style={{color:"#9d2016",background:"#fff4f2",border:"1px solid #b42318",borderRadius:8,padding:"8px 12px"}}><strong>Presupuesto excedido en {money(-projectedBalance)}</strong></p>:null}
     {!profileLoading&&editorProjection.total===null&&<p className="note">Proyección incompleta. Revisa cantidades, vigencias y precios del Maestro.</p>}
    </div>}
    {isMatrix?<>
