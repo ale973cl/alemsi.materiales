@@ -27,6 +27,27 @@ const clean=(v:unknown)=>String(v??"").trim();
 const normalized=(v:unknown)=>clean(v).toLocaleLowerCase("es-CL");
 const money=(value:number|null|undefined)=>new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(Number(value||0));
 const number=(value:number|null|undefined)=>new Intl.NumberFormat("es-CL",{maximumFractionDigits:2}).format(Number(value||0));
+function monthlyMaterialNet(qty:number, months:number, price:number|null|undefined):number|null{
+ if(!Number.isFinite(qty)||qty<0)return null;
+ if(qty===0)return 0;
+ if(!Number.isFinite(months)||months<=0||price==null||!Number.isFinite(Number(price))||Number(price)<0)return null;
+ return qty*Number(price)/months;
+}
+function matrixMonthlyNet(materials:ProfileMaterial[], quantities:Record<string,Record<string,string>>, periods:Record<string,Record<string,string>>, includeSite:(id:string)=>boolean):number|null{
+ let sum=0;
+ for(const m of materials)for(const [id,raw] of Object.entries(quantities[m.id]||{})){
+  if(!includeSite(id))continue;
+  const line=monthlyMaterialNet(Number(raw||0),Number(periods[m.id]?.[id]),m.current_net_price);
+  if(line===null)return null;
+  sum+=line;
+ }
+ return sum;
+}
+function projectedMonthlyBudget(site:number|null,others:number|null,budget:number|null|undefined){
+ const total=site===null||others===null?null:site+others;
+ const remaining=total===null||budget==null||!Number.isFinite(Number(budget))?null:Number(budget)-total;
+ return{total,remaining};
+}
 const sameIds=(a:string[]|undefined,b:string[]|undefined)=>[...(a||[])].sort().join("|")===[...(b||[])].sort().join("|");
 
 export default function ClientInstallationsModule({clients,forceExpanded=false,role="",planningOnly=false}:{clients:ClientInstallationGroup[];forceExpanded?:boolean;role?:string;planningOnly?:boolean}){
@@ -34,6 +55,7 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
  const [deliveryHistoryContractId,setDeliveryHistoryContractId]=useState<string|null>(null);
  const [profileTarget,setProfileTarget]=useState<ProfileTarget|null>(null),[profileMaterials,setProfileMaterials]=useState<ProfileMaterial[]>([]),[catalogMaterials,setCatalogMaterials]=useState<ProfileMaterial[]>([]),[profileRows,setProfileRows]=useState<Record<string,ProfileRow>>({}),[history,setHistory]=useState<Record<string,HistorySummary>>({}),[historyMaterialId,setHistoryMaterialId]=useState<string|null>(null),[canEditHistory,setCanEditHistory]=useState(false),[profileSearch,setProfileSearch]=useState(""),[profileLoading,setProfileLoading]=useState(false),[profileMessage,setProfileMessage]=useState(""),[addMode,setAddMode]=useState(false),[removeMode,setRemoveMode]=useState(false);
  const [installationNavigating,setInstallationNavigating]=useState(false);
+ const [otherSitesMonthly,setOtherSitesMonthly]=useState<number|null>(null);
  const [matrixSiteId,setMatrixSiteId]=useState(""),[matrixPage,setMatrixPage]=useState(0),[sitePicker,setSitePicker]=useState(false);
  const [matrixGeneral,setMatrixGeneral]=useState<string[]>([]),[matrixGeneralOriginal,setMatrixGeneralOriginal]=useState<string[]>([]),[focusRequest,setFocusRequest]=useState(0);
  const saveLock=useRef(false),quantityScope=useRef<HTMLElement>(null),focusPending=useRef(false);
@@ -74,7 +96,7 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
   setProfileTarget(target);setProfileMaterials(materials);setCatalogMaterials((data.catalogMaterials||[]) as ProfileMaterial[]);setProfileRows({});setHistory({});setCanEditHistory(false);setMatrixSiteId((data.installations||[])[0]?.id||"");setMatrixGeneral(data.generalMaterialIds||[]);setMatrixGeneralOriginal(data.generalMaterialIds||[]);setMatrixPage(0);setMatrixQuantities(quantities);setMatrixOriginal(quantities);setMatrixPeriods(data.periodsByMaterial||{});setMatrixPeriodsOriginal(data.periodsByMaterial||{});setPeriodsAvailable(Boolean(data.periodsAvailable));setMatrixInstallationSearch("");setSiteTags([]);setAddMode(false);setRemoveMode(false);setProfileSearch("");setMaterialTags([]);
  }
  function beginProfile(target:ProfileTarget){
-  setShowProfileValidation(false);
+  setShowProfileValidation(false);setOtherSitesMonthly(null);
   setMasterView("clients");setShowNewClient(false);setNewInstallation(null);setEditingContract(null);setEditingInstallation(null);setProfileTarget(target);setProfileMaterials([]);setCatalogMaterials([]);setProfileRows({});setHistory({});setMatrixQuantities({});setMatrixOriginal({});setMatrixInstallationSearch("");setSiteTags([]);setProfileSearch("");setMaterialTags([]);setAddMode(false);setRemoveMode(false);setProfileMessage("");setProfileLoading(true);setMatrixNeedsReload(false);setSitePicker(false);setMatrixGeneral([]);setMatrixGeneralOriginal([]);
  }
  async function openContractProfile(client:string,contract:Contract){
@@ -82,7 +104,11 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
   try{const data=await loadContractMaterialMatrix(contract.id);hydrateMatrix(data,{...target,contract:{...target.contract,installations:data.installations||[]}});}
   catch(e:any){setProfileMessage(e?.message||"No fue posible cargar la configuración");}finally{setProfileLoading(false)}
  }
- async function openProfile(client:string,contract:Contract,installation:Installation){const target:ProfileTarget={client,contract,installation,mode:"exception"};beginProfile(target);try{const data=await loadMaterialProfile(contract.id,installation.id);hydrateProfile(data,target);}catch(e:any){setProfileMessage(e?.message||"No fue posible cargar la configuración");}finally{setProfileLoading(false)}}
+ async function openProfile(client:string,contract:Contract,installation:Installation){const target:ProfileTarget={client,contract,installation,mode:"exception"};beginProfile(target);try{
+  const [data,matrix]=await Promise.all([loadMaterialProfile(contract.id,installation.id),loadContractMaterialMatrix(contract.id).catch(()=>null)]);
+  hydrateProfile(data,target);
+  if(matrix)setOtherSitesMonthly(matrixMonthlyNet(matrix.materials,matrix.quantitiesByMaterial,matrix.periodsByMaterial,id=>id!==installation.id));
+ }catch(e:any){setProfileMessage(e?.message||"No fue posible cargar la configuración");}finally{setProfileLoading(false)}}
  async function reloadProfile(){if(!profileTarget)return;if(profileTarget.installation)await openProfile(profileTarget.client,profileTarget.contract,profileTarget.installation);else await openContractProfile(profileTarget.client,profileTarget.contract)}
  async function saveEditedInstallation(formData:FormData){await saveInstallationDetails(formData);setEditingInstallation(null)}
  const patch=(id:string,values:Partial<ProfileRow>)=>setProfileRows(c=>({...c,[id]:{...c[id],...values}}));
@@ -213,7 +239,18 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
   const matrixDirty=profileMaterials.some(m=>matrixChanges(m.id).length)||matrixGeneral.some(id=>!matrixGeneralOriginal.includes(id));
   async function moveMatrixSite(nextId?:string){if(profileLoading||matrixSaving!==null||matrixNeedsReload||saveLock.current)return;const ok=await saveMatrixRows(profileMaterials);if(ok&&nextId){setMatrixSiteId(nextId);setMatrixPage(0);setSitePicker(false);setSiteTags([]);setMatrixInstallationSearch("");focusFirst();}}
   function handleQuantityEnter(e:KeyboardEvent<HTMLInputElement>,index:number,matrix:boolean){if(e.key!=="Enter"||e.nativeEvent.isComposing)return;e.preventDefault();if(e.repeat||saveLock.current||profileLoading||matrixSaving!==null)return;if(!e.currentTarget.validity.valid){e.currentTarget.reportValidity();return;}const nodes=Array.from(quantityScope.current?.querySelectorAll<HTMLInputElement>("input[data-max-cell]:not(:disabled)")||[]),i=nodes.indexOf(e.currentTarget);if(i>=0&&i+1<nodes.length){nodes[i+1].focus();nodes[i+1].select();return;}if(matrix){if(nextMatrixPosition(index,siteMaterials.length,activePage,12)==="page"){setMatrixPage(activePage+1);focusFirst();return;}const next=matrixSite&&sites[sites.indexOf(matrixSite)+1];void moveMatrixSite(next?.id);}else{const sites=profileTarget?.contract.installations||[],next=profileTarget?.installation&&sites[sites.findIndex(x=>x.id===profileTarget.installation?.id)+1];if(next)void navigateInstallation(1);else void saveAll();}}
-  const valueFor=(installationId?:string)=>{let total=0;for(const m of profileMaterials){for(const [id,raw] of Object.entries(matrixQuantities[m.id]||{})){if(installationId&&id!==installationId)continue;const qty=Number(raw||0),span=Number(matrixPeriods[m.id]?.[id]);if(!Number.isFinite(qty)||qty<0)return null;if(qty>0){if(!span||m.current_net_price==null||!Number.isFinite(Number(m.current_net_price)))return null;total+=qty*Number(m.current_net_price)/span;}}}return total;};
+  const valueFor=(installationId?:string)=>matrixMonthlyNet(profileMaterials,matrixQuantities,matrixPeriods,id=>!installationId||id===installationId);
+  const editorSiteNet=(!isInstallation||profileLoading)?null:profileMaterials.reduce<number|null>((sum,m)=>{
+   const row=profileRows[m.id];
+   if(sum===null||!row?.assigned)return sum;
+   if(missingMax(row))return null;
+   const span=Number(Object.keys(periodLabels).find(key=>periodLabels[Number(key)]===row.period_type));
+   const line=monthlyMaterialNet(row.authorized_qty,span,m.current_net_price);
+   return line===null?null:sum+line;
+  },0);
+  const editorBudget=profileTarget.contract.net_budget;
+  const editorProjection=projectedMonthlyBudget(editorSiteNet,otherSitesMonthly,editorBudget);
+  const projectedBalance=editorProjection.remaining;
   const siteNet=matrixSite?valueFor(matrixSite.id):null,contractNet=valueFor();
   const sitePeriod=(id:string)=>{const keys=profileMaterials.map(m=>m.id).filter(k=>Number(matrixQuantities[k]?.[id])>0);const spans=keys.map(k=>matrixPeriods[k]?.[id]||"");return !keys.length?"Sin máximos":spans.some(v=>!v)?"Vigencia pendiente":new Set(spans).size>1?"Mixta":periodLabels[Number(spans[0])]||spans[0]+" meses";};
   const siteMaximumIds=matrixSite?profileMaterials.map(m=>m.id).filter(id=>Number(matrixQuantities[id]?.[matrixSite.id])>0):[];
@@ -228,7 +265,15 @@ export default function ClientInstallationsModule({clients,forceExpanded=false,r
     <strong>Instalación {(profileTarget.contract.installations||[]).findIndex(item=>item.id===profileTarget.installation?.id)+1} de {(profileTarget.contract.installations||[]).length}</strong>
     <button type="button" disabled={installationNavigating||profileLoading||(profileTarget.contract.installations||[]).findIndex(item=>item.id===profileTarget.installation?.id)>=(profileTarget.contract.installations||[]).length-1} onClick={()=>void navigateInstallation(1)}>{installationNavigating?"Guardando…":"Guardar y siguiente →"}</button>
    </div>}
-   
+   {isInstallation&&<div role="status" aria-live="polite">
+    <div className="matrixEconomics">
+     <div><small>Proyección mensual · instalación</small><b>{editorSiteNet===null?"Por calcular":money(editorSiteNet)}</b></div>
+     <div><small>Proyección mensual · contrato</small><b>{editorProjection.total===null?"Por calcular":money(editorProjection.total)}</b></div>
+     <div><small>Saldo mensual proyectado</small><b>{editorBudget==null?"Sin presupuesto":projectedBalance===null?"Por calcular":money(projectedBalance)}</b></div>
+    </div>
+    {projectedBalance!==null&&projectedBalance<0?<p className="matrixVariance"><strong>Presupuesto excedido en {money(-projectedBalance)}</strong></p>:null}
+    {!profileLoading&&editorProjection.total===null&&<p className="note">Proyección incompleta. Revisa cantidades, vigencias y precios del Maestro.</p>}
+   </div>}
    {isMatrix?<>
     <div className="materialProfileToolbar profileToolbarStandard"><DispatchContextSearch records={(addMode?catalogMaterials:profileMaterials.filter(m=>matrixMaterialVisible(m.id,matrixSiteId,matrixGeneral,matrixQuantities))).map(materialSearchContext)} tags={materialTags} query={profileSearch} onTags={v=>{setMaterialTags(v);setMatrixPage(0);setCatalogPage(0)}} onQuery={v=>{setProfileSearch(v);setMatrixPage(0);setCatalogPage(0)}} placeholder="Código, producto o familia"/><div className="profileToolbarActions"><button type="button" className={addMode?"active":""} onClick={()=>{if(addMode){setProfileSearch("");setMaterialTags([]);setMatrixPage(0);focusFirst()}setAddMode(v=>!v);setCatalogPage(0)}} aria-pressed={addMode}>{addMode?"Terminar selección":"+ Material general"}</button></div></div>
     {addMode&&<div className="profileAddResults multiMaterialResults">{candidateMaterials.length?<><p className="materialSelectionSummary" role="status">{candidateMaterials.filter(m=>assignedMaterialIds.has(m.id)).length} de {candidateMaterials.length} agregados a la configuración</p>{candidateMaterials.slice(activeCatalogPage*8,(activeCatalogPage+1)*8).map(m=>{const added=assignedMaterialIds.has(m.id);return <button type="button" key={m.id} className={added?"materialAlreadyAdded":""} disabled={added||profileLoading||matrixSaving!==null||matrixNeedsReload} onClick={()=>addMaterial(m)} aria-label={(added?"Agregado: ":"Agregar: ")+m.name}><span><b>{m.name}</b><small>{[m.family,m.supplier_code,m.presentation,m.unit].filter(Boolean).join(" · ")}</small></span><strong>{added?"✓ Agregado":"Agregar"}</strong></button>})}{catalogPages>1&&<div className="campaignPagination"><span>{activeCatalogPage+1}/{catalogPages}</span><button type="button" disabled={activeCatalogPage===0} onClick={()=>setCatalogPage(activeCatalogPage-1)}>Anterior</button><button type="button" disabled={activeCatalogPage+1>=catalogPages} onClick={()=>setCatalogPage(activeCatalogPage+1)}>Siguiente</button></div>}</>:<p className="muted">Sin coincidencias.</p>}</div>}
