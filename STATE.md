@@ -1,5 +1,6 @@
 # STATE — ALEMSI Materiales
 
+- Revisión Claude Code: se alinea el acceso a Recepción con OC por rol, se aclara Bodega, y se distingue un fallo de carga de una OC inexistente. Sin cambios de permisos, datos o migraciones.
 ## 2026-12-20 · Recepción automática y manual
 - Se corrige el acceso desde Compras que perdía la OC. Con Gemini se bloquea lo leído y conciliado; sólo se editan las diferencias. Manual sin OC acepta referencia libre opcional sin vincular orden. Sin migración ni cambios en producción.
 

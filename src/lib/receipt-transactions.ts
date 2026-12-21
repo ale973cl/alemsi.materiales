@@ -17,10 +17,13 @@ export function receiptConfirmationStatus(env:Record<string,string|undefined>=pr
   return {enabled:false,reason:"La conexión no coincide con la base autorizada para Recepción. Se bloqueó el guardado."};
  return {enabled:true,reason:"La factura y su ingreso a inventario se registran en una transacción.",mode:"confirm"};
 }
+export const canRegisterReceiptWithOrder=(role:string)=>["Admin Total","Admin","Bodega"].includes(role);
 export function receiptConfirmationForRole(role:string,env:Record<string,string|undefined>=process.env):ReceiptConfirmationStatus {
  const status=receiptConfirmationStatus(env);
  if(!status.enabled||role==="Admin Total")return status;
- if(["Admin","Bodega"].includes(role))
+ if(role==="Bodega")
+  return {enabled:true,mode:"partial_draft",reason:"La factura se registra pendiente de cotejo. Bodega no ingresa stock de una recepción con OC."};
+ if(role==="Admin")
   return {enabled:true,mode:"partial_draft",reason:"Al confirmar, la factura se registra y el stock entra de inmediato a tu nombre. Gerencia queda informada; no necesita aprobar."};
  return {enabled:false,reason:"Tu perfil no registra recepciones. Gerencia y Finanzas pueden confirmar el cotejo de documentos pendientes."};
 }

@@ -14,6 +14,7 @@ import ReceiptMethodChoice from "./ReceiptMethodChoice";
 import ReceiptPaymentFields from "./ReceiptPaymentFields";
 import {paymentDueDate,type ReceiptMethod} from "@/lib/receipt-method";
 import {normalizeBusinessCenterRut} from "@/lib/business-centers";
+import {canRegisterReceiptWithOrder} from "@/lib/receipt-transactions";
 import {receiptDocumentCheck} from "@/lib/receipt-document-check";
 import {receiptReadLocks,receiptLineLocks} from "@/lib/receipt-read-locks";
 import {invoiceUnitNet,matchInvoiceLine} from "@/lib/invoice-reconciliation";
@@ -43,27 +44,28 @@ export default function ConnectedReceiptModule({role,resetRequest=0}:{role:strin
  const [reconcileId,setReconcileId]=useState(""),[reconcileText,setReconcileText]=useState(""),[reconciling,setReconciling]=useState(false);
  const handledReset=useRef(resetRequest);
  useEffect(()=>{if(handledReset.current===resetRequest)return;handledReset.current=resetRequest;if(saving||reconciling)return;setSelectedId("");setExpandedReceipt("");setReconcileId("");setReceiptMode("oc");setOrderSearch("");setMessage("");window.scrollTo({top:0});},[resetRequest,saving,reconciling]);
- const canReceive=["Admin Total","Admin","Bodega"].includes(role);
+ const canReceive=canRegisterReceiptWithOrder(role);
  // DECISIONES 2026-12-16: todos reciben sin OC; Bodega carga stock solo de documentos sin OC.
  const [receiptWithoutOrder,setReceiptWithoutOrder]=useState<{enabled:boolean;reason:string}>({enabled:false,reason:"Comprobando la conexión autorizada para Recepción…"});
  const canReceiveWithoutOrder=["Admin Total","Admin","Gerencia","Finanzas","Bodega"].includes(role);
  const canReconcile=["Admin Total","Admin","Gerencia","Finanzas","Bodega"].includes(role);
  const canReconcileReceipt=(r:{purchase_order_id?:string|null})=>canReconcile&&(role!=="Bodega"||!r.purchase_order_id);
- const load=async()=>{setLoading(true);try{const response=await fetch("/api/receipts/context",{cache:"no-store"});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.error||"No se pudo cargar Recepción");setOrders(body.orders||[]);setReceipts(body.receipts||[]);setSuppliers(body.suppliers||[]);setMaterials(body.materials||[]);setReceiptConfirmation(body.receipt_confirmation||{enabled:false,reason:"No se pudo comprobar que la base de pruebas sea segura para confirmar inventario."});setReceiptWithoutOrder(body.receipt_without_order||{enabled:false,reason:"No se pudo comprobar la recepción sin OC."})}catch(error:any){setMessage(error?.message||"No se pudo cargar Recepción")}finally{setLoading(false)}};
+ const [ordersLoaded,setOrdersLoaded]=useState(false);
+ const load=async()=>{setLoading(true);setOrdersLoaded(false);try{const response=await fetch("/api/receipts/context",{cache:"no-store"});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.error||"No se pudo cargar Recepción");setOrders(body.orders||[]);setOrdersLoaded(true);setReceipts(body.receipts||[]);setSuppliers(body.suppliers||[]);setMaterials(body.materials||[]);setReceiptConfirmation(body.receipt_confirmation||{enabled:false,reason:"No se pudo comprobar que la base de pruebas sea segura para confirmar inventario."});setReceiptWithoutOrder(body.receipt_without_order||{enabled:false,reason:"No se pudo comprobar la recepción sin OC."})}catch(error:any){setMessage(error?.message||"No se pudo cargar Recepción")}finally{setLoading(false)}};
  useEffect(()=>{void load()},[]);
  const receivable=useMemo(()=>orders.filter(order=>order.order_type!=="Cotización"&&!isClosedPurchaseOrder(order.status)&&!isCancelledPurchaseOrder(order.status)&&(order.purchase_order_lines||[]).some(line=>line.line_type!=="Servicio"&&Number(line.pending_qty)>0)),[orders]);
  const orderContext=(o:Order):DispatchContextRecord=>({text:[o.order_number,o.suppliers?.legal_name,o.suppliers?.rut,o.status].join(" "),tags:[...contextTag("order",o.id,o.order_number||"OC sin folio"),...contextTag("supplier",o.suppliers?.rut||o.suppliers?.legal_name,o.suppliers?.legal_name,o.suppliers?.rut),...contextTag("status",o.status,o.status)]});
  const matches=receivable.filter(o=>matchesDispatchContext(orderContext(o),orderTags,orderSearch)).slice(0,orderSearch||orderTags.length?30:6);
  const initialOrderHandled=useRef(false);
  useEffect(()=>{
-  if(initialOrderHandled.current||loading)return;
+  if(initialOrderHandled.current||loading||!ordersLoaded||!canReceive)return;
   const orderId=new URLSearchParams(window.location.search).get("oc");
   if(!orderId){initialOrderHandled.current=true;return}
   const match=receivable.find(order=>order.id===orderId);
   if(match){setReceiptMode("oc");setSelectedId(match.id);setOrderSearch(match.order_number||"");}
   else {const requested=orders.find(o=>o.id===orderId);if(requested){setMessage(`La OC ${requested.order_number||"seleccionada"} está en estado "${requested.status}" y no admite otra recepción. Revisa su factura en "Facturas recepcionadas" o selecciona una OC abierta de la lista.`);setHistorySearch(requested.order_number||"");}else setMessage("No se encontró la OC del enlace. Selecciona una OC disponible o búscala por proveedor.");}
   initialOrderHandled.current=true;
- },[loading,orders.length,receivable]);
+ },[loading,ordersLoaded,canReceive,orders.length,receivable]);
  const selected=receivable.find(order=>order.id===selectedId)||null;const materialLines=(selected?.purchase_order_lines||[]).filter(line=>line.material_id&&Number(line.pending_qty)>0);
  const documentBlock=selected?receiptDocumentCheck(invoiceRut,selected.suppliers?.rut,documentType,documentFolio,receipts):null;
  const blockText=documentBlock==="wrong-supplier"?"Esta factura no corresponde al proveedor de la OC. Revisa el RUT del emisor o carga el documento correcto.":documentBlock==="missing-supplier"?"El proveedor de la OC no tiene RUT registrado. Corrige el maestro antes de confirmar.":documentBlock==="missing-issuer"?"Confirma el RUT del emisor que aparece en la factura.":documentBlock==="duplicate"?"Esta factura ya está registrada para este RUT, tipo y folio. No se puede volver a ingresar.":documentBlock==="missing-folio"?"Ingresa el folio antes de cotejar las cantidades.":"";
@@ -182,7 +184,7 @@ export default function ConnectedReceiptModule({role,resetRequest=0}:{role:strin
    {receiptConfirmation.mode==="partial_draft"&&<p className="note">{receiptConfirmation.reason}</p>}{!receiptConfirmation.enabled&&<p className="warning" role="status"><b>Confirmación de inventario deshabilitada.</b> {receiptConfirmation.reason} Puedes seguir revisando las diferencias sin guardar.</p>}
    {message&&<p className="note" role="alert"><b>{message}</b></p>}
    </>}
-   <div className="receiptDedicatedActions"><button type="button" className="secondary" disabled={saving} onClick={()=>setSelectedId("")}>Cancelar</button>{!documentBlock&&<button type="button" onClick={submit} disabled={saving||!receiptConfirmation.enabled}>{saving?"Guardando…":receiptConfirmation.mode==="partial_draft"?"Confirmar recepción e ingresar a inventario":receiptConfirmation.enabled?"Confirmar recepción e ingresar a inventario":"Confirmación no disponible"}</button>}</div></>}
+   <div className="receiptDedicatedActions"><button type="button" className="secondary" disabled={saving} onClick={()=>setSelectedId("")}>Cancelar</button>{!documentBlock&&<button type="button" onClick={submit} disabled={saving||!receiptConfirmation.enabled}>{saving?"Guardando…":receiptConfirmation.mode==="partial_draft"&&role==="Bodega"?"Registrar factura para cotejo":receiptConfirmation.enabled?"Confirmar recepción e ingresar a inventario":"Confirmación no disponible"}</button>}</div></>}
    {method==="gemini"&&!readReady&&<p role="status">Factura pendiente de lectura.</p>}
   </section>;
  }

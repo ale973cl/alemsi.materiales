@@ -457,3 +457,12 @@ test('Compras conserva la OC y la referencia manual nunca sustituye ese vínculo
  assert.match(action,/orderReference\?\{purchase_order_reference:orderReference\}:\{\}/);
  assert.match(action,/orden vinculada debe recibirse por el flujo con OC/);
 });
+
+test('Compras y Recepción ofrecen registro con OC sólo a los perfiles admitidos',async()=>{
+ const {canRegisterReceiptWithOrder}=await import('../src/lib/receipt-transactions.ts');
+ assert.deepEqual(['Admin Total','Admin','Gerencia','Finanzas','Bodega'].map(canRegisterReceiptWithOrder),[true,true,false,false,true]);
+ const env={ALEMSI_RECEIPT_V2:'1',ALEMSI_RECEIPT_V3:'1',NEXT_PUBLIC_SUPABASE_URL:'https://vxqxbjkttymgvyskzheu.supabase.co',ALEMSI_RECEIPT_TEST_SUPABASE_REF:'vxqxbjkttymgvyskzheu'};
+ assert.match(receiptConfirmationForRole('Bodega',env).reason,/pendiente de cotejo/);
+ const action=await readFile(new URL('../src/app/receipt-actions.ts',import.meta.url),'utf8');
+ assert.ok(action.indexOf('if(profile.role==="Bodega"){')<action.indexOf('supabase.rpc("reconcile_receipt_v2"'));
+});
