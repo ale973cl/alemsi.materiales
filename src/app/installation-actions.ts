@@ -9,7 +9,7 @@ export async function saveInstallationDetails(formData:FormData){const {supabase
 export async function saveInstallationResponsibleContact(formData:FormData){
  const s=await createClient(),{data:{user}}=await s.auth.getUser();if(!user)throw Error("Sesión no válida");
  const {data:profile}=await s.from("user_profiles").select("role,active").eq("id",user.id).single();
- if(!profile?.active||!["Admin Total","Admin","Gerencia","Supervisora"].includes(profile.role))throw Error("No autorizado");
+ if(!profile?.active)throw Error("No autorizado");
  const id=String(formData.get("installation_id")||"").trim(),contact=contactData(formData,"responsible");
  if(!id)throw Error("Instalación no válida");
  const {error}=await s.rpc("update_installation_responsible_contact",{p_installation_id:id,p_contact:contact});if(error)throw Error(error.message);

@@ -7,5 +7,5 @@ export default async function TerrenoPage(){
  if(!user)redirect("/login");
  const {data:profile}=await supabase.from("user_profiles").select("id,full_name,role,active").eq("id",user.id).maybeSingle();
  if(!profile?.active)redirect("/");
- return <FieldDispatch userId={user.id} operatorName={profile.full_name||"Operador"} canManageContacts={["Admin Total","Admin","Gerencia","Supervisora"].includes(profile.role)}/>;
+ return <FieldDispatch userId={user.id} operatorName={profile.full_name||"Operador"} canManageContacts={true}/>;
 }
