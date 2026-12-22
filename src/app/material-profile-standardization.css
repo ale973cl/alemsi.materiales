@@ -77,3 +77,8 @@
 
 .materialProfileEditor .materialNotesOptional summary{font-size:12px;color:#26566b;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .materialProfileEditor .materialNotesOptional:not([open]){margin:0;padding:0;border:0;background:none}
+
+.maximumChangeActions{display:grid;gap:6px;align-items:start}
+.maximumChangeActions .historyOpenButton,.matrixCompactRow .historyOpenButton{background:none!important;border:0!important;color:#26566b!important;min-height:0!important;padding:0!important;text-align:left;text-decoration:underline;font-size:12px;justify-self:start}
+.maximumChangeReason{display:grid;gap:4px;font-weight:650;font-size:12px}
+.maximumChangeReason input{width:100%;min-height:36px}

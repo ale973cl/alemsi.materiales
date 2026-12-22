@@ -194,17 +194,22 @@ export async function saveMaterialProfileConfig(input:SaveInput){
   if(catalogError)throw Error("No se pudo verificar el catálogo autorizado");
   if((catalog||[]).length>0&&!catalog?.some((x:any)=>x.material_id===input.material_id&&x.authorized))throw new Error("Este material no está autorizado en el catálogo del cliente");
 
-  let q=supabase.from("contract_materials").select("id,authorized,authorized_qty,source_quantity,source_reference,notes,manually_overridden").eq("contract_id",input.contract_id).eq("material_id",input.material_id);
+  let q=supabase.from("contract_materials").select("*").eq("contract_id",input.contract_id).eq("material_id",input.material_id);
   q=input.installation_id?q.eq("installation_id",input.installation_id):q.is("installation_id",null);
   const {data:existing,error:existingError}=await q.maybeSingle();if(existingError)throw Error("No se pudo verificar el máximo vigente");
+  let effective=existing;
+  if(!effective&&input.installation_id){const inherited=await supabase.from("contract_materials").select("*").eq("contract_id",input.contract_id).eq("material_id",input.material_id).is("installation_id",null).maybeSingle();if(inherited.error)throw Error("No se pudo verificar el máximo heredado");effective=inherited.data;}
   const nextQty=input.assigned?nonnegativeConfiguration(input.authorized_qty,"Máximo mensual autorizado"):0;
   const nextHistorical=input.historical_reference_qty===undefined?(existing?.source_quantity==null?null:Number(existing.source_quantity)):input.historical_reference_qty===null?null:nonnegativeConfiguration(input.historical_reference_qty,"Referencia histórica");
-  const changedQty=Boolean(existing&&Number(existing.authorized_qty||0)!==nextQty);
+  const changedQty=Boolean(effective&&Number(effective.authorized_qty||0)!==nextQty);
   const changedHistorical=Boolean((existing?.source_quantity==null?null:Number(existing.source_quantity))!==nextHistorical);
   if(changedHistorical&&!["Admin Total","Gerencia"].includes(profile.role))throw new Error("Solo Gerencia o Admin Total puede modificar la referencia histórica");
-  if((changedQty||changedHistorical)&&!String(input.override_reason||"").trim())throw new Error("Indica el motivo del ajuste");
+  
 
   const pv=({Mensual:1,Bimensual:2,Trimestral:3,Cuatrimestral:4,Semestral:6} as Record<string,number>)[input.period_type||""]||null;
+  const changedPeriod=Boolean(effective&&pv&&Number(effective.campaign_quantity_span_months||0)!==pv);
+  const changedAssignment=Boolean(effective&&Boolean(effective.authorized)!==Boolean(input.assigned));
+  if((changedQty||changedHistorical||changedPeriod||changedAssignment)&&!String(input.override_reason||"").trim())throw new Error("Indica el motivo del ajuste");
   if(input.period_type&&input.period_type!=="Mensual")throw Error("La configuración nueva usa máximo mensual autorizado; define la cobertura en la campaña.");
   if(nextQty>0&&(!existing||changedQty)&&!pv)throw Error("Confirma la vigencia antes de guardar el nuevo máximo.");
   if(pv){const {error:periodError}=await supabase.from("contract_materials").select("campaign_quantity_span_months").limit(0);if(periodError)throw Error("El guardado de la vigencia todavía no está habilitado.");}
@@ -231,12 +236,12 @@ export async function saveMaterialProfileConfig(input:SaveInput){
     const {error:refError}=await supabase.from("contract_materials").update({source_quantity:nextHistorical,source_reference:nextHistorical==null?null:"Referencia manual Gerencia",updated_at:new Date().toISOString()}).eq("id",saved.id);
     if(refError)throw new Error(refError.message);
   }
-  if(changedQty||changedHistorical)await supabase.from("activity_log").insert({
+  if(changedQty||changedHistorical||changedPeriod||changedAssignment){const {error:auditError}=await supabase.from("activity_log").insert({
     actor_id:user.id,actor_name:profile.full_name||profile.email,module:"Perfil de materiales",
     action:changedHistorical?"Ajustar referencia histórica / máximo":"Ajustar máximo autorizado",
-    entity_table:"contract_materials",entity_id:saved?.id||existing?.id,old_data:existing,
-    new_data:{authorized_qty:nextQty,historical_reference_qty:nextHistorical},observation:String(input.override_reason||"").trim()
-  });
+    entity_table:"contract_materials",entity_id:saved?.id||existing?.id,old_data:{contract_id:input.contract_id,installation_id:input.installation_id,material_id:input.material_id,authorized:effective?.authorized,authorized_qty:effective?.authorized_qty??null,period_months:effective?.campaign_quantity_span_months??null,historical_reference_qty:effective?.source_quantity??null},
+    new_data:{contract_id:input.contract_id,installation_id:input.installation_id,material_id:input.material_id,authorized:Boolean(input.assigned),authorized_qty:nextQty,period_months:pv??effective?.campaign_quantity_span_months??null,historical_reference_qty:nextHistorical},observation:String(input.override_reason||"").trim()
+  });if(auditError)throw Error("El máximo se guardó, pero la auditoría no se pudo confirmar. Recarga y verifica antes de repetir.");}
   revalidatePath("/");
   return data;
 }
@@ -285,7 +290,7 @@ export async function saveContractMatrixQuantities(input:{contract_id:string;mat
   });
   if(saveError||!result?.ok)throw new Error(saveError?.message||"El máximo no se guardó");
   if(span!==null&&Number(result.assignment?.campaign_quantity_span_months)!==span)throw new Error("No se pudo confirmar la vigencia guardada.");
-  const {error:auditError}=await supabase.from("activity_log").insert({actor_id:user.id,actor_name:profile.full_name||profile.email,module:"Perfil de materiales",action:"Ajustar máximo desde matriz",entity_table:"contract_materials",old_data:{installation_id:c.installation_id,material_id:input.material_id,authorized_qty:base?.authorized_qty??null,period_months:base?.campaign_quantity_span_months??null},new_data:{installation_id:c.installation_id,material_id:input.material_id,authorized_qty:c.quantity,period_months:span,authorized:assigned},observation:input.reason.trim()});
+  const {error:auditError}=await supabase.from("activity_log").insert({actor_id:user.id,actor_name:profile.full_name||profile.email,module:"Perfil de materiales",action:"Ajustar máximo desde matriz",entity_table:"contract_materials",old_data:{contract_id:input.contract_id,installation_id:c.installation_id,material_id:input.material_id,authorized_qty:base?.authorized_qty??null,period_months:base?.campaign_quantity_span_months??null},new_data:{contract_id:input.contract_id,installation_id:c.installation_id,material_id:input.material_id,authorized_qty:c.quantity,period_months:span,authorized:assigned},observation:input.reason.trim()});
   if(auditError)throw new Error("Cantidad guardada; error en auditoría: "+auditError.message);
  }
  revalidatePath("/");
@@ -299,4 +304,30 @@ export async function syncOpenCampaignMaterials(input:{contractId?:string;campai
  const r=data as {updated:number;blocked:number;legacy:number;unchanged:number};
  revalidatePath("/");
  return {ok:true,message:[r.updated+" instalaciones actualizadas",r.unchanged+" sin cambios",r.blocked?r.blocked+" protegidas (conteo confirmado, documentos asociados o configuración vacía); requieren revisión":"",r.legacy?r.legacy+" de campañas anteriores conservadas":""].filter(Boolean).join(" · ")};
+}
+
+/** Consulta sólo los cambios del máximo pertenecientes a la ficha y material autorizados. */
+export async function loadMaterialMaximumChanges(contractId:string,installationId:string|null,materialId:string){
+ const {supabase}=await allowedContext();
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ if(!uuid.test(contractId)||!uuid.test(materialId)||(installationId&&!uuid.test(installationId)))throw Error("Identificación de material inválida");
+ const contract=await supabase.from("contracts").select("id").eq("id",contractId).eq("active",true).single();
+ if(contract.error||!contract.data)throw Error("Contrato no disponible");
+ if(installationId){const site=await supabase.from("installations").select("id").eq("id",installationId).eq("contract_id",contractId).single();if(site.error||!site.data)throw Error("Instalación ajena al contrato");}
+ const material=await supabase.from("materials").select("id").eq("id",materialId).single();if(material.error||!material.data)throw Error("Material no disponible");
+ const assignments=await supabase.from("contract_materials").select("id,installation_id").eq("contract_id",contractId).eq("material_id",materialId);
+ if(assignments.error)throw Error("No se pudo identificar el registro del máximo");
+ const local=(assignments.data||[]).filter(r=>installationId?r.installation_id===installationId:!r.installation_id);
+ const inherited=installationId&&!local.length?(assignments.data||[]).filter(r=>!r.installation_id):[];
+ const ids=[...local,...inherited].map(r=>String(r.id));
+ const columns="id,created_at,actor_name,entity_id,old_data,new_data,observation,action";
+ const log=()=>supabase.from("activity_log").select(columns).eq("entity_table","contract_materials").eq("module","Perfil de materiales");
+ const direct=ids.length?await log().in("entity_id",ids).order("created_at",{ascending:false}).limit(101):{data:[],error:null};
+ const contextual=installationId?await log().eq("new_data->>installation_id",installationId).eq("new_data->>material_id",materialId).order("created_at",{ascending:false}).limit(101):await log().eq("new_data->>contract_id",contractId).eq("new_data->>material_id",materialId).is("new_data->>installation_id",null).order("created_at",{ascending:false}).limit(101);
+ if(direct.error||contextual.error)throw Error("No se pudo consultar la auditoría de este máximo.");
+ if((direct.data||[]).length>100||(contextual.data||[]).length>100)throw Error("La auditoría supera 100 registros; requiere una consulta por período.");
+ const rows=new Map<string,any>();
+ for(const r of [...(direct.data||[]),...(contextual.data||[])]){const info=r.new_data||{};if(info.contract_id&&info.contract_id!==contractId)continue;rows.set(String(r.id),r);}
+ const quantity=(v:unknown)=>v===null||v===undefined||v===""?null:Number.isFinite(Number(v))?Number(v):null;
+ return [...rows.values()].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))).map(r=>({id:String(r.id),at:r.created_at?String(r.created_at):null,actor:String(r.actor_name||"Usuario no registrado"),oldQty:quantity(r.old_data?.authorized_qty),newQty:quantity(r.new_data?.authorized_qty),oldPeriod:quantity(r.old_data?.period_months??r.old_data?.campaign_quantity_span_months),newPeriod:quantity(r.new_data?.period_months??r.new_data?.campaign_quantity_span_months),reason:String(r.observation||""),scope:inherited.some(a=>a.id===r.entity_id)?"Máximo general del contrato":installationId?"Máximo de instalación":"Máximo general del contrato"}));
 }
