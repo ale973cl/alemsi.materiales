@@ -23,14 +23,14 @@ create table public.activity_log(actor_id uuid,module text,action text,entity_ta
 create function public.create_dispatch_v1(site uuid,lines jsonb,obs text) returns uuid language plpgsql as $$
 declare d uuid; r text;
 begin
- select role into r from user_profiles where id=auth.uid() and active;
+ select role into r from public.user_profiles where id=auth.uid() and active;
  if r is null or r not in ('Admin Total','Admin','Bodega') then raise exception 'No autorizado';end if;
  insert into public.dispatches(installation_id,status,observations) values(site,'Borrador',obs) returning id into d;
  insert into public.dispatch_lines(dispatch_id,material_id,required_qty) select d,(e->>'material_id')::uuid,(e->>'quantity')::numeric from jsonb_array_elements(lines) e;
  return d;
 end $$;
 
-create function public.transition_dispatch_v1(p_id uuid,p_status text,p_reason text) returns text language plpgsql as $$declare r text;begin select role into r from user_profiles where id=auth.uid(); if r not in ('Admin Total','Admin','Bodega') then raise exception 'No autorizado';end if;return p_status;end$$;
+create function public.transition_dispatch_v1(p_id uuid,p_status text,p_reason text) returns text language plpgsql as $$declare r text;begin select role into r from public.user_profiles where id=auth.uid(); if r not in ('Admin Total','Admin','Bodega') then raise exception 'No autorizado';end if;return p_status;end$$;
 `);
  const existing=read("supabase/migrations/20261130043000_delivery_integrity_v2.sql");await db.exec(existing.slice(0,existing.indexOf("create or replace function public.assign_delivery_route_v2")));
  await db.exec(read("supabase/migrations/20261222140000_issue_direct_campaign_dispatch.sql"));await db.exec(read("supabase/migrations/20261222141000_register_direct_campaign_delivery.sql"));await db.exec(read("supabase/migrations/20261222173000_extraordinary_dispatch_authorization.sql"));
