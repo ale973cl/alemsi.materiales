@@ -30,3 +30,7 @@
 
 @media(max-width:900px){.profileToolbarStandard{grid-template-columns:1fr!important}.profileToolbarActions{display:grid;grid-template-columns:1fr 1fr}.profileToolbarActions button{width:100%;min-width:0}.profileSaveBar{bottom:6px}}
 @media(max-width:560px){.profileToolbarActions{grid-template-columns:1fr}.profileSaveBar{display:grid;grid-template-columns:1fr 1fr}.profileSaveBar span{grid-column:1/-1;margin:0}.profileSaveBar button{width:100%;min-width:0}}
+
+/* Un único resumen proyectado, visible durante la edición sin duplicar indicadores. */
+.installationBudgetLive{position:sticky;top:0;z-index:22;background:#fff;padding:4px 0;box-shadow:0 5px 12px rgba(7,39,64,.06);border-radius:8px}
+@media(max-width:760px){.installationBudgetLive .matrixEconomics{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important}.installationBudgetLive .matrixEconomics>div{padding:6px!important;min-width:0}.installationBudgetLive .matrixEconomics small{font-size:10px!important;line-height:1.15}.installationBudgetLive .matrixEconomics b{font-size:12px!important;overflow-wrap:anywhere}.installationBudgetLive .matrixVariance{margin:4px 0;font-size:12px!important;padding:5px 7px!important}.installationBudgetLive .note{font-size:11px!important;margin:3px 0}}

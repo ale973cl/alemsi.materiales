@@ -13,6 +13,7 @@ import {
   type UnifiedPlan,
 } from "@/lib/client-unified-import";
 
+import {withBudgetConfiguration} from "@/lib/client-budget-record";
 import {canonicalRegion,chileRegions,validateLocation} from "@/lib/chile-regions";
 import {contractFields,installationResponsibleFields} from "@/lib/client-contact-data";
 import {evaluarCobertura, type MaterialRequerido} from "@/lib/material-coverage";
@@ -84,7 +85,7 @@ async function administrativePayloads(supabase:any,plan:UnifiedPlan){
    for(const p of ["hito_1","hito_2"] as const)for(const k of ["name","rut","phone","email"] as const)fd.set(p+"_"+k,String(m[(p+"_"+k) as keyof UnifiedCsvRow]??""));
    const details=contractFields(fd);
    for(const v of [details.start_date,details.end_date])if(v&&(!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.isNaN(Date.parse(v))||new Date(v+"T00:00:00Z").toISOString().slice(0,10)!==v))throw Error("Fecha de contrato inválida.");
-   contracts.set(op.key,{...details,rules:{...details.rules,...(op.periodicity?{periodicity:op.periodicity}:{})}});
+   contracts.set(op.key,{...details,rules:withBudgetConfiguration({...details.rules,...(op.periodicity?{periodicity:op.periodicity}:{})},op.budget!==null)});
   }catch(e:any){issue("Contrato",op.name,e.message||"Datos de contrato inválidos.");}
  }
  for(const op of plan.installations.filter(x=>x.isNew)){

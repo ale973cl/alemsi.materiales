@@ -16,18 +16,19 @@ const ClientLogo=({name,size=44}:{name:string;size?:number})=>{const src=clientL
 const campaignName=(label:string)=>{try{return JSON.parse(label)?.name||label}catch{return label}};
 const state=(s?:string)=>{const v=norm(s);return v.includes("complet")||v.includes("tomad")?"done":v.includes("proceso")||v.includes("inici")?"progress":v.includes("justific")?"justified":"campaign"};
 function CenterField({centers,client}:{centers:BusinessCenter[]|null;client?:ClientInstallationGroup}){
- if(centers===null)return client?.business_center?<label>Empresa adjudicada<input value={client.business_center} readOnly/></label>:null;
+ if(centers===null)return <label>Empresa adjudicada<input value={client?.business_center||"Maestro no disponible"} readOnly/></label>;
  const assigned=client?.business_center_id;
  const known=centers.some(c=>c.id===assigned);
  const legacy=Boolean(client?.business_center&&!known);
- return <label>Empresa adjudicada<select name="business_center_id" required={!client&&centers.length>0} defaultValue={known?assigned??"":legacy?"conservar":""}>
-  <option value="">Seleccionar empresa</option>{legacy&&<option value="conservar">Conservar: {client?.business_center}</option>}
+ return <label>Empresa adjudicada<select name="business_center_id" required={!client} defaultValue={known?assigned??"":legacy?"conservar":""}>
+  <option value="">{centers.length?"Seleccionar empresa":"Sin empresas en el maestro"}</option>{legacy&&<option value="conservar">Conservar: {client?.business_center}</option>}
   {centers.map(c=><option key={c.id} value={c.id}>{c.name} · {c.rut}</option>)}
  </select></label>;
 }
 export default function ClientsMasterView({clients,campaigns=[],role="",listNavigation,centers=null}:{centers?:BusinessCenter[]|null;listNavigation?:import("react").ReactNode;clients:(ClientInstallationGroup&{active?:boolean})[];campaigns?:any[];role?:string}){
  const [importView,setImportView]=useState(false),[editIdentity,setEditIdentity]=useState(false),[savingIdentity,setSavingIdentity]=useState(false);
  const [search,setSearch]=useState(""),[tags,setTags]=useState<DispatchTag[]>([]),[selectedId,setSelectedId]=useState<string|null>(null),[showNew,setShowNew]=useState(false),[showNewContract,setShowNewContract]=useState(false),[contractMessage,setContractMessage]=useState("");const focusRef=useRef<HTMLDivElement|null>(null);
+ useEffect(()=>{const params=new URLSearchParams(window.location.search),clientId=params.get("cliente");if(clientId&&clients.some(c=>c.id===clientId))setSelectedId(clientId);else if(params.get("accion")==="nuevo"&&["Admin Total","Gerencia"].includes(role))setShowNew(true);},[]);
  const selected=useMemo(()=>clients.find(c=>c.id===selectedId)||null,[clients,selectedId]);
  const contexts=(c:typeof clients[number]):DispatchContextRecord[]=>{const rs=(c.contracts||[]).flatMap(k=>(k.installations||[]).length?k.installations.map(i=>installationSearchContext(i,k,c)):[installationSearchContext({},k,c)]);return rs.length?rs:[{text:[c.legal_name,c.rut,c.business_center].join(" "),tags:contextTag("client",c.id,c.legal_name,c.rut)}]};
  const visible=clients.filter(c=>contexts(c).some(r=>matchesDispatchContext({...r,text:r.text+" "+(c.business_center||"")},tags,search)));
@@ -40,7 +41,7 @@ export default function ClientsMasterView({clients,campaigns=[],role="",listNavi
  if(importView)return <section className="panel clientMasterIndex">
   <style dangerouslySetInnerHTML={{__html:css}}/>
   <div className="focusHead" style={{display:"flex",alignItems:"center",gap:14,justifyContent:"space-between",flexWrap:"wrap",marginBottom:12}}>
-   <div><p className="eyebrow">CLIENTES · IMPORTACIÓN</p><h2 style={{margin:"4px 0"}}>Importar cliente, contratos e instalaciones</h2></div>
+   <div><p className="eyebrow">CLIENTES · IMPORTACIÓN</p></div>
    <OperationalBack depth={2}><button type="button" className="backButton" onClick={()=>setImportView(false)}>← Volver a clientes</button></OperationalBack>
   </div>
   <UnifiedClientImportPanel/>

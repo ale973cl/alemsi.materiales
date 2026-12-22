@@ -270,6 +270,7 @@ export type ExistingAdministrativeReview = {
   row:number;
   level:"Cliente"|"Contrato"|"Instalación";
   id:string;
+  clientId:string;
   item:string;
   field:string;
   stored:string;
@@ -281,17 +282,17 @@ const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.
 /** Solo lectura: compara datos documentados y no crea instrucciones de escritura. */
 export function compareExistingAdministrative(rows:UnifiedCsvRow[],existing:ExistingImportData,centers:Array<{id:string;name:string;rut:string}>=[]):ExistingAdministrativeReview[]{
  const result:ExistingAdministrativeReview[]=[],seen=new Set<string>();
- const compare=(row:number,level:ExistingAdministrativeReview["level"],id:string,item:string,field:string,incoming:unknown,stored:unknown,normalize:(v:unknown)=>string=fold)=>{
+ const compare=(row:number,level:ExistingAdministrativeReview["level"],id:string,clientId:string,item:string,field:string,incoming:unknown,stored:unknown,normalize:(v:unknown)=>string=fold)=>{
    const source=text(incoming),before=text(stored);
    if(!source||normalize(source)===normalize(before))return;
    const key=[level,id,field,normalize(source)].join("|");if(seen.has(key))return;seen.add(key);
-   result.push({row,level,id,item,field,stored:before,incoming:source,status:before?"DIFERENCIA":"FALTANTE"});
+   result.push({row,level,id,clientId,item,field,stored:before,incoming:source,status:before?"DIFERENCIA":"FALTANTE"});
  };
  for(const [index,r] of rows.entries()){
    const row=Number(r.row)||index+2,clientMatches=existing.clients.filter(c=>rutNorm(c.rut)&&rutNorm(c.rut)===rutNorm(r.client_rut));
    if(clientMatches.length!==1)continue;
    const c=clientMatches[0],hq=record(record(c.tender_data).headquarters),center=centers.find(x=>x.id===c.business_center_id);
-   const cv=(field:string,incoming:unknown,stored:unknown,norm?:(v:unknown)=>string)=>compare(row,"Cliente",c.id,c.legal_name,field,incoming,stored,norm);
+   const cv=(field:string,incoming:unknown,stored:unknown,norm?:(v:unknown)=>string)=>compare(row,"Cliente",c.id,c.id,c.legal_name,field,incoming,stored,norm);
    cv("Razón social",r.client_name,c.legal_name);cv("Empresa adjudicada",r.awarded_company,center?.name||c.business_center);
    cv("RUT empresa adjudicada",r.awarded_company_rut,center?.rut,rutNorm);
    cv("Región casa matriz",r.hq_region,hq.region,territoryFold);cv("Comuna casa matriz",r.hq_commune,hq.commune);cv("Dirección casa matriz",r.hq_address,c.address);
@@ -302,10 +303,10 @@ export function compareExistingAdministrative(rows:UnifiedCsvRow[],existing:Exis
    const matches=codeMatches.length?codeMatches:nameMatches;
    if(matches.length!==1)continue;
    const k=matches[0],rules=record(k.rules),contacts=Array.isArray(rules.contract_contacts)?rules.contract_contacts:[];
-   const kv=(field:string,incoming:unknown,stored:unknown,norm?:(v:unknown)=>string)=>compare(row,"Contrato",k.id,k.name,field,incoming,stored,norm);
+   const kv=(field:string,incoming:unknown,stored:unknown,norm?:(v:unknown)=>string)=>compare(row,"Contrato",k.id,c.id,k.name,field,incoming,stored,norm);
    kv("Nombre contrato",r.contract_name,k.name);kv("Código",r.contract_code,k.code);kv("Región contrato",r.contract_region,rules.region,territoryFold);
    kv("Fecha inicio",r.contract_start,k.start_date);kv("Fecha término",r.contract_end,k.end_date);kv("Periodicidad",r.contract_periodicity,rules.periodicity);
-   const budget=parseBudget(r.contract_budget);if(budget.value!==null&&!budget.error)kv("Presupuesto mensual neto",budget.value,k.net_budget,(v)=>text(v)===""?"":String(Number(v)));
+   const budget=parseBudget(r.contract_budget);if(budget.value!==null&&!budget.error)kv("Presupuesto mensual neto",budget.value,rules.material_budget_configured===false?null:k.net_budget,(v)=>text(v)===""?"":String(Number(v)));
    for(const i of [0,1] as const){
     const contact=record(contacts[i]),p=i===0?"hito_1":"hito_2";
     for(const [key,label] of [["name","Nombre"],["rut","RUT"],["phone","Teléfono"],["email","Correo"]] as const){
@@ -315,7 +316,7 @@ export function compareExistingAdministrative(rows:UnifiedCsvRow[],existing:Exis
    if(!text(r.installation_name))continue;
    const installations=(k.installations||[]).filter(x=>same(x.name,r.installation_name));if(installations.length!==1)continue;
    const s=installations[0],responsible=record(record(s.base_data).responsible_contact);
-   const sv=(field:string,incoming:unknown,stored:unknown,norm?:(v:unknown)=>string)=>compare(row,"Instalación",s.id,s.name,field,incoming,stored,norm);
+   const sv=(field:string,incoming:unknown,stored:unknown,norm?:(v:unknown)=>string)=>compare(row,"Instalación",s.id,c.id,s.name,field,incoming,stored,norm);
    sv("Región",r.region,s.region,territoryFold);sv("Comuna",r.commune,s.commune);sv("Ciudad",r.city,s.city);sv("Dirección",r.address,s.address);
    sv("Receptor",r.delivery_contact,s.delivery_contact_name);sv("Correo de entrega",r.delivery_email,s.delivery_email);
    for(const [key,label] of [["name","Nombre"],["rut","RUT"],["phone","Teléfono"],["email","Correo"]] as const){

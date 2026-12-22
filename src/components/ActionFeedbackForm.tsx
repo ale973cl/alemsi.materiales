@@ -2,7 +2,7 @@
 
 import {useRef,useState,type FormEvent,type ReactNode} from "react";
 
-type Feedback = {kind:"idle"|"pending"|"success"|"error";message:string};
+type Feedback = {kind:"idle"|"pending"|"success"|"error";message:string;recoveryHref?:string};
 
 export default function ActionFeedbackForm({action,children,submitLabel,successMessage,errorMessage,onCancel,onSaved,variant="compact"}:{
  action:(data:FormData)=>Promise<unknown>;
@@ -23,7 +23,12 @@ export default function ActionFeedbackForm({action,children,submitLabel,successM
   submitting.current=true;
   setFeedback({kind:"pending",message:"Guardando…"});
   try{
-   await action(data);
+   const result=await action(data);
+   if(result&&typeof result==="object"&&"ok" in result&&result.ok===false){
+    const x=result as {ok:false;message?:unknown;recoveryHref?:unknown};
+    const recoveryHref=typeof x.recoveryHref==="string"&&/^\/\?vista=clientes&cliente=[\w-]+$/.test(x.recoveryHref)?x.recoveryHref:undefined;
+    setFeedback({kind:"error",message:typeof x.message==="string"?x.message:errorMessage,recoveryHref});return;
+   }
    setFeedback({kind:"success",message:typeof successMessage==="function"?successMessage(data):successMessage});
    onSaved?.(data);
   }catch{
@@ -37,6 +42,6 @@ export default function ActionFeedbackForm({action,children,submitLabel,successM
  return <form className={variant==="editor"?"supplierEditor sharedActionEditor":"actionFeedbackForm"} onSubmit={submit} onChange={()=>{if(!submitting.current)setFeedback({kind:"idle",message:""});}}>
   <fieldset disabled={pending}>{variant==="editor"?<>{children}<div className="supplierActions">{controls}</div></>:<><div className="actionFeedbackFields">{children}</div>{controls}</>}</fieldset>
   <span className="actionFeedbackMessage" role="status" aria-atomic="true">{feedback.kind==="success"?feedback.message:""}</span>
-  {feedback.kind==="error"&&<span className="actionFeedbackMessage" role="alert">{feedback.message}</span>}
+  {feedback.kind==="error"&&<span className="actionFeedbackMessage" role="alert">{feedback.message}{feedback.recoveryHref&&<> <a href={feedback.recoveryHref}>Abrir ficha existente</a></>}</span>}
  </form>;
 }

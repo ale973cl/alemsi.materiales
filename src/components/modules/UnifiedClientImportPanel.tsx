@@ -248,7 +248,8 @@ export default function UnifiedClientImportPanel(){
 
  return <div className="unifiedImport">
   <style dangerouslySetInnerHTML={{__html:`
-   .unifiedImport{margin:12px 0;padding:16px;border:1px solid #9bcac2;border-radius:14px;background:#f6fbfa}
+   .unifiedExistingGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:8px}.unifiedExistingGrid article{border:1px solid #d7e4eb;border-radius:9px;padding:10px;min-width:0;background:#fff;display:grid;gap:6px}.unifiedExistingGrid header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.unifiedExistingGrid header div,.unifiedExistingValues>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}.unifiedExistingGrid small{color:#526578;font-size:11px}.unifiedExistingValues{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}.unifiedExistingGrid a{font-size:13px;color:#0b5b55;font-weight:700}.unifiedExistingGrid .CONFLICTO{color:#99401d;font-size:12px}
+  .unifiedImport{margin:12px 0;padding:16px;border:1px solid #9bcac2;border-radius:14px;background:#f6fbfa}
    .unifiedHead{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
    .unifiedHead h3{margin:0;color:#0b2f4a}.unifiedHead p{margin:5px 0 0;color:#557084;max-width:760px}
    .unifiedToolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:13px 0}
@@ -317,7 +318,7 @@ export default function UnifiedClientImportPanel(){
    {existingReview.length>0&&<section className="unifiedGuide" aria-label="Comparación con registros existentes">
    <h4>Datos de registros existentes por revisar ({existingReview.length})</h4>
    <p>Estos datos no se sobrescriben en la importación. Compara lo documentado con lo guardado y corrige la ficha desde Clientes o Directorio de instalaciones si corresponde.</p>
-   <div className="unifiedTable"><table><thead><tr><th>Ficha</th><th>Campo</th><th>Guardado</th><th>Documento</th><th>Estado</th></tr></thead><tbody>{existingReview.map((x,i)=><tr key={i}><td>{x.level} · {x.item}</td><td>{x.field}</td><td>{x.stored||"Sin dato"}</td><td>{x.incoming}</td><td className="tag CONFLICTO">{x.status==="FALTANTE"?"Por completar":"Revisar diferencia"}</td></tr>)}</tbody></table></div>
+   <div className="unifiedExistingGrid">{existingReview.map((x,i)=><article key={i}><header><div><small>{x.level} · {x.item}</small><b>{x.field}</b></div><span className="tag CONFLICTO">{x.status==="FALTANTE"?"Por completar":"Revisar diferencia"}</span></header><div className="unifiedExistingValues"><div><small>Guardado</small><span>{x.stored||"Sin dato"}</span></div><div><small>Documento</small><span>{x.incoming}</span></div></div><a href={"/?vista=clientes&cliente="+encodeURIComponent(x.clientId)}>Abrir ficha del cliente →</a></article>)}</div>
    </section>}
    {adminIssues.length>0&&<section className="unifiedGuide" aria-label="Datos administrativos pendientes"><h4>Datos por revisar antes de confirmar</h4>{adminIssues.map((x,i)=><p key={i}><b>{x.level}: {x.item}</b> · {x.reason} <button type="button" onClick={()=>editRow(x.row)}>Corregir</button></p>)}</section>}
    <section className="unifiedGuide" aria-label="Datos extraídos"><h4>Revisar datos extraídos</h4>

@@ -1,8 +1,9 @@
 "use client";
 import {useEffect,useId,useRef,useState,type KeyboardEvent} from "react";
 import {canonicalRegion,chileRegions,regionNames} from "@/lib/chile-regions";
+import {configuredMonthlyBudget} from "@/lib/client-budget-record";
 export type ResponsibleContact={name?:string|null;rut?:string|null;phone?:string|null;email?:string|null};
-export type ContactSettings={contract_contacts?:ResponsibleContact[];region?:string|null;commune?:string|null};
+export type ContactSettings={contract_contacts?:ResponsibleContact[];region?:string|null;commune?:string|null;material_budget_configured?:boolean};
 const searchText=(s:string)=>s.toLocaleLowerCase("es-CL").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
 function SearchableChoice({label,name,options,initial="",required=false,disabled=false,onSelect}:{label:string;name:string;options:string[];initial?:string;required?:boolean;disabled?:boolean;onSelect?:(value:string)=>void}){
  const id=useId(),ref=useRef<HTMLInputElement>(null),[selected,setSelected]=useState(initial),[query,setQuery]=useState(initial),[open,setOpen]=useState(false),[active,setActive]=useState(0);
@@ -53,6 +54,6 @@ export function ContractDetailsFields({contract,includeRegion=true,includeCode=f
  {includeCode&&<label>Código / ID de licitación<input name="contract_code" defaultValue={contract?.code||""}/></label>}
  <label>Fecha de inicio<input type="date" name="start_date" defaultValue={contract?.start_date||""}/></label>
  <label>Fecha de término<input type="date" name="end_date" defaultValue={contract?.end_date||""}/></label>
- <label>Presupuesto mensual autorizado (CLP netos)<input name="net_budget" type="number" min="0" step="1" defaultValue={contract?.net_budget??""}/></label>
+ <label>Presupuesto mensual autorizado (CLP netos)<input name="net_budget" type="number" min="0" step="1" defaultValue={contract?configuredMonthlyBudget(contract)??"":""} placeholder="Sin configurar"/></label>
  </div></div>{[0,1].map(i=><div key={i} className="supplierSection"><span className="supplierSectionTitle">Hito responsable {i+1} · Contrato</span><div className="supplierGrid"><ContactFields prefix={"hito_"+(i+1)} contact={rules?.contract_contacts?.[i]}/></div></div>)}</>;
 }

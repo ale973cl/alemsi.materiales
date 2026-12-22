@@ -154,13 +154,13 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
  if(view==="campañas"){
   const [campaignResult,clientsResult]=await Promise.all([
    supabase.from("campaigns").select("id,label,status,created_at,contracts(name,clients(legal_name)),campaign_installations(campaign_id,installation_id,status,justification,installations(id,name,region,city,commune,contracts(id,name,clients(id,legal_name))))").order("created_at",{ascending:false}),
-   supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name")
+   supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,rules,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name")
   ]);
   campaigns=campaignResult.data||[];clientInstallations=clientsResult.data||[];
  }
 
  if(view==="matriz"&&["Admin Total","Gerencia","Admin"].includes(profile.role)){
-  const clientsResult=await supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,active,installations(id,name,address,region,city,commune,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name");
+  const clientsResult=await supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,rules,active,installations(id,name,address,region,city,commune,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name");
   if(clientsResult.error)throw new Error("No fue posible cargar los contratos de planificación.");
   clientInstallations=clientsResult.data||[];
  }
@@ -191,7 +191,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   const [dispatchResult,campaignResult,clientsResult,catalogResult,usersResult]=await Promise.all([
    loadDispatches(supabase),
    supabase.from("campaigns").select("id,label,status,created_at,contracts(name,clients(legal_name)),campaign_installations(campaign_id,installation_id,status,justification,installations(id,name,region,city,commune,contracts(id,name,clients(id,legal_name))))").order("created_at",{ascending:false}),
-   supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name"),
+   supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,rules,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name"),
    loadMaterialCatalog(supabase),
    supabase.from("user_profiles").select("id,full_name,email,role,active,created_at").eq("active",true).order("full_name")
   ]);
