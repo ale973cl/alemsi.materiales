@@ -2,13 +2,14 @@
 
 import {useMemo,useRef,useState} from "react";
 import {confirmUnifiedClientCsv,previewUnifiedClientCsv,previewMaterialCoverage} from "@/app/client-unified-import-actions";
-import type {UnifiedCsvRow} from "@/lib/client-unified-import";
+import type {UnifiedCsvRow,ExistingAdministrativeReview,InstallationContactReview} from "@/lib/client-unified-import";
+import {directoryHref,clientHref} from "@/lib/installation-contact-status";
 
 type Detail={row:number;level:"Cliente"|"Contrato"|"Instalación"|"Material";item:string;status:"NUEVO"|"EXISTE"|"CONFLICTO"|"DUPLICADO";reason?:string};
 type Summary={rows:number;clientsNew:number;clientsExisting:number;contractsNew:number;contractsExisting:number;installationsNew:number;installationsExisting:number;assignmentsNew:number;assignmentsExisting:number;conflicts:number;duplicates:number;newTotal:number};
 
 const TEMPLATE="/plantilla-cliente-contrato-instalacion.csv";
-const CSV_HEADERS="cliente_nombre;cliente_rut;cliente_correo;cliente_telefono;contrato_nombre;contrato_codigo;presupuesto_neto_clp;instalacion_nombre;region;comuna;direccion;contacto_entrega;correo_entrega;periodicidad_contrato;ciudad";
+const CSV_HEADERS="cliente_nombre;cliente_rut;cliente_correo;cliente_telefono;contrato_nombre;contrato_codigo;presupuesto_neto_clp;instalacion_nombre;region;comuna;direccion;contacto_entrega;correo_entrega;periodicidad_contrato;ciudad;empresa_adjudicada;empresa_adjudicada_rut;cliente_region;cliente_ciudad;cliente_comuna;cliente_direccion;contrato_region;contrato_fecha_inicio;contrato_fecha_termino;ito_1_nombre;ito_1_rut;ito_1_telefono;ito_1_correo;ito_2_nombre;ito_2_rut;ito_2_telefono;ito_2_correo;instalacion_responsable_nombre;instalacion_responsable_rut;instalacion_responsable_telefono;instalacion_responsable_correo";
 
 const PROMPT=`Eres extractor documental del sistema ALEMSI Materiales. Usa EXCLUSIVAMENTE los documentos adjuntos: contrato, bases administrativas, bases técnicas y anexos. No inventes información.
 
@@ -20,10 +21,15 @@ ${CSV_HEADERS}
 
 REGLAS DEL CSV
 - Una fila por instalación de cada contrato; repite los datos de cliente y contrato en esas filas. Si no hay instalaciones documentadas, crea una fila con instalacion_nombre vacío.
-- Solo datos explícitos en las bases. Campos sin evidencia = celdas vacías; nunca inventar datos.
+- Solo datos explícitos en las bases, contrato firmado, resolución de adjudicación y anexos. Campos sin evidencia = celdas vacías; nunca inventar datos.
+- CLIENTE: razón social, RUT, correo y teléfono centrales; cliente_region, cliente_ciudad, cliente_comuna y cliente_direccion corresponden únicamente a la casa matriz o dirección central documentada del mandante, no a las sucursales.
+- ADJUDICACIÓN: extrae empresa_adjudicada y empresa_adjudicada_rut de la resolución de adjudicación o contrato. No confundas organismo licitante, oferente, proveedor mencionado ni adjudicatario. Si no existe evidencia de adjudicación, deja vacío para revisión.
+- CONTRATO: región del servicio, código, inicio y término (AAAA-MM-DD), presupuesto mensual NETO exclusivamente de materiales autorizado; ITO/Hito 1 y 2 (nombre, RUT, teléfono, correo). No uses datos del contacto de recepción como datos de ITO.
+- INSTALACIONES: identifica cada oficina con su propia región, comuna, ciudad, dirección y responsable permanente (nombre, RUT, teléfono y correo). contacto_entrega y correo_entrega son distintos del responsable permanente. Si falta un dato, no lo copies de la casa matriz.
+- Usa el informe separado para citar la fuente y página de los datos encontrados y listar los faltantes por cliente, contrato e instalación.
 - cliente_rut: solo si está documentado, conserva el dígito verificador.
 - contrato_codigo: código/ID oficial, si está documentado.
-- presupuesto_neto_clp: solo monto NETO verificable, sin símbolo de moneda, sin puntos de miles.
+- presupuesto_neto_clp: solo presupuesto MENSUAL NETO autorizado para materiales, verificable, sin símbolo de moneda ni puntos de miles. Nunca el monto total del servicio de aseo.
 - periodicidad_contrato: frecuencia del CONTRATO cuando esté especificada; no confundir frecuencia de aseo con periodicidad de abastecimiento.
 - Una sola fila por instalación, no repetirla por cada material.
 - Los nombres de columnas no llevan tildes. Para el CONTENIDO, conserva español correcto y acentos en UTF-8; nunca entregues texto corrupto como "RegiÃ³n" o "SubsecretarÃ­a".
@@ -39,6 +45,27 @@ ENTREGA FINAL
 1. Archivo CSV administrativo descargable (UTF-8; separador ;).
 2. Informe de obligaciones independiente (texto o documento). Si la plataforma no puede adjuntar archivos, presenta ambos resultados claramente separados para guardarlos por separado. El informe JAMÁS forma parte del CSV.`;
 const HEADER_ALIASES:Record<string,string[]> = {
+ awarded_company:["empresa_adjudicada"],
+ awarded_company_rut:["empresa_adjudicada_rut"],
+ hq_region:["cliente_region"],
+ hq_city:["cliente_ciudad"],
+ hq_commune:["cliente_comuna"],
+ hq_address:["cliente_direccion"],
+ contract_region:["contrato_region"],
+ contract_start:["contrato_fecha_inicio"],
+ contract_end:["contrato_fecha_termino"],
+ hito_1_name:["ito_1_nombre"],
+ hito_1_rut:["ito_1_rut"],
+ hito_1_phone:["ito_1_telefono"],
+ hito_1_email:["ito_1_correo"],
+ hito_2_name:["ito_2_nombre"],
+ hito_2_rut:["ito_2_rut"],
+ hito_2_phone:["ito_2_telefono"],
+ hito_2_email:["ito_2_correo"],
+ responsible_name:["instalacion_responsable_nombre"],
+ responsible_rut:["instalacion_responsable_rut"],
+ responsible_phone:["instalacion_responsable_telefono"],
+ responsible_email:["instalacion_responsable_correo"],
  client_name:["cliente_nombre","cliente","nombre_cliente","razon_social","razon_social_cliente"],
  client_rut:["cliente_rut","rut","rut_cliente"],
  client_email:["cliente_correo","correo_cliente","email_cliente","correo","email"],
@@ -107,20 +134,24 @@ export default function UnifiedClientImportPanel(){
  const [showPrompt,setShowPrompt]=useState(false);
  const [showGuide,setShowGuide]=useState(false);
  const [onlyConflicts,setOnlyConflicts]=useState(false);
+ const [existingReview,setExistingReview]=useState<ExistingAdministrativeReview[]>([]);
+ const [contactsPending,setContactsPending]=useState<InstallationContactReview[]>([]);
+ const [adminIssues,setAdminIssues]=useState<Array<{row:number;level:string;item:string;reason:string}>>([]);
+ const [centers,setCenters]=useState<Array<{id:string;name:string;rut:string}>>([]);
  const [editingRow,setEditingRow]=useState<number|null>(null);
  const [draft,setDraft]=useState<Partial<UnifiedCsvRow>>({});
- const editableFields:Array<[keyof UnifiedCsvRow,string]>=[
-  ["client_name","Cliente"],["client_rut","RUT"],["contract_name","Contrato"],["contract_code","Código contrato"],
-  ["installation_name","Instalación"],["region","Región"],["commune","Comuna"],["city","Ciudad"],
-  ["address","Dirección"],["delivery_contact","Contacto entrega"],["delivery_email","Correo entrega"]
- ];
+
+ const clientFields:Array<[keyof UnifiedCsvRow,string]>=[["client_name","Cliente"],["client_rut","RUT"],["client_email","Correo central"],["client_phone","Teléfono central"],["awarded_company","Empresa adjudicada"],["awarded_company_rut","RUT empresa adjudicada"],["hq_region","Región casa matriz"],["hq_city","Ciudad casa matriz"],["hq_commune","Comuna casa matriz"],["hq_address","Dirección casa matriz"]];
+ const contractFields:Array<[keyof UnifiedCsvRow,string]>=[["contract_name","Contrato"],["contract_code","Código contrato"],["contract_budget","Presupuesto mensual materiales (neto)"],["contract_periodicity","Periodicidad abastecimiento"],["contract_region","Región contrato"],["contract_start","Fecha inicio contrato"],["contract_end","Fecha término contrato"],["hito_1_name","ITO/Hito 1 nombre"],["hito_1_rut","ITO/Hito 1 RUT"],["hito_1_phone","ITO/Hito 1 teléfono"],["hito_1_email","ITO/Hito 1 correo"],["hito_2_name","ITO/Hito 2 nombre"],["hito_2_rut","ITO/Hito 2 RUT"],["hito_2_phone","ITO/Hito 2 teléfono"],["hito_2_email","ITO/Hito 2 correo"]];
+ const installationFields:Array<[keyof UnifiedCsvRow,string]>=[["installation_name","Instalación"],["region","Región"],["commune","Comuna"],["city","Ciudad"],["address","Dirección"],["delivery_contact","Contacto entrega"],["delivery_email","Correo entrega"],["responsible_name","Responsable instalación nombre"],["responsible_rut","Responsable instalación RUT"],["responsible_phone","Responsable instalación teléfono"],["responsible_email","Responsable instalación correo"]];
+ const groups=[["Cliente y casa matriz",clientFields],["Contrato e ITO",contractFields],["Instalación",installationFields]] as const;
 
  async function recheck(next:UnifiedCsvRow[],feedback:string){
   setBusy(true);setMessage("");
   try{
-   if(!next.length){setRows([]);setPreview(null);setSummary(null);setEditingRow(null);setMessage("No quedan filas para importar.");return;}
+   if(!next.length){setRows([]);setPreview(null);setSummary(null);setAdminIssues([]);setExistingReview([]);setContactsPending([]);setEditingRow(null);setMessage("No quedan filas para importar.");return;}
    const result=await previewUnifiedClientCsv(next);
-   setRows(next);setPreview({summary:result.summary,details:result.details as Detail[]});setSummary(result.summary);
+   setRows(next);setPreview({summary:result.summary,details:result.details as Detail[]});setSummary(result.summary);setAdminIssues(result.adminIssues);setCenters(result.centers);setExistingReview(result.existingReview);setContactsPending(result.installationContactsPending);
    setEditingRow(null);setDraft({});setMessage(feedback);
   }catch(error:any){setMessage(error?.message||"No se pudo validar la modificación");}
   finally{setBusy(false);}
@@ -130,11 +161,24 @@ export default function UnifiedClientImportPanel(){
   if(!current)return;
   setEditingRow(number);setDraft({...current});
  };
- const saveEdited=()=>{if(editingRow!==null)void recheck(rows.map(r=>r.row===editingRow?{...r,...draft,row:r.row}:r),"Fila corregida. Vista previa recalculada; ningún cambio guardado todavía en Supabase.");};
+
+ const saveEdited=()=>{
+  const original=rows.find(r=>r.row===editingRow);if(!original)return;
+  const rut=(v:unknown)=>String(v??"").replace(/[^0-9kK]/g,"").toUpperCase();
+  const norm=(v:unknown)=>String(v??"").trim().toLocaleLowerCase("es-CL");
+  const changes=(fields:Array<[keyof UnifiedCsvRow,string]>)=>Object.fromEntries(fields.filter(([key])=>String(draft[key]??"")!==String(original[key]??"")).map(([key])=>[key,draft[key]??""]));
+  const sharedClient=changes(clientFields),sharedContract=changes(contractFields);
+  void recheck(rows.map(r=>{
+   if(r.row===editingRow)return {...r,...draft,row:r.row};
+   if(rut(r.client_rut)!==rut(original.client_rut))return r;
+   const sameContract=original.contract_code?norm(r.contract_code)===norm(original.contract_code):norm(r.contract_name)===norm(original.contract_name)&&!r.contract_code;
+   return {...r,...sharedClient,...(sameContract?sharedContract:{})};
+  }),"Datos corregidos y validados. Se actualizaron las filas relacionadas dentro del archivo; nada se ha guardado en la base.");
+ };
  const discardRow=(number:number)=>{if(window.confirm(`Descartar la fila ${number} de esta importación? No elimina registros existentes.`))void recheck(rows.filter(r=>r.row!==number),"Fila descartada únicamente de esta importación. Vista previa recalculada.");};
 
 
- const reset=()=>{setRows([]);setPreview(null);setSummary(null);setMessage("");setFileName("");setOnlyConflicts(false);setEditingRow(null);setDraft({});if(inputRef.current)inputRef.current.value="";};
+ const reset=()=>{setAdminIssues([]);setExistingReview([]);setContactsPending([]);setCenters([]);setRows([]);setPreview(null);setSummary(null);setMessage("");setFileName("");setOnlyConflicts(false);setEditingRow(null);setDraft({});if(inputRef.current)inputRef.current.value="";};
 
  const copyPrompt=async()=>{
   try{
@@ -149,7 +193,7 @@ export default function UnifiedClientImportPanel(){
  };
 
  async function loadFile(file:File){
-  setBusy(true);setMessage("");setPreview(null);setSummary(null);setEditingRow(null);setDraft({});
+  setBusy(true);setMessage("");setPreview(null);setSummary(null);setAdminIssues([]);setExistingReview([]);setContactsPending([]);setEditingRow(null);setDraft({});
   try{
    if(file.size>4_000_000)throw new Error("El CSV supera el máximo de 4 MB");
    const content=(await file.text()).replace(/^\uFEFF/,"");
@@ -176,7 +220,7 @@ export default function UnifiedClientImportPanel(){
    setRows(parsedRows);setFileName(file.name);
    const result=await previewUnifiedClientCsv(parsedRows);
    setPreview({summary:result.summary,details:result.details as Detail[]});
-   setSummary(result.summary);
+   setSummary(result.summary);setAdminIssues(result.adminIssues);setCenters(result.centers);setExistingReview(result.existingReview);setContactsPending(result.installationContactsPending);
   }catch(error:any){setMessage(error?.message||"No se pudo analizar el CSV");}
   finally{setBusy(false);}
  }
@@ -187,7 +231,7 @@ export default function UnifiedClientImportPanel(){
   try{
    const result=await confirmUnifiedClientCsv(rows,fileName);
    setMessage(result.message);
-   setSummary(result.summary);
+   setSummary(result.summary);setAdminIssues([]);setExistingReview([]);setContactsPending([]);
    setPreview(null);
    window.setTimeout(()=>window.location.reload(),1600);
   }catch(error:any){setMessage(error?.message||"No se pudo confirmar la importación");}
@@ -207,7 +251,8 @@ export default function UnifiedClientImportPanel(){
 
  return <div className="unifiedImport">
   <style dangerouslySetInnerHTML={{__html:`
-   .unifiedImport{margin:12px 0;padding:16px;border:1px solid #9bcac2;border-radius:14px;background:#f6fbfa}
+   .unifiedExistingGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:8px}.unifiedExistingGrid article{border:1px solid #d7e4eb;border-radius:9px;padding:10px;min-width:0;background:#fff;display:grid;gap:6px}.unifiedExistingGrid header{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.unifiedExistingGrid header div,.unifiedExistingValues>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}.unifiedExistingGrid small{color:#526578;font-size:11px}.unifiedExistingValues{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px}.unifiedExistingGrid a{font-size:13px;color:#0b5b55;font-weight:700}.unifiedExistingGrid .CONFLICTO{color:#99401d;font-size:12px}
+  .unifiedImport{margin:12px 0;padding:16px;border:1px solid #9bcac2;border-radius:14px;background:#f6fbfa}
    .unifiedHead{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
    .unifiedHead h3{margin:0;color:#0b2f4a}.unifiedHead p{margin:5px 0 0;color:#557084;max-width:760px}
    .unifiedToolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:13px 0}
@@ -243,7 +288,7 @@ export default function UnifiedClientImportPanel(){
    <button type="button" onClick={()=>setShowPrompt(v=>!v)}>{showPrompt?"Ocultar prompt":"Ver prompt"}</button>
    <button type="button" onClick={()=>{setShowGuide(true);window.setTimeout(()=>guideRef.current?.scrollIntoView({behavior:"smooth"}),50);}}>Guía de uso</button>
   </div>
-  <details><summary>Formato CSV</summary><p>UTF-8 · separador punto y coma · 15 columnas administrativas. En formatos antiguos de 21 columnas se ignoran materiales y cantidades. Una carga idéntica no duplica registros.</p></details>
+  <details><summary>Formato CSV</summary><p>UTF-8 · separador punto y coma · 36 columnas administrativas. Se admiten CSV anteriores; completa los datos faltantes en la revisión. Se ignoran materiales y cantidades de formatos históricos. Una carga idéntica no duplica registros.</p></details>
   <section className="unifiedGuide" aria-label="Cobertura del Maestro de Materiales">
    <h4>Consultar cobertura de materiales existentes</h4>
    <p>Una línea por material solicitado en las bases. El análisis no crea productos ni asigna materiales. Sin coincidencias, no hay preselección.</p>
@@ -271,12 +316,30 @@ export default function UnifiedClientImportPanel(){
     <b>{fileName||"Vista previa"}</b>
     <label style={{display:"flex",gap:7,alignItems:"center",fontWeight:700}}><input type="checkbox" checked={onlyConflicts} onChange={e=>setOnlyConflicts(e.target.checked)}/>Ver solo conflictos y duplicadas</label>
    </div>
+
+
+   {contactsPending.length>0&&<section className="unifiedGuide" aria-label="Contactos de instalación por completar"><h4>Instalaciones con contacto por completar ({contactsPending.length})</h4><p>Los datos del responsable documentados para instalaciones nuevas se guardan automáticamente en su ficha. Si no están en la licitación, puedes completarlos ahora o desde el directorio después. Las fichas existentes no se sobrescriben.</p><div className="unifiedExistingGrid">{contactsPending.map(x=><article key={x.key}><header><div><small>{x.client} · {x.contract}</small><b>{x.name}</b></div><span className="tag CONFLICTO">Por completar</span></header><p><b>Falta:</b> {x.missing.join(", ")}</p>{x.documented.length>0&&<p>Dato en el documento para revisar: {x.documented.join(", ")}</p>}{x.clientId&&x.installationId?<a href={directoryHref(x.clientId,x.installationId)}>Abrir contacto de esta instalación →</a>:x.row!==undefined?<button type="button" onClick={()=>editRow(x.row!)}>Completar fila</button>:<small>Completar en el directorio una vez creada.</small>}</article>)}</div></section>}
+   {existingReview.length>0&&<section className="unifiedGuide" aria-label="Comparación con registros existentes">
+   <h4>Datos de registros existentes por revisar ({existingReview.length})</h4>
+   <p>Estos datos no se sobrescriben en la importación. Compara lo documentado con lo guardado y corrige la ficha desde Clientes o Directorio de instalaciones si corresponde.</p>
+   <div className="unifiedExistingGrid">{existingReview.map((x,i)=><article key={i}><header><div><small>{x.level} · {x.item}</small><b>{x.field}</b></div><span className="tag CONFLICTO">{x.status==="FALTANTE"?"Por completar":"Revisar diferencia"}</span></header><div className="unifiedExistingValues"><div><small>Guardado</small><span>{x.stored||"Sin dato"}</span></div><div><small>Documento</small><span>{x.incoming}</span></div></div><a href={x.level==="Instalación"&&x.field.startsWith("Responsable ·")?directoryHref(x.clientId,x.id):clientHref(x.clientId)}>{x.level==="Instalación"&&x.field.startsWith("Responsable ·")?"Abrir contacto de instalación →":"Abrir ficha del cliente →"}</a></article>)}</div>
+   </section>}
+   {adminIssues.length>0&&<section className="unifiedGuide" aria-label="Datos administrativos pendientes"><h4>Datos por revisar antes de confirmar</h4>{adminIssues.map((x,i)=><p key={i}><b>{x.level}: {x.item}</b> · {x.reason} <button type="button" onClick={()=>editRow(x.row)}>Corregir</button></p>)}</section>}
+   <section className="unifiedGuide" aria-label="Datos extraídos"><h4>Revisar datos extraídos</h4>
+    {rows.map((r,i)=><details key={r.row??i} style={{borderBottom:"1px solid #d7e4eb",padding:"9px 0"}}><summary>{r.client_name} · {r.installation_name||r.contract_name||"Sin instalación"} <span style={{color:"#557084"}}>Fila {r.row}</span></summary>
+    {groups.map(([title,fields])=><div key={title} style={{margin:"8px 0"}}><b>{title}</b><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:5,fontSize:12}}>{fields.map(([key,label])=><span key={key}><b>{label}:</b> {String(r[key]??"").trim()||"Sin dato"}</span>)}</div></div>)}
+    <button type="button" disabled={busy} onClick={()=>editRow(r.row??i+2)}>Completar / corregir</button></details>)}
+   </section>
    {editingRow!==null&&<section className="unifiedGuide" aria-label="Editar fila del CSV">
     <h4>Corregir fila {editingRow}</h4>
     
+
+    {groups.map(([title,fields])=><fieldset key={title} style={{border:"1px solid #d7e4eb",borderRadius:8,marginBottom:10}}><legend>{title}</legend>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:8}}>
-     {editableFields.map(([key,label])=><label key={String(key)} style={{display:"grid",gap:3,fontSize:12}}>{label}<input value={String(draft[key]??"")} onChange={e=>setDraft(old=>({...old,[key]:e.target.value}))} disabled={busy}/></label>)}
-    </div>
+     {fields.map(([key,label])=><label key={String(key)} style={{display:"grid",gap:3,fontSize:12}}>{label}
+     {key==="awarded_company"?<select value={String(draft.awarded_company??"")} disabled={busy} onChange={e=>{const selected=centers.find(c=>c.name===e.target.value);setDraft(old=>({...old,awarded_company:e.target.value,awarded_company_rut:selected?.rut||""}));}}><option value="">Selecciona empresa adjudicada</option>{draft.awarded_company&&!centers.some(c=>c.name===draft.awarded_company)&&<option value={draft.awarded_company}>{draft.awarded_company} (revisar)</option>}{centers.map(c=><option key={c.id} value={c.name}>{c.name}</option>)}</select>:<input value={String(draft[key]??"")} onChange={e=>setDraft(old=>({...old,[key]:e.target.value}))} disabled={busy}/>}
+     </label>)}
+    </div></fieldset>)}
     <div className="unifiedActions"><button type="button" disabled={busy} onClick={saveEdited}>Guardar corrección y validar</button><button type="button" className="secondary" onClick={()=>{setEditingRow(null);setDraft({});}}>Cancelar edición</button></div>
    </section>}
    <div className="unifiedTable"><table><thead><tr><th>Fila</th><th>Nivel</th><th>Elemento</th><th>Resultado</th><th>Detalle</th><th>Resolver</th></tr></thead><tbody>
@@ -285,7 +348,7 @@ export default function UnifiedClientImportPanel(){
    {visible.length===0&&<p className="note">No hay conflictos ni duplicados en este archivo.</p>}
    {summary&&(summary.conflicts>0||summary.duplicates>0)&&<p className="warning"><b>Resuelve los registros problemáticos aquí mismo:</b> Editar y revalidar o Descartar fila. Puedes confirmar los registros nuevos válidos sin modificar los existentes.</p>}
    <div className="unifiedActions">
-    <button type="button" disabled={busy||!summary||summary.newTotal===0} onClick={()=>void confirm()}>{busy?"Confirmando…":summary&&summary.newTotal>0?`Confirmar importación (${summary.newTotal} nuevos)`:"Sin registros nuevos"}</button>
+    <button type="button" disabled={busy||!summary||summary.newTotal===0||adminIssues.length>0} onClick={()=>void confirm()}>{busy?"Confirmando…":summary&&summary.newTotal>0?`Confirmar importación (${summary.newTotal} nuevos)`:"Sin registros nuevos"}</button>
     <button type="button" className="secondary" disabled={busy} onClick={reset}>Cancelar</button>
    </div>
   </>}

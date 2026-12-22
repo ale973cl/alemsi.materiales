@@ -8,7 +8,7 @@ type Stop={id:string;dispatch_id:string;delivery_order:number;dispatches:any};
 type Route={id:string;route_name:string;planned_date:string;status:string;delivery_assignee_id:string|null;delivery_route_dispatches:Stop[]};
 const processed=new Set(["Entregado conforme","Entrega con observaciones","Entrega parcial regularizada","Entrega parcial","Rechazado/No entregado"]);
 const closed=new Set(["Anulado"]);
-export default function FieldDispatch({userId,operatorName}:{userId:string;operatorName:string}){
+export default function FieldDispatch({userId,operatorName,canManageContacts=false}:{userId:string;operatorName:string;canManageContacts?:boolean}){
  const [checked,setChecked]=useState<string[]>([]),[chain,setChain]=useState<string[]>([]),[batchMode,setBatchMode]=useState<"chain"|"group"|null>(null);
  const [routes,setRoutes]=useState<Route[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[selected,setSelected]=useState(""),[tab,setTab]=useState<"active"|"processed">("active"),[delivery,setDelivery]=useState<any>(null);
  const reload=useCallback(async()=>{try{const response=await fetch("/api/delivery-routes",{cache:"no-store"});const body=await response.json();if(!response.ok)throw new Error(body.error||"No se pudieron cargar las rutas");setRoutes(body.routes||[]);setError("")}catch(e:any){setError(e.message||"Error de conexión")}finally{setLoading(false)}},[]);
@@ -26,7 +26,7 @@ export default function FieldDispatch({userId,operatorName}:{userId:string;opera
  const finishDelivery=()=>{const finished=delivery?.id;setDelivery(null);setTab("active");setChecked(old=>old.filter(id=>id!==finished));const remaining=chain.filter(id=>id!==finished);setChain(remaining);void reload();if(batchMode==="chain"&&remaining.length){const next=pending.find(s=>s.dispatch_id===remaining[0]);if(next){setDelivery(next.dispatches);return}}if(!remaining.length)setBatchMode(null)};
  const claim=async(id:string)=>{setBusy(true);try{const {claimAvailableDeliveryRoute}=await import("@/app/route-actions");await claimAvailableDeliveryRoute(id);await reload();setSelected(id);setTab("active")}catch(e:any){setError(e.message||"No se pudo tomar la ruta")}finally{setBusy(false)}};
  return <main className="fieldDispatch">
-  <header className="fieldHeader"><div><small>ALEMSI MATERIALES</small><h1>Despacho en Terreno</h1><span>{operatorName}</span></div><div className="operationalPageActions"><OperationalInduction account={userId} view="terreno"/><Link href="/">Inicio</Link></div></header>
+  <header className="fieldHeader"><div><small>ALEMSI MATERIALES</small><h1>Despacho en Terreno</h1><span>{operatorName}</span></div><div className="operationalPageActions"><OperationalInduction account={userId} view="terreno"/>{canManageContacts&&<Link href="/contactos-instalaciones?from=terreno">Actualizar contactos</Link>}<Link href="/">Inicio</Link></div></header>
   {error&&<p role="alert" className="fieldError">{error} <button onClick={()=>void reload()}>Reintentar</button></p>}
   {loading?<p>Cargando rutas…</p>:<>
    {mine.length>1&&<label className="fieldSelect">Mi ruta<select value={route?.id||""} onChange={e=>{setSelected(e.target.value);setTab("active");setChecked([]);setChain([]);setBatchMode(null)}}>{mine.map(r=><option value={r.id} key={r.id}>{r.route_name}</option>)}</select></label>}

@@ -201,7 +201,7 @@ test('V3 opera en Preview y producción solo en la base autorizada',()=>{
  assert.equal(receiptConfirmationForRole('Finanzas',match).enabled,false);
 });
 
-import {paymentDueDate,validateReceiptPayment} from "../src/lib/receipt-method.ts";
+import {paymentDueDate,validateReceiptPayment,editReceiptNet,editReceiptVat,emptyReceiptAmountDraft} from "../src/lib/receipt-method.ts";
 test("condición de pago y vencimiento comercial se conservan sin inventar fecha SII",()=>{assert.equal(paymentDueDate("2026-11-30","Crédito",30),"2026-12-30");assert.equal(paymentDueDate("2026-11-30","Contado",30),"2026-11-30");assert.equal(validateReceiptPayment("2026-11-30","Crédito",30,"2027-01-15").payment_due,"2027-01-15");assert.equal(validateReceiptPayment("2026-11-30","Sin confirmar",0,"").payment_due,null);assert.throws(()=>validateReceiptPayment("2026-11-30","Crédito",-1,""));});
 test("recepción manual y Gemini son excluyentes y comparten confirmación",async()=>{for(const name of ["ConnectedReceiptModule","ReceiptNoOcPanel"]){const s=await readFile(new URL("../src/components/modules/"+name+".tsx",import.meta.url),"utf8");assert.match(s,/method==="gemini"&&<InvoiceReader compact/);assert.match(s,/method&&\(method==="manual"\|\|readReady\)/);assert.match(s,/ReceiptPaymentFields/);}});
 
@@ -477,4 +477,15 @@ test('La guía firmada y su exportación nunca reemplazan un cero por cantidad p
  const screen=await readFile(new URL('../src/app/despachos/[id]/guia/page.tsx',import.meta.url),'utf8');
  assert.match(route,/quantity:dispatchGuideQuantity\(l,true\)/);
  assert.match(screen,/dispatchGuideQuantity\(l,Boolean\(d.delivered_at\)\)/);
+});
+
+test("montos manuales con y sin OC: IVA, edición y reinicio sin ceros en el borrador",()=>{
+ const draft=editReceiptNet(emptyReceiptAmountDraft,"465",true);
+ assert.deepEqual(draft,{net:"465",vat:"88",total:"553"});
+ assert.deepEqual(editReceiptVat(draft,"0"),{net:"465",vat:"0",total:"465"});
+ assert.deepEqual(editReceiptVat(draft,""),{net:"465",vat:"",total:"465"});
+ assert.deepEqual(editReceiptNet(draft,"",true),{net:"",vat:"",total:""});
+ assert.deepEqual(editReceiptNet(draft,"0",true),{net:"0",vat:"0",total:"0"});
+ assert.deepEqual(editReceiptNet(emptyReceiptAmountDraft,"465",false),{net:"465",vat:"",total:""});
+ assert.deepEqual(editReceiptNet(emptyReceiptAmountDraft,"465",true),draft);
 });

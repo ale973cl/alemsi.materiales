@@ -2,7 +2,7 @@
 import BusinessCentersModule from "./BusinessCentersModule";
 import type {BusinessCenter} from "@/lib/business-centers";
 import {OperationalBack} from "@/components/OperationalBack";
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import MaterialsCatalogModule,{type MaterialCatalogRow} from "./MaterialsCatalogModule";
 import ClientsMasterView from "./ClientsMasterView";
 import type {ClientInstallationGroup} from "./ClientInstallationsModule";
@@ -16,12 +16,13 @@ type MasterTab="materials"|"clients"|"suppliers"|"users"|"settings"|"centers"|"d
 type MaterialMasterRow=MaterialCatalogRow&{active?:boolean};
 type ClientMasterGroup=ClientInstallationGroup&{active?:boolean};
 type Props={simple?:boolean;role:string;materials:MaterialMasterRow[];materialSourceCount:number;materialError?:string|null;clients:ClientMasterGroup[];campaigns?:any[];users:UserProfileRow[];currentUserId:string;businessCenters?:BusinessCenter[]|null};
-const labels:Record<MasterTab,string>={materials:"Materiales",clients:"Clientes",suppliers:"Proveedores",users:"Usuarios y perfiles",settings:"Configuración de documentos",centers:"Centros de negocio",deliverers:"Códigos de entrega"};
-const descriptions:Record<MasterTab,string>={materials:"Catálogo, precios, proveedores y carga CSV",clients:"Clientes, contratos, instalaciones y perfiles",suppliers:"Datos tributarios, contactos y condiciones de compra",users:"Usuarios y permisos por función",settings:"Correlativos de guías y parámetros administrativos",centers:"Titulares por RUT para asignar a clientes",deliverers:"Conductores y peonetas: código de 4 dígitos para «Entregado por»"};
+const labels:Record<MasterTab,string>={materials:"Materiales",clients:"Clientes",suppliers:"Proveedores",users:"Usuarios y perfiles",settings:"Configuración de documentos",centers:"Empresas adjudicadas",deliverers:"Códigos de entrega"};
+const descriptions:Record<MasterTab,string>={materials:"Catálogo, precios, proveedores y carga CSV",clients:"Clientes, contratos, instalaciones y perfiles",suppliers:"Datos tributarios, contactos y condiciones de compra",users:"Usuarios y permisos por función",settings:"Correlativos de guías y parámetros administrativos",centers:"Empresas adjudicadas vinculadas a los clientes",deliverers:"Conductores y peonetas: código de 4 dígitos para «Entregado por»"};
 const byStatus=<T extends {active?:boolean}>(rows:T[],status:MasterStatusFilter)=>status==="all"?rows:rows.filter(row=>status==="active"?row.active!==false:row.active===false);
 export default function MastersModule({simple=false,role,materials,materialSourceCount,materialError,clients,campaigns=[],users,currentUserId,businessCenters=null}:Props){
  const allowed=useMemo<MasterTab[]>(()=>role==="Admin Total"?["clients","suppliers","materials","centers","deliverers","users","settings"]:role==="Gerencia"||role==="Admin"?["materials","clients","suppliers","centers","deliverers"]:["materials"],[role]);
  const [tab,setTab]=useState<MasterTab|null>(null),[status,setStatus]=useState<MasterStatusFilter>("active");
+ useEffect(()=>{const params=new URLSearchParams(window.location.search);if(allowed.includes("clients")&&(params.has("cliente")||params.get("accion")==="nuevo")){setTab("clients");if(params.has("cliente"))setStatus("all");}},[allowed]);
  const filteredMaterials=useMemo(()=>byStatus(materials,status),[materials,status]),filteredClients=useMemo(()=>byStatus(clients,status),[clients,status]),filteredUsers=useMemo(()=>byStatus(users,status),[users,status]);
  const changeTab=(next:MasterTab)=>{setTab(next);setStatus("active")},backToMasters=()=>{setTab(null);setStatus("active")};
  const statusNavigation=<div className="mastersNavActions"><OperationalBack depth={1}><button type="button" className="mastersBack" onClick={backToMasters}>← Maestros</button></OperationalBack><div className="mastersStatusTabs"><button type="button" className={status==="active"?"active":""} aria-pressed={status==="active"} onClick={()=>setStatus("active")}>Activos</button><button type="button" className={status==="inactive"?"active":""} aria-pressed={status==="inactive"} onClick={()=>setStatus("inactive")}>Desactivados</button><button type="button" className={status==="all"?"active":""} aria-pressed={status==="all"} onClick={()=>setStatus("all")}>Todos</button></div></div>;

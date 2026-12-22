@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildUnifiedPlan,isValidRut,runUnifiedCommit} from '../src/lib/client-unified-import.ts';
+import {buildUnifiedPlan,isValidRut,runUnifiedCommit,compareExistingAdministrative,installationContactReview} from '../src/lib/client-unified-import.ts';
 
 const materials=[
  {id:'m1',name:'Guante de nitrilo',presentation:'Caja 100 unidades',unit:'Caja',supplier_code:'MAT-01'},
@@ -194,3 +194,71 @@ test('la reversión informa registros que no pudo eliminar',async()=>{
   return true;
  });
 });
+
+test('extracción administrativa: casa matriz, adjudicada e ITO son independientes de dos sedes',()=>{
+ const first=row({awarded_company:'Empresa QA',awarded_company_rut:'76543210-3',hq_region:'Biobío',hq_commune:'Concepción',hq_address:'Central 100',contract_region:'Biobío',contract_start:'2026-01-01',contract_end:'2026-12-31',hito_1_name:'ITO QA',hito_1_email:'ito@ejemplo.cl',installation_name:'Cañete',region:'Biobío',commune:'Cañete',address:'Sede 1',responsible_name:'Encargado 1'});
+ const second=row({installation_name:'Mulchén',region:'Biobío',commune:'Mulchén',address:'Sede 2',responsible_name:'Encargado 2',hito_2_name:'ITO suplente'});
+ const plan=buildUnifiedPlan([first,second],{clients:[],materials:[],assignments:[]});
+ assert.equal(plan.summary.newTotal,4);
+ assert.equal(plan.clients[0].address,'Central 100');
+ assert.equal(plan.clients[0].metadata.hq_commune,'Concepción');
+ assert.equal(plan.clients[0].metadata.awarded_company,'Empresa QA');
+ assert.equal(plan.contracts[0].metadata.hito_1_email,'ito@ejemplo.cl');
+ assert.equal(plan.contracts[0].metadata.hito_2_name,'ITO suplente');
+ assert.equal(plan.contracts[0].metadata.contract_end,'2026-12-31');
+ assert.equal(plan.installations[0].address,'Sede 1');
+ assert.equal(plan.installations[1].metadata.responsible_name,'Encargado 2');
+ assert.equal(plan.summary.conflicts,0);
+});
+test('datos centrales incompatibles no crean un cliente ni contratos dependientes',()=>{
+ const plan=buildUnifiedPlan([row({hq_address:'Central 1',installation_name:'A'}),row({hq_address:'Central 2',installation_name:'B'})],{clients:[],materials:[],assignments:[]});
+ assert.equal(plan.summary.newTotal,0);
+ assert.ok(plan.summary.conflicts>0);
+});
+test('no se toma la dirección de una instalación como casa matriz',()=>{
+ const plan=buildUnifiedPlan([row({installation_name:'Sede',address:'Sede 1'})],{clients:[],materials:[],assignments:[]});
+ assert.equal(plan.clients[0].address,null);
+ assert.equal(plan.installations[0].address,'Sede 1');
+});
+
+test('datos de fichas existentes se comparan por nivel, no se sobrescriben ni duplican',()=>{
+ const incoming=row({client_rut:'76.543.210-3',hq_region:'Biobío',hq_commune:'Concepción',hq_address:'Serrano 529',awarded_company:'Empresa QA',awarded_company_rut:'76.543.210-3',client_phone:'123',contract_region:'Biobío',contract_start:'2026-01-01',hito_1_name:'ITO documentada',installation_name:'Sede',region:'Biobío',commune:'Cañete',address:'Sede 2',responsible_name:'Encargado documentado'});
+ const existing={clients:[{id:'c1',legal_name:'QA Import SpA',rut:'76543210-3',central_email:'qa@import.cl',central_phone:'123',business_center_id:'center1',business_center:'Empresa QA',tender_data:{headquarters:{region:'Biobío',commune:'Concepción'}},address:null,contracts:[{id:'k1',name:'QA Contrato Uno',code:'QA-CT-01',net_budget:1000000,start_date:'2026-01-01',rules:{region:'Biobío',periodicity:'Mensual',contract_contacts:[{name:'ITO anterior'}]},installations:[{id:'i1',name:'Sede',region:'Biobío',commune:'Cañete',address:'Sede 1',base_data:{responsible_contact:{}}}]}]}],materials,assignments:[]};
+ const before=JSON.stringify(existing);
+ const diff=compareExistingAdministrative([incoming,{...incoming,row:3}],existing,[{id:'center1',name:'Empresa QA',rut:'76543210-3'}]);
+ assert.deepEqual(diff.map(x=>[x.level,x.field,x.status]),[
+  ['Cliente','Dirección casa matriz','FALTANTE'],['Contrato','ITO/Hito 1 · Nombre','DIFERENCIA'],['Instalación','Dirección','DIFERENCIA'],['Instalación','Responsable · Nombre','FALTANTE']
+ ]);
+ assert.equal(buildUnifiedPlan([incoming],existing).summary.newTotal,0);
+ assert.equal(JSON.stringify(existing),before);
+});
+test('comparación omite campos no acreditados, contratos de distinto código y RUT ambiguos',()=>{
+ const existing={clients:[{id:'c1',legal_name:'QA Import SpA',rut:'76543210-3',contracts:[{id:'k1',name:'QA Contrato Uno',code:'OTRO'}]}],materials:[],assignments:[]};
+ assert.deepEqual(compareExistingAdministrative([row({client_email:'',client_phone:'',contract_start:'2026-01-01'})],existing),[]);
+ const duplicate={...existing,clients:[...existing.clients,{...existing.clients[0],id:'c2'}]};
+ assert.deepEqual(compareExistingAdministrative([row({hq_address:'No se debe asociar'})],duplicate),[]);
+});
+
+test('contactos desde licitación: identifica solo las sedes incompletas, no copia ITO o receptor',()=>{
+ const rows=[
+  row({row:2,installation_name:'Completa',responsible_name:'Responsable A',responsible_rut:'12345678-5',responsible_phone:'123',responsible_email:'a@example.test'}),
+  row({row:3,installation_name:'Parcial',responsible_name:'Responsable B',hito_1_phone:'456',delivery_email:'receptor@example.test'}),
+  row({row:4,installation_name:'Vacía',delivery_contact:'Receptor',delivery_email:'receptor@example.test'})
+ ];
+ const existing={clients:[],materials:[],assignments:[]},plan=buildUnifiedPlan(rows,existing);
+ const pending=installationContactReview(plan,existing,rows,[]);
+ assert.deepEqual(pending.map(x=>[x.name,x.missing]),[['Parcial',['RUT','Teléfono','Correo']],['Vacía',['Nombre','RUT','Teléfono','Correo']]]);
+ assert.equal(pending[0].row,3);
+ assert.equal(plan.installations[0].metadata.responsible_email,'a@example.test');
+});
+test('sede existente: campos documentados y faltantes se distinguen por ID sin sobrescribir',()=>{
+ const rows=[row({row:2,installation_name:'Sede',responsible_name:'Nombre nuevo',responsible_phone:'123',responsible_email:'sede@example.test'})];
+ const existing={clients:[{id:'c1',legal_name:baseRow.client_name,rut:baseRow.client_rut,contracts:[{id:'k1',name:baseRow.contract_name,code:baseRow.contract_code,installations:[{id:'i1',name:'Sede',base_data:{responsible_contact:{name:'Nombre actual',rut:'12345678-5'}}}]}]}],materials:[],assignments:[]};
+ const plan=buildUnifiedPlan(rows,existing),diff=compareExistingAdministrative(rows,existing);
+ const pending=installationContactReview(plan,existing,rows,diff);
+ assert.equal(plan.summary.newTotal,0);
+ assert.deepEqual(pending.map(x=>[x.clientId,x.installationId,x.missing,x.documented]),[['c1','i1',['Teléfono','Correo'],['Teléfono','Correo']]]);
+ assert.equal(existing.clients[0].contracts[0].installations[0].base_data.responsible_contact.name,'Nombre actual');
+});
+
+test("ciudad de casa matriz no se confunde con ciudad de oficina",()=>{const rows=[row({hq_region:"Biobío",hq_city:"Concepción",hq_commune:"Concepción",installation_name:"Oficina Mulchén",city:"Mulchén",commune:"Mulchén",region:"Biobío"})];const plan=buildUnifiedPlan(rows,{clients:[],materials,assignments:[]});assert.equal(plan.clients[0].metadata.hq_city,"Concepción");assert.equal(plan.installations[0].city,"Mulchén");});

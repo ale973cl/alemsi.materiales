@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import OperationalApp from "@/components/OperationalApp";
 import type {BusinessCenter} from "@/lib/business-centers";
+import {loadInstallationDirectory} from "@/lib/installation-directory";
+import type {ContactRow} from "@/components/modules/InstallationContacts";
 import {openSurveyCampaignIds} from "@/lib/campaign-plan";
 import {dispatchInProcessStatuses,dispatchInTransitStatus,summarizeDeliveries,type HomeInsights} from "@/lib/home-insights";
 import {buildBudgetReport,type BudgetReport} from "@/lib/material-budget-report";
@@ -87,8 +89,8 @@ const loadDispatches=(supabase:any)=>supabase.from("dispatches")
  .select("id,campaign_id,installation_id,guide_number,internal_number,status,observations,parent_dispatch_id,recipient_name,recipient_email,recipient_phone,recipient_rut,recipient_role,recipient_signature,created_at,prepared_at,ready_at,in_transit_at,dispatched_at,delivered_at,cancelled_at,cancellation_reason,email_status,storage_status,complementary_dispatches:dispatches!parent_dispatch_id(id,status,internal_number,guide_number),delivery_route_dispatches(delivery_routes(status)),installations(id,name,address,region,city,commune,delivery_contact_name,delivery_email,delivery_phone,contracts(id,name,code,clients(id,legal_name,rut))),dispatch_lines(id,material_id,required_qty,delivered_qty,pending_qty,materials(id,family,name,supplier_code,presentation,unit))")
  .order("created_at",{ascending:false});
 
-export default async function Page({searchParams}:{searchParams:Promise<{vista?:string;campana?:string|string[];instalacion?:string|string[]}>}){
- const {vista,campana,instalacion}=await searchParams;
+export default async function Page({searchParams}:{searchParams:Promise<{vista?:string;campana?:string|string[];instalacion?:string|string[];cliente?:string;modo?:string}>}){
+ const {vista,campana,instalacion,cliente,modo}=await searchParams;
  const view=operationalView(vista);
  const supplyScope=view==="consolidado"?parseSupplyScope(campana,instalacion):undefined;
  const supabase=await createClient();
@@ -114,6 +116,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
  let masterMaterialCatalog:any[]=[];
  let clientInstallations:any[]=[];
  let masterClientInstallations:any[]=[];
+ let directoryContacts:ContactRow[]=[],directoryError=false;
  let users:any[]=[];
  let businessCenters:BusinessCenter[]|null=null;
 
@@ -151,13 +154,13 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
  if(view==="campañas"){
   const [campaignResult,clientsResult]=await Promise.all([
    supabase.from("campaigns").select("id,label,status,created_at,contracts(name,clients(legal_name)),campaign_installations(campaign_id,installation_id,status,justification,installations(id,name,region,city,commune,contracts(id,name,clients(id,legal_name))))").order("created_at",{ascending:false}),
-   supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name")
+   supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,rules,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name")
   ]);
   campaigns=campaignResult.data||[];clientInstallations=clientsResult.data||[];
  }
 
  if(view==="matriz"&&["Admin Total","Gerencia","Admin"].includes(profile.role)){
-  const clientsResult=await supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,active,installations(id,name,address,region,city,commune,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name");
+  const clientsResult=await supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,rules,active,installations(id,name,address,region,city,commune,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name");
   if(clientsResult.error)throw new Error("No fue posible cargar los contratos de planificación.");
   clientInstallations=clientsResult.data||[];
  }
@@ -188,7 +191,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   const [dispatchResult,campaignResult,clientsResult,catalogResult,usersResult]=await Promise.all([
    loadDispatches(supabase),
    supabase.from("campaigns").select("id,label,status,created_at,contracts(name,clients(legal_name)),campaign_installations(campaign_id,installation_id,status,justification,installations(id,name,region,city,commune,contracts(id,name,clients(id,legal_name))))").order("created_at",{ascending:false}),
-   supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name"),
+   supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,rules,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name"),
    loadMaterialCatalog(supabase),
    supabase.from("user_profiles").select("id,full_name,email,role,active,created_at").eq("active",true).order("full_name")
   ]);
@@ -196,11 +199,13 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   materialCatalog=catalogResult.rows;materialCatalogSourceCount=catalogResult.sourceCount;materialCatalogError=catalogResult.error;users=usersResult.data||[];
  }
 
+ if(view==="directorio"){const result=await loadInstallationDirectory(supabase);directoryContacts=result.rows;directoryError=Boolean(result.error);}
+
  if(view==="clientes"){
   const [catalogResult,inactiveResult,clientsResult,campaignResult,usersResult]=await Promise.all([
    loadMaterialCatalog(supabase),
    supabase.from("materials").select("id,family,name,presentation,unit,supplier_code,current_net_price,active").eq("active",false).order("family").order("name"),
-   supabase.from("clients").select("id,legal_name,rut,business_center,active,contracts(id,name,code,net_budget,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").order("legal_name"),
+   supabase.from("clients").select("id,legal_name,rut,business_center,active,address,central_phone,central_email,tender_data,contracts(id,name,code,net_budget,start_date,end_date,rules,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,base_data,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").order("legal_name"),
    supabase.from("campaigns").select("id,label,status,created_at,campaign_installations(campaign_id,installation_id,status,justification,installations(id,name))").order("created_at",{ascending:false}),
    supabase.from("user_profiles").select("id,full_name,email,role,active,created_at").order("full_name")
   ]);
@@ -264,5 +269,5 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   orders={[]} dispatches={dispatches} audit={[]}
   materialCatalog={materialCatalog} materialCatalogSourceCount={materialCatalogSourceCount} materialCatalogError={materialCatalogError}
   masterMaterialCatalog={masterMaterialCatalog} clientInstallations={clientInstallations} masterClientInstallations={masterClientInstallations}
-  users={users}/>;
+  directoryContacts={directoryContacts} directoryError={directoryError} directoryInitialClient={typeof cliente==="string"?cliente:undefined} directoryInitialId={typeof instalacion==="string"?instalacion:undefined} directoryEditMode={modo==="editar"} users={users}/>;
 }

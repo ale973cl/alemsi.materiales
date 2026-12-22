@@ -1,3 +1,8 @@
+## 2026-12-22 · Candidato a producción de revisión administrativa
+- Incluye ficha principal visible de cliente, contrato y oficinas; directorio por cliente con datos faltantes detectados al importar y acceso secundario; máximo mensual autorizado con conversión explícita de vigencia histórica; control de cupo y acumulado. Mantiene bases y permisos existentes. Incluye corrección de montos de recepción manual y limpieza de metadatos operativos del PDF de guía.
+- Se preserva el flujo de despacho, cierre y regularización de producción. Las tres migraciones nuevas (guías directas y custodia) y el circuito extraordinario no habilitado quedan fuera de este candidato hasta verificación compartida. Las migraciones históricas de contactos ya están aplicadas, no repetirlas. No se cambian registros ni credenciales.
+- La producción se actualiza únicamente si el candidato compila y los tests se aprueban, conforme a la autorización de Alejandro.
+
 # Bitácora — ALEMSI Materiales
 
 ## 2026-12-21 · Recorrido de Clientes, Recepción, Entregas y Nueva campaña

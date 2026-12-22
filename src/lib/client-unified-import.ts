@@ -7,9 +7,32 @@
  * poder probar la reversión completa sin tocar la base de datos.
  */
 
+import {contactFields,missingResponsibleFields} from "./installation-contact-status.ts";
+
 export type UnifiedCsvRow = {
   row?: number;
   client_name?: string;
+  awarded_company?: string;
+  awarded_company_rut?: string;
+  hq_region?: string;
+  hq_city?: string;
+  hq_commune?: string;
+  hq_address?: string;
+  contract_region?: string;
+  contract_start?: string;
+  contract_end?: string;
+  hito_1_name?: string;
+  hito_1_rut?: string;
+  hito_1_phone?: string;
+  hito_1_email?: string;
+  hito_2_name?: string;
+  hito_2_rut?: string;
+  hito_2_phone?: string;
+  hito_2_email?: string;
+  responsible_name?: string;
+  responsible_rut?: string;
+  responsible_phone?: string;
+  responsible_email?: string;
   client_rut?: string;
   client_email?: string;
   client_phone?: string;
@@ -41,6 +64,7 @@ export type ExistingInstallation = {
   address?: string | null;
   delivery_contact_name?: string | null;
   delivery_email?: string | null;
+  base_data?: unknown;
 };
 
 export type ExistingContract = {
@@ -48,6 +72,9 @@ export type ExistingContract = {
   name: string;
   code?: string | null;
   net_budget?: number | string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  rules?: unknown;
   installations?: ExistingInstallation[];
 };
 
@@ -58,6 +85,9 @@ export type ExistingClient = {
   central_email?: string | null;
   central_phone?: string | null;
   address?: string | null;
+  business_center_id?: string | null;
+  business_center?: string | null;
+  tender_data?: unknown;
   contracts?: ExistingContract[];
 };
 
@@ -92,6 +122,7 @@ export type UnifiedClientOp = {
   email: string | null;
   phone: string | null;
   address: string | null;
+  metadata?: Partial<UnifiedCsvRow>;
   isNew: boolean;
   id?: string;
   invalid?: boolean;
@@ -104,6 +135,7 @@ export type UnifiedContractOp = {
   code: string | null;
   budget: number | null;
   periodicity: string | null;
+  metadata?: Partial<UnifiedCsvRow>;
   isNew: boolean;
   id?: string;
   invalid?: boolean;
@@ -120,6 +152,7 @@ export type UnifiedInstallationOp = {
   delivery_contact: string | null;
   delivery_email: string | null;
   patch: Record<string, string>;
+  metadata?: Partial<UnifiedCsvRow>;
   isNew: boolean;
   id?: string;
   invalid?: boolean;
@@ -229,6 +262,94 @@ function parseBudget(raw: unknown): { value: number | null; error?: string } {
 const same = (a: unknown, b: unknown) => fold(a) === fold(b);
 const differs = (a: unknown, b: unknown) => Boolean(text(a)) && Boolean(text(b)) && !same(a, b);
 
+export const administrativeFields = {
+  client: ["awarded_company","awarded_company_rut","hq_region","hq_city","hq_commune","hq_address"] as const,
+  contract: ["contract_region","contract_start","contract_end","hito_1_name","hito_1_rut","hito_1_phone","hito_1_email","hito_2_name","hito_2_rut","hito_2_phone","hito_2_email"] as const,
+  installation: ["responsible_name","responsible_rut","responsible_phone","responsible_email"] as const,
+};
+const administrativeLabels: Record<string,string> = {"awarded_company":"Empresa adjudicada","awarded_company_rut":"RUT empresa adjudicada","hq_region":"Región casa matriz","hq_city":"Ciudad casa matriz","hq_commune":"Comuna casa matriz","hq_address":"Dirección casa matriz","contract_region":"Región contrato","contract_start":"Fecha inicio contrato","contract_end":"Fecha término contrato","hito_1_name":"ITO/Hito 1 nombre","hito_1_rut":"ITO/Hito 1 RUT","hito_1_phone":"ITO/Hito 1 teléfono","hito_1_email":"ITO/Hito 1 correo","hito_2_name":"ITO/Hito 2 nombre","hito_2_rut":"ITO/Hito 2 RUT","hito_2_phone":"ITO/Hito 2 teléfono","hito_2_email":"ITO/Hito 2 correo","responsible_name":"Responsable instalación nombre","responsible_rut":"Responsable instalación RUT","responsible_phone":"Responsable instalación teléfono","responsible_email":"Responsable instalación correo"};
+
+export type ExistingAdministrativeReview = {
+  row:number;
+  level:"Cliente"|"Contrato"|"Instalación";
+  id:string;
+  clientId:string;
+  item:string;
+  field:string;
+  stored:string;
+  incoming:string;
+  status:"FALTANTE"|"DIFERENCIA";
+};
+const territoryFold=(v:unknown)=>fold(v).replace(/^region\s+(de\s+|del\s+)?/,"").replace(/^(la|los)\s+/,"").replace(/\s+/g,"");
+const record=(v:unknown):Record<string,unknown>=>v&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
+/** Solo lectura: compara datos documentados y no crea instrucciones de escritura. */
+export function compareExistingAdministrative(rows:UnifiedCsvRow[],existing:ExistingImportData,centers:Array<{id:string;name:string;rut:string}>=[]):ExistingAdministrativeReview[]{
+ const result:ExistingAdministrativeReview[]=[],seen=new Set<string>();
+ const compare=(row:number,level:ExistingAdministrativeReview["level"],id:string,clientId:string,item:string,field:string,incoming:unknown,stored:unknown,normalize:(v:unknown)=>string=fold)=>{
+   const source=text(incoming),before=text(stored);
+   if(!source||normalize(source)===normalize(before))return;
+   const key=[level,id,field,normalize(source)].join("|");if(seen.has(key))return;seen.add(key);
+   result.push({row,level,id,clientId,item,field,stored:before,incoming:source,status:before?"DIFERENCIA":"FALTANTE"});
+ };
+ for(const [index,r] of rows.entries()){
+   const row=Number(r.row)||index+2,clientMatches=existing.clients.filter(c=>rutNorm(c.rut)&&rutNorm(c.rut)===rutNorm(r.client_rut));
+   if(clientMatches.length!==1)continue;
+   const c=clientMatches[0],hq=record(record(c.tender_data).headquarters),center=centers.find(x=>x.id===c.business_center_id);
+   const cv=(field:string,incoming:unknown,stored:unknown,norm?:(v:unknown)=>string)=>compare(row,"Cliente",c.id,c.id,c.legal_name,field,incoming,stored,norm);
+   cv("Razón social",r.client_name,c.legal_name);cv("Empresa adjudicada",r.awarded_company,center?.name||c.business_center);
+   cv("RUT empresa adjudicada",r.awarded_company_rut,center?.rut,rutNorm);
+   cv("Región casa matriz",r.hq_region,hq.region,territoryFold);cv("Ciudad casa matriz",r.hq_city,hq.city);cv("Comuna casa matriz",r.hq_commune,hq.commune);cv("Dirección casa matriz",r.hq_address,c.address);
+   cv("Teléfono central",r.client_phone,c.central_phone);cv("Correo central",r.client_email,c.central_email);
+   const contracts=c.contracts||[],code=text(r.contract_code);
+   const codeMatches=code?contracts.filter(x=>x.code&&same(x.code,code)):[];
+   const nameMatches=contracts.filter(x=>same(x.name,r.contract_name)&&(!code||!x.code||same(x.code,code)));
+   const matches=codeMatches.length?codeMatches:nameMatches;
+   if(matches.length!==1)continue;
+   const k=matches[0],rules=record(k.rules),contacts=Array.isArray(rules.contract_contacts)?rules.contract_contacts:[];
+   const kv=(field:string,incoming:unknown,stored:unknown,norm?:(v:unknown)=>string)=>compare(row,"Contrato",k.id,c.id,k.name,field,incoming,stored,norm);
+   kv("Nombre contrato",r.contract_name,k.name);kv("Código",r.contract_code,k.code);kv("Región contrato",r.contract_region,rules.region,territoryFold);
+   kv("Fecha inicio",r.contract_start,k.start_date);kv("Fecha término",r.contract_end,k.end_date);kv("Periodicidad",r.contract_periodicity,rules.periodicity);
+   const budget=parseBudget(r.contract_budget);if(budget.value!==null&&!budget.error)kv("Presupuesto mensual neto",budget.value,rules.material_budget_configured===false?null:k.net_budget,(v)=>text(v)===""?"":String(Number(v)));
+   for(const i of [0,1] as const){
+    const contact=record(contacts[i]),p=i===0?"hito_1":"hito_2";
+    for(const [key,label] of [["name","Nombre"],["rut","RUT"],["phone","Teléfono"],["email","Correo"]] as const){
+     kv("ITO/Hito "+(i+1)+" · "+label,r[(p+"_"+key) as keyof UnifiedCsvRow],contact[key],key==="rut"?rutNorm:fold);
+    }
+   }
+   if(!text(r.installation_name))continue;
+   const installations=(k.installations||[]).filter(x=>same(x.name,r.installation_name));if(installations.length!==1)continue;
+   const s=installations[0],responsible=record(record(s.base_data).responsible_contact);
+   const sv=(field:string,incoming:unknown,stored:unknown,norm?:(v:unknown)=>string)=>compare(row,"Instalación",s.id,c.id,s.name,field,incoming,stored,norm);
+   sv("Región",r.region,s.region,territoryFold);sv("Comuna",r.commune,s.commune);sv("Ciudad",r.city,s.city);sv("Dirección",r.address,s.address);
+   sv("Receptor",r.delivery_contact,s.delivery_contact_name);sv("Correo de entrega",r.delivery_email,s.delivery_email);
+   for(const [key,label] of [["name","Nombre"],["rut","RUT"],["phone","Teléfono"],["email","Correo"]] as const){
+    sv("Responsable · "+label,r[("responsible_"+key) as keyof UnifiedCsvRow],responsible[key],key==="rut"?rutNorm:fold);
+   }
+ }
+ return result;
+}
+
+export type InstallationContactReview={
+ key:string;name:string;client:string;contract:string;clientId?:string;installationId?:string;row?:number;
+ missing:string[];documented:string[];isNew:boolean;
+};
+/** Only data associated with the exact valid installation operation counts. No receiver/ITO fallback. */
+export function installationContactReview(plan:UnifiedPlan,existing:ExistingImportData,rows:UnifiedCsvRow[],differences:ExistingAdministrativeReview[]):InstallationContactReview[]{
+ const result:InstallationContactReview[]=[];
+ for(const site of plan.installations){
+  const contract=plan.contracts.find(k=>k.key===site.contractKey),client=contract&&plan.clients.find(c=>c.key===contract.clientKey);
+  if(!contract||!client)continue;
+  const stored=site.id?existing.clients.find(c=>c.id===client.id)?.contracts?.find(k=>k.id===contract.id)?.installations?.find(i=>i.id===site.id):undefined;
+  const doc=Object.fromEntries(contactFields.map(([key])=>[key,site.metadata?.[("responsible_"+key) as keyof UnifiedCsvRow]]));
+  const contact=site.isNew?doc:record(record(stored?.base_data).responsible_contact);
+  const missing=missingResponsibleFields(contact);
+  const documented=site.isNew?[]:contactFields.filter(([,label])=>missing.includes(label)&&differences.some(d=>d.level==="Instalación"&&d.id===site.id&&d.clientId===client.id&&d.status==="FALTANTE"&&d.field==="Responsable · "+label)).map(([,label])=>label);
+  const raw=rows.find(r=>rutNorm(r.client_rut)===rutNorm(client.rut)&&same(r.installation_name,site.name)&&(contract.code?same(r.contract_code,contract.code)||(!text(r.contract_code)&&same(r.contract_name,contract.name)):same(r.contract_name,contract.name)));
+  if(missing.length)result.push({key:site.key,name:site.name,client:client.name,contract:contract.name,clientId:client.id,installationId:site.id,row:raw?.row,missing,documented,isNew:site.isNew});
+ }
+ return result;
+}
+
 const FIELD_LABELS: Record<string, string> = {
   region: "región",
   city: "ciudad",
@@ -269,6 +390,18 @@ export function buildUnifiedPlan(rows: UnifiedCsvRow[], existing: ExistingImport
     details.push({ row, level, item, status, ...(reason ? { reason } : {}) });
   };
 
+  const mergeMetadata=(op: UnifiedClientOp|UnifiedContractOp|UnifiedInstallationOp, raw: UnifiedCsvRow, fields: readonly (keyof UnifiedCsvRow)[], row: number, level: UnifiedDetail["level"])=>{
+    if (!op.isNew) return;
+    const metadata=op.metadata||(op.metadata={});
+    for(const key of fields){
+      const value=text(raw[key]);
+      if(!value)continue;
+      if(differs(metadata[key],value)){
+        op.invalid=true;
+        detail(row,level,op.name,"CONFLICTO","Datos incompatibles: "+(administrativeLabels[key]||key));
+      }else if(!metadata[key])Object.assign(metadata,{[key]:value});
+    }
+  };
   for (const [index, raw] of rows.entries()) {
     const rowNumber = Number(raw.row) || index + 2;
     const blocked = new Set<"client" | "contract" | "installation" | "material">();
@@ -323,6 +456,14 @@ export function buildUnifiedPlan(rows: UnifiedCsvRow[], existing: ExistingImport
       }
       if (existingClient && !same(existingClient.legal_name, clientName)) {
         detail(rowNumber, "Cliente", existingClient.legal_name, "EXISTE", `RUT ya registrado; se conserva el nombre existente y no se sobrescribe con "${clientName}"`);
+      }
+      mergeMetadata(clientOp,raw,administrativeFields.client,rowNumber,"Cliente");
+      if(clientOp.isNew){
+        for(const [field,value] of [["email",text(raw.client_email)],["phone",text(raw.client_phone)]] as const){
+          if(differs(clientOp[field],value)){clientOp.invalid=true;detail(rowNumber,"Cliente",clientName,"CONFLICTO","Datos centrales incompatibles: "+field);}
+          else if(!clientOp[field]&&value)clientOp[field]=value;
+        }
+        clientOp.address=text(clientOp.metadata?.hq_address)||null;
       }
       if (clientOp.invalid) blocked.add("client");
     }
@@ -411,6 +552,7 @@ export function buildUnifiedPlan(rows: UnifiedCsvRow[], existing: ExistingImport
     }
 
     if (blocked.has("contract") || !contractOp) continue;
+    mergeMetadata(contractOp,raw,administrativeFields.contract,rowNumber,"Contrato");
     if (contractOp.invalid) continue;
 
     const installationName = text(raw.installation_name);
@@ -505,6 +647,7 @@ export function buildUnifiedPlan(rows: UnifiedCsvRow[], existing: ExistingImport
           }
         }
       }
+      if(installationOp)mergeMetadata(installationOp,raw,administrativeFields.installation,rowNumber,"Instalación");
       if (installationOp?.invalid) blocked.add("installation");
     }
 
