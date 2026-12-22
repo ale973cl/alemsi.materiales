@@ -53,3 +53,10 @@ test("directorio y ficha enlazan por identidad real de cliente e instalación",(
  assert.match(importer,/installationResponsibleFields\(form\(\{responsible_name/);
  assert.match(importer,/installationContactReview\(plan,existing,rows,existingReview\)/);
 });
+
+test("el directorio es una consulta secundaria después del flujo operativo",()=>{
+ const source=readFileSync(new URL("../src/components/OperationalApp.tsx",import.meta.url),"utf8");
+ const nav=source.slice(source.indexOf('aria-label="Navegación principal"'),source.indexOf("</aside>"));
+ assert.ok(nav.indexOf("mainNav.map")>=0&&nav.indexOf("mainNav.map")<nav.indexOf("Directorio de instalaciones"));
+ assert.match(nav,/CONSULTAS/);
+});
