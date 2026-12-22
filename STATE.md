@@ -1,3 +1,7 @@
+## 2026-12-22 · Directorio dentro del marco operacional
+- Acceso `?vista=directorio` desde Inicio y menú, reutiliza filas y ficha de Proveedores; compatible con móvil sin scroll horizontal. «Empresas adjudicadas» sustituye el rótulo del maestro Centros de negocio; mantiene las mismas asociaciones.
+- Contactos editables por perfiles activos solo dentro de las instalaciones accesibles según políticas existentes. Migración 20261222093000 pendiente de ejecutar después de prueba aislada; sin cambio de materiales, guías ni permisos generales.
+
 ## 2026-12-22 · Directorio en Inicio
 - Acceso de consulta para perfiles activos, limitado por RLS a instalaciones autorizadas; detalle de dirección, responsable, teléfono y correo. Edición solo por perfiles habilitados.
 - Migración 20261222085000 aplicada a base compartida sin cambiar registros. Prueba aislada de permisos/auditoría aprobada en 6283186; falta verificar sesión real.

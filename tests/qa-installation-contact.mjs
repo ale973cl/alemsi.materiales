@@ -13,9 +13,9 @@ test("Responsable de instalación: supervisora asignada, auditoría y sin cambia
  create table public.user_profiles (id uuid primary key,role text,active boolean,full_name text,email text);
  create table public.installations (id uuid primary key,active boolean,base_data jsonb,name text,delivery_contact_name text,updated_at timestamptz);
  create table public.activity_log(actor_id uuid,actor_name text,module text,action text,entity_table text,entity_id uuid,old_data jsonb,new_data jsonb);
- create function public.has_installation_access(uuid) returns boolean language sql stable as $select $1='${site}'::uuid$;
- create function public.is_app_manager() returns boolean language sql stable as $select exists(select 1 from public.user_profiles where id=auth.uid() and active and role in ('Admin','Admin Total','Gerencia'))$;
- create function public.is_management_role() returns boolean language sql stable as $select public.is_app_manager()$;
+ create function public.has_installation_access(uuid) returns boolean language sql stable as $body$select $1='${site}'::uuid$body$;
+ create function public.is_app_manager() returns boolean language sql stable as $body$select exists(select 1 from public.user_profiles where id=auth.uid() and active and role in ('Admin','Admin Total','Gerencia'))$body$;
+ create function public.is_management_role() returns boolean language sql stable as $body$select public.is_app_manager()$body$;
  create table public.user_installation_access(user_id uuid,installation_id uuid,active boolean);
  insert into public.user_profiles values ('${supervisor}','Supervisora',true,'Supervisor',null),('${manager}','Gerencia',true,'Gerencia',null),('${other}','Finanzas',true,'Finanzas',null);
  insert into public.installations values ('${site}',true,'{"existing":"preservar"}','Instalación','Receptor original',null),('${site2}',true,'{}','Instalación 2',null,null);

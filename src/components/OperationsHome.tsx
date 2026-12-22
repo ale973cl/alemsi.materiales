@@ -40,7 +40,7 @@ export default function OperationsHome({summary,insights,navigate,openSurveyCamp
  const max=Math.max(1,...visibleWorkload.map(item=>summary[item.key]??0));
  const incomplete=visibleWorkload.some(item=>summary[item.key]===null)||catalog.some(item=>summary[item.key]===null)||(surveyIds.length>0&&summary.pendingSurveys===null);
  return <div className="operationsDashboard">
-  <div className="operationsDashboardIntro"><div><h2>Indicadores</h2></div><div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"end"}}><button type="button" className="operationsRefresh" onClick={()=>router.push("/contactos-instalaciones?mode=directory")}>Directorio de instalaciones</button><button type="button" onClick={()=>router.refresh()} className="operationsRefresh" aria-label="Actualizar indicadores">Actualizar</button></div></div>
+  <div className="operationsDashboardIntro"><div><h2>Indicadores</h2></div><div style={{display:"flex",gap:8,flexWrap:"wrap",justifyContent:"end"}}><button type="button" className="operationsRefresh" onClick={()=>navigate("directorio")}>Directorio de instalaciones</button><button type="button" onClick={()=>router.refresh()} className="operationsRefresh" aria-label="Actualizar indicadores">Actualizar</button></div></div>
 
   {incomplete&&<p className="operationsDataWarning" role="status">—: indicador no disponible.</p>}
   <section aria-label="Indicadores de operación" className="operationsKpiGrid">

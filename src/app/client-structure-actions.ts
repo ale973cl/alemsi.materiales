@@ -18,9 +18,9 @@ async function businessCenterFields(supabase:any,form:FormData){
  const id=String(form.get("business_center_id")||"").trim();
  if(id==="conservar")return {};
  if(!id)return{business_center_id:null,business_center:null};
- if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))throw new Error("Centro de negocio inválido.");
+ if(!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id))throw new Error("Empresa adjudicada inválida.");
  const {data,error}=await supabase.from("business_centers").select("id,name").eq("id",id).maybeSingle();
- if(error||!data)throw new Error("El centro de negocio ya no está disponible.");
+ if(error||!data)throw new Error("La empresa adjudicada ya no está disponible.");
  return{business_center_id:data.id,business_center:data.name};
 }
 
@@ -30,9 +30,9 @@ export async function createBusinessCenter(formData:FormData){
  const rut=normalizeBusinessCenterRut(formData.get("rut"));
  if(name.length<2||name.length>120||!rut)throw new Error("Ingresa un nombre y un RUT válido del titular.");
  const {data,error}=await supabase.from("business_centers").insert({name,rut}).select("id,name").single();
- if(error?.code==="23505")throw new Error("Ya hay un centro con ese RUT.");
- if(error||!data)throw new Error("No se pudo crear el centro de negocio.");
- await log(supabase,user,profile,"Crear centro de negocio","business_centers",data.id,{name:data.name});
+ if(error?.code==="23505")throw new Error("Ya hay una empresa con ese RUT.");
+ if(error||!data)throw new Error("No se pudo crear la empresa adjudicada.");
+ await log(supabase,user,profile,"Crear empresa adjudicada","business_centers",data.id,{name:data.name});
  revalidatePath("/");
  return {ok:true};
 }
