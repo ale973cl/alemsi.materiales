@@ -71,7 +71,7 @@ test("selección consecutiva de materiales conserva búsqueda y evita duplicados
 
 test("configuración general se guarda incluso sin cantidades y Enter guarda antes de cambiar instalación",()=>{assert.match(planningMatrix,/data-max-cell inputMode="decimal" enterKeyHint="next" onKeyDown/);assert.match(planningMatrix,/e.key!=="Enter"/);assert.match(planningMatrix,/nodes\[i\+1\]\.focus\(\)/);assert.match(planningMatrix,/const ok=await saveMatrixRows\(profileMaterials\);if\(ok&&nextId\)/);assert.match(planningMatrix,/row.changes.length\|\|row.registerGeneral/);const server=source("src/app/material-profile-actions.ts");assert.match(server,/p_installation_id:null,p_material_id:input.material_id,p_assigned:true,p_authorized_qty:0/);assert.match(server,/generalMaterialIds/);});
 
-test("búsqueda de instalación no cambia destino hasta guardar y elegir explícitamente",()=>{assert.match(planningMatrix,/const matrixSite=sites.find\(i=>i.id===matrixSiteId\)/);assert.doesNotMatch(planningMatrix,/visibleInstallations\[0\]/);assert.match(planningMatrix,/matrixMaterialVisible\(m.id,matrixSiteId/);assert.match(planningMatrix,/return <section ref=\{quantityScope\} className="panel clientCore materialProfilePage"/);assert.doesNotMatch(planningMatrix,/Sin búsqueda\./);assert.match(planningMatrix,/profileAdvanced/);});
+test("búsqueda de instalación no cambia destino hasta guardar y elegir explícitamente",()=>{assert.match(planningMatrix,/const matrixSite=sites.find\(i=>i.id===matrixSiteId\)/);assert.doesNotMatch(planningMatrix,/visibleInstallations\[0\]/);assert.match(planningMatrix,/matrixMaterialVisible\(m.id,matrixSiteId/);assert.match(planningMatrix,/return <section ref=\{quantityScope\} className="panel clientCore materialProfilePage materialProfileEditor"/);assert.doesNotMatch(planningMatrix,/Sin búsqueda\./);assert.match(planningMatrix,/profileAdvanced/);});
 
 test("recuperar selección anterior no crea una campaña ni incluye sedes ocupadas",()=>{const c=source("src/components/modules/CampaignsModule.tsx");assert.match(c,/Recuperar selección anterior/);assert.match(c,/previousEligible=previousSiteIds\.filter/);assert.match(c,/!occupied\.has\(id\)/);assert.match(c,/copyPreviousSelection=\(\)=>\{setSelectedInstallationIds/);});
 
@@ -86,3 +86,6 @@ test("guía manual usa un botón y separa el borrador del despacho definitivo",(
  assert.match(sql,/requested_by<>u/);
  assert.doesNotMatch(sql,/insert into public\.(dispatches|dispatch_lines|inventory_movements)/i);
 });
+
+test("editor de materiales tiene navegación y no arrastra ficha principal",()=>{const page=source("src/components/modules/ClientInstallationsModule.tsx");const css=source("src/app/material-profile-standardization.css");assert.match(page,/aria-label="Ubicación actual"/);assert.match(page,/Motivo del cambio/);assert.match(page,/Consultar cambios/);assert.match(page,/requiresMaximumReason\(r\)/);assert.doesNotMatch(page,/Historial y configuración/);assert.match(css,/clientFocusedMaster:has\(\.materialProfileEditor\)>\.clientIdentitySummary\{display:none!important\}/);assert.match(css,/data-budget-tone="exceeded"/);});
+

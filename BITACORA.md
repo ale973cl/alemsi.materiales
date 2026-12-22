@@ -1,3 +1,8 @@
+## 2026-12-22 · Actualización administrativa estable para Gerencia
+- Ficha compacta de materiales con ruta de navegación; no arrastra los datos centrales. Indicadores de cupo, acumulado, instalación, proyección y saldo diferenciados, exceso rojo.
+- Máximo mensual autorizado sin duplicar histórico; motivo obligatorio al modificar máximo existente y consulta por material/instalación de los valores anterior/nuevo, responsable, fecha y motivo con la auditoría existente. Las entregas anteriores se conservan; consulta de entregas independiente por contrato.
+- Candidato administrativo desde producción 902f91d. No se incluye el nuevo motor de guías directas, despacho extraordinario, migraciones ni cambios de autorización de perfiles; se mantienen los flujos actualmente activos. Validación de Preview antes de promover. No se modificaron registros ni credenciales.
+
 ## 2026-12-22 · Candidato a producción de revisión administrativa
 - Incluye ficha principal visible de cliente, contrato y oficinas; directorio por cliente con datos faltantes detectados al importar y acceso secundario; máximo mensual autorizado con conversión explícita de vigencia histórica; control de cupo y acumulado. Mantiene bases y permisos existentes. Incluye corrección de montos de recepción manual y limpieza de metadatos operativos del PDF de guía.
 - Se preserva el flujo de despacho, cierre y regularización de producción. Las tres migraciones nuevas (guías directas y custodia) y el circuito extraordinario no habilitado quedan fuera de este candidato hasta verificación compartida. Las migraciones históricas de contactos ya están aplicadas, no repetirlas. No se cambian registros ni credenciales.
