@@ -33,13 +33,15 @@ export async function GET(){
  for(const p of pa.data||[]){if(!p.acreditado)continue;const ledger=payments.get(p.factura_id)??{amount:0,history:[]};const amount=Number(p.monto_clp||0);ledger.amount+=amount;ledger.history.push({id:String(p.id),amount,date:String(p.fecha_pago),reference:p.referencia??null});payments.set(p.factura_id,ledger);}
  const rows=(rr.data||[]).filter(r=>String(r.document_type||"Factura").toLowerCase().includes("factura")).map(r=>{
   const c:any=settings.get(r.id),ledger=payments.get(r.id),paid=ledger?.amount??0,total=Number(r.document_total||0);
-  const payable=calculatePayable({paymentTerms:c?.condicion_pago||"Crédito",creditDays:c?.dias_credito??30,
+  const commercial=r.registration_payload?.document||{},terms=c?.condicion_pago||(commercial.payment_condition==="Contado"?"Contado":"Crédito"),creditDays=c?.dias_credito??commercial.payment_days??30;
+  let commercialDue:string|null=null;try{commercialDue=validDate(commercial.payment_due)}catch{}
+  const payable=calculatePayable({paymentTerms:terms,creditDays,commercialDueDate:commercialDue,
    siiReceiptDate:c?.fecha_recepcion_sii||null,today,totalCLP:Number(r.document_total||0),accreditedCLP:paid});
   const supplier:any=Array.isArray(r.suppliers)?r.suppliers[0]:r.suppliers;
   return {id:r.id,folio:r.document_folio||r.invoice_number||r.id,supplier:supplier?.legal_name||"Proveedor",supplierTerms:supplier?.payment_terms||"",
    issueDate:c?.fecha_emision||r.document_date||r.invoice_date||null,
    siiReceiptDate:c?.fecha_recepcion_sii||null,
-   paymentTerms:c?.condicion_pago||"Crédito",creditDays:c?.dias_credito??30,
+   paymentTerms:terms,creditDays,
    totalCLP:total,paidCLP:paid,payments:ledger?.history??[],paymentState:invoicePaymentState(total,paid),configured:Boolean(c),commercialDue:r.registration_payload?.document?.payment_due||null,commercialTerms:r.registration_payload?.document?.payment_condition||null,...payable};
  });
  return NextResponse.json({available:true,rows});

@@ -29,7 +29,7 @@ function fillTemplate(template:string,values:Record<string,string>){return Objec
 async function origin(){const h=await headers();const host=h.get("x-forwarded-host")||h.get("host");const protocol=h.get("x-forwarded-proto")||"https";return host?`${protocol}://${host}`:process.env.NEXT_PUBLIC_APP_URL||""}
 
 export async function createCampaignDispatch(input:{surveyId:string;preparedLines?:{material_id:string;quantity:number}[];requestId?:string;shortfallReason?:string;batch?:{id:string;createdAt:string;client:string;campaign:string;installations:string[];differenceNote?:string}}){
-  const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
+  const {supabase}=await ctx(["Admin Total","Gerencia","Admin","Bodega"]);
   const {data:survey,error}=await supabase.from("surveys").select("id,campaign_id,installation_id,status,campaigns(id,label,status),installations(id,name,address,commune,city,region,contracts(id,name,clients(id,legal_name))),survey_lines(material_id,shortage_qty)").eq("id",input.surveyId).single();
   if(error||!survey)throw new Error("Levantamiento no encontrado");
   if(survey.status!=="Confirmada")throw new Error("El levantamiento aún no está confirmado");

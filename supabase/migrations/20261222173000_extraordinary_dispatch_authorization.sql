@@ -14,6 +14,8 @@ create table public.extraordinary_dispatch_requests (
  decided_by uuid references public.user_profiles(id),
  decided_at timestamptz,
  decision_reason text,
+ issuing_xid bigint,
+ issuing_by uuid references public.user_profiles(id),
  issued_by uuid references public.user_profiles(id),
  issued_at timestamptz,
  dispatch_id uuid unique references public.dispatches(id)
@@ -33,6 +35,29 @@ begin
   changed:=replace(body,old,new);execute changed;
  end loop;
 end $roles$;
+
+-- The legacy manual guard must keep enforcing normal maxima. Only the internal
+-- issuing transaction can recognize a particular approved extraordinary request.
+create function public.alemsi_extraordinary_line_guard(p_dispatch uuid,p_material uuid,p_quantity numeric,p_observations text)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare rid uuid; d public.dispatches%rowtype; q public.extraordinary_dispatch_requests%rowtype;
+begin
+ if coalesce(p_observations,'') !~* 'EXTRAORDINARIO[[:space:]]*:' then return false;end if;
+ if split_part(coalesce(p_observations,''),' · ',1) !~ '^EXTRAORDINARIO:[0-9a-fA-F-]{36}$' then raise exception 'Referencia extraordinaria inválida';end if;
+ rid:=substring(split_part(p_observations,' · ',1) from '^EXTRAORDINARIO:([0-9a-fA-F-]{36})$')::uuid;
+ select * into strict d from public.dispatches where id=p_dispatch;
+ select * into q from public.extraordinary_dispatch_requests where id=rid;
+ if q.id is null or q.status<>'Autorizada' or q.issuing_xid is distinct from txid_current() or q.issuing_by is distinct from auth.uid() or q.dispatch_id is not null or d.installation_id is distinct from q.installation_id or d.contract_id is distinct from q.contract_id or not exists(select 1 from jsonb_array_elements(q.lines) e where (e->>'material_id')::uuid=p_material and (e->>'quantity')::numeric=p_quantity) or exists(select 1 from public.dispatch_lines l where l.dispatch_id=p_dispatch and l.material_id=p_material) then raise exception 'Guía extraordinaria no vinculada a una autorización en emisión';end if;
+ return true;
+end $$;
+revoke all on function public.alemsi_extraordinary_line_guard(uuid,uuid,numeric,text) from public,anon,authenticated;
+do $manual_guard$
+declare body text; needle text:='select * into strict d from public.dispatches where id=new.dispatch_id;'; injection text:=' if public.alemsi_extraordinary_line_guard(new.dispatch_id,new.material_id,new.required_qty,d.observations) then return new;end if;';
+begin
+ select pg_get_functiondef(to_regprocedure('public.alemsi_manual_line_guard_v1()')) into body;
+ if body is null or position('no autorizado para' in body)=0 or (length(body)-length(replace(body,needle,'')))/length(needle)<>1 then raise exception 'No se identifica el guard manual activo; revisar antes de habilitar extraordinarios';end if;
+ execute replace(body,needle,needle||injection);
+end $manual_guard$;
 
 create function public.request_extraordinary_dispatch_v1(p_request_id uuid,p_installation uuid,p_requested_for text,p_reason text,p_comments text,p_lines jsonb)
 returns uuid language plpgsql security definer set search_path='' as $request$
@@ -112,13 +137,14 @@ begin
  requester:=regexp_replace(requester,'CAMPAÑA[[:space:]]*:','CAMPAÑA ', 'gi');approver:=regexp_replace(approver,'CAMPAÑA[[:space:]]*:','CAMPAÑA ', 'gi');
  obs:=concat_ws(' · ','EXTRAORDINARIO:'||q.id,'PREPARACIÓN FÍSICA CONFIRMADA','GUÍA DIRECTA EXTRAORDINARIA','Solicitado por: '||q.requested_for,'Registrado por: '||requester,'Motivo: '||q.reason,'Autorizado por: '||approver||' ('||q.decided_at::text||')','Motivo autorización: '||q.decision_reason,q.comments);
  -- The existing reservation engine validates free stock and correlativo with the same locks.
+ update public.extraordinary_dispatch_requests set issuing_xid=txid_current(),issuing_by=u where id=q.id;
  v_id:=public.create_dispatch_reserved_v1(q.installation_id,v_lines,obs);
  insert into public.inventory_movements(material_id,dispatch_line_id,movement_type,quantity,signed_quantity,created_by,observation)
  select l.material_id,l.id,'dispatch',l.required_qty,-l.required_qty,u,'Salida por guía extraordinaria · '||v_id from public.dispatch_lines l where l.dispatch_id=v_id;
  get diagnostics v_count=row_count;
  if v_count<>jsonb_array_length(v_lines) then raise exception 'Salida no concilia con las líneas autorizadas';end if;
  update public.dispatches set status='En tránsito',dispatched_at=now(),updated_at=now() where id=v_id;
- update public.extraordinary_dispatch_requests set status='Emitida',issued_by=u,issued_at=now(),dispatch_id=v_id where id=q.id;
+ update public.extraordinary_dispatch_requests set status='Emitida',issuing_xid=null,issuing_by=null,issued_by=u,issued_at=now(),dispatch_id=v_id where id=q.id;
  insert into public.activity_log(actor_id,module,action,entity_table,entity_id,new_data,observation) values(u,'Despachos','Emitió guía extraordinaria','dispatches',v_id,jsonb_build_object('request_id',q.id,'requested_by',q.requested_by,'requested_for',q.requested_for,'approved_by',q.decided_by,'lines',v_lines),obs);
  return v_id;
 end $issue$;

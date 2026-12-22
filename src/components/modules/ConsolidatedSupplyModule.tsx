@@ -52,18 +52,19 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
  };
  useEffect(()=>{void load()},[]);
  useEffect(()=>{setView(initialView);if(initialView==="need"){const id=new URLSearchParams(window.location.search).get("campana");if(id)setCampaignId(id);}if(initialView==="documents"){const id=new URLSearchParams(window.location.search).get("cotizacion");if(id){setSelectedDocumentId(id);setDocumentTab("quotes")}}},[initialView]);
- useEffect(()=>{if(!campaignId||view!=="need")return;const controller=new AbortController();setBalance(null);setBalanceLoading(true);setBalanceError("");fetch("/api/supply/balance?campana="+encodeURIComponent(campaignId),{cache:"no-store",signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo verificar stock y compromisos");setBalance({campaignId,rows:d.rows||{}})}).catch(e=>{if(e.name!=="AbortError")setBalanceError(e.message)}).finally(()=>{if(!controller.signal.aborted)setBalanceLoading(false)});return()=>controller.abort()},[campaignId,view,balanceVersion]);
+ useEffect(()=>{if(!campaignId||view!=="need"||!surveys.some(s=>s.campaign_id===campaignId&&s.campaigns?.status==="Abierta"))return;const controller=new AbortController();setBalance(null);setBalanceLoading(true);setBalanceError("");fetch("/api/supply/balance?campana="+encodeURIComponent(campaignId),{cache:"no-store",signal:controller.signal}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||"No se pudo verificar stock y compromisos");setBalance({campaignId,rows:d.rows||{}})}).catch(e=>{if(e.name!=="AbortError")setBalanceError(e.message)}).finally(()=>{if(!controller.signal.aborted)setBalanceLoading(false)});return()=>controller.abort()},[campaignId,view,balanceVersion,surveys]);
 
  const campaignOptions=useMemo(()=>{
   const m=new Map<string,{id:string;name:string;client:string;clients:Set<string>;sites:Set<string>;net:number}>();
-  for(const s of surveys){if(s.status!=="Confirmada"||s.campaigns?.status==="Cerrada")continue;const row=m.get(s.campaign_id)||{id:s.campaign_id,name:campaignName(s.campaigns?.label),client:"",clients:new Set<string>(),sites:new Set<string>(),net:0};row.clients.add(s.installations?.contracts?.clients?.legal_name||"Cliente");row.sites.add(s.installation_id);for(const l of s.survey_lines||[])row.net+=Number(l.shortage_qty||0)*Number(l.unit_net_price||0);row.client=[...row.clients].join(" · ");m.set(s.campaign_id,row)}
+  for(const s of surveys){if(s.status!=="Confirmada"||s.campaigns?.status!=="Abierta")continue;const row=m.get(s.campaign_id)||{id:s.campaign_id,name:campaignName(s.campaigns?.label),client:"",clients:new Set<string>(),sites:new Set<string>(),net:0};row.clients.add(s.installations?.contracts?.clients?.legal_name||"Cliente");row.sites.add(s.installation_id);for(const l of s.survey_lines||[])row.net+=Number(l.shortage_qty||0)*Number(l.unit_net_price||0);row.client=[...row.clients].join(" · ");m.set(s.campaign_id,row)}
   return [...m.values()];
  },[surveys]);
+ useEffect(()=>{if(campaignId&&!campaignOptions.some(c=>c.id===campaignId)){setCampaignId("");setBalance(null);setSelectedQty({});setSelectedPrice({});setSupplierByMaterial({});setMessage("La campaña está cerrada o no tiene necesidades disponibles.");}},[campaignId,campaignOptions]);
 
  const needRows=useMemo(()=>{
   if(!campaignId)return[];
   const m=new Map<string,{material_id:string;name:string;family:string;presentation:string;unit:string;required:number;committed:number;pending:number;price:number;available:number|null;incoming:number|null;covered:number|null}>();
-  for(const s of surveys.filter(x=>x.campaign_id===campaignId&&x.status==="Confirmada")){
+  for(const s of surveys.filter(x=>x.campaign_id===campaignId&&x.status==="Confirmada"&&x.campaigns?.status==="Abierta")){
    for(const l of s.survey_lines||[]){const q=Math.max(0,Number(l.shortage_qty||0));if(!q)continue;const id=l.material_id;const cur=m.get(id)||{material_id:id,name:l.materials?.name||"Material",family:l.materials?.family||"",presentation:l.materials?.presentation||"",unit:l.materials?.unit||"UN",required:0,committed:0,pending:0,price:Number(l.unit_net_price||0),available:null,incoming:null,covered:null};cur.required+=q;if(!cur.price)cur.price=Number(l.unit_net_price||0);m.set(id,cur)}
   }
   for(const o of orders.filter(o=>o.supply_runs?.campaign_id===campaignId&&!isQuote(o)))for(const l of o.purchase_order_lines||[]){if(!l.material_id)continue;const cur=m.get(l.material_id);if(cur)cur.committed+=Number(l.committed_qty||0)}

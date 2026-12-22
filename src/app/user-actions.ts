@@ -12,10 +12,10 @@ async function adminContext(){
  const {data:{user}}=await supabase.auth.getUser();
  if(!user)throw new Error("Sesión no válida");
  const {data:profile}=await supabase.from("user_profiles").select("role,active").eq("id",user.id).single();
- if(!profile?.active||!["Admin Total","Gerencia"].includes(profile.role))throw new Error("No autorizado para administrar usuarios");
+ if(!profile?.active||profile.role!=="Admin Total")throw new Error("Solo Admin Total puede administrar usuarios");
  const {data:{session}}=await supabase.auth.getSession();
  if(!session?.access_token)throw new Error("Sesión no válida");
- return{supabase,user,profile,token:session.access_token};
+ return{supabase,user,token:session.access_token};
 }
 
 async function callUserManager(token:string,payload:Record<string,unknown>):Promise<ActionResult>{
@@ -33,13 +33,12 @@ async function callUserManager(token:string,payload:Record<string,unknown>):Prom
 
 export async function inviteMaterialUser(formData:FormData):Promise<ActionResult>{
  try{
-  const {token,profile}=await adminContext();
+  const {token}=await adminContext();
   const fullName=String(formData.get("full_name")||"").trim();
   const email=String(formData.get("email")||"").trim().toLowerCase();
   const role=String(formData.get("role")||"") as UserRole;
   const active=String(formData.get("active")||"")==="true";
   if(!fullName||!/^\S+@\S+\.\S+$/.test(email)||!USER_ROLES.includes(role))return{ok:false,error:"Nombre, correo y perfil válido son obligatorios"};
-  if(profile.role!=="Admin Total"&&role==="Admin Total")return{ok:false,error:"Gerencia no puede crear perfiles de Admin Total"};
   const result=await callUserManager(token,{action:"create",full_name:fullName,email,role,active,initial_password:TEMPORARY_PASSWORD});
   if(!result.ok)return result;
   revalidatePath("/");return{...result,message:`Usuario creado. Acceso inicial habilitado.`};
@@ -48,8 +47,7 @@ export async function inviteMaterialUser(formData:FormData):Promise<ActionResult
 
 export async function setTemporaryPassword(formData:FormData):Promise<ActionResult>{
  try{
-  const {token,profile}=await adminContext();
-  if(profile.role!=="Admin Total")return{ok:false,error:"El restablecimiento de contraseñas corresponde a soporte técnico"};
+  const {token}=await adminContext();
   const id=String(formData.get("user_id")||"");
   if(!id)return{ok:false,error:"Usuario obligatorio"};
   const result=await callUserManager(token,{action:"set_temp_password",user_id:id,temporary_password:TEMPORARY_PASSWORD});
@@ -60,15 +58,14 @@ export async function setTemporaryPassword(formData:FormData):Promise<ActionResu
 
 export async function updateMaterialUser(formData:FormData):Promise<ActionResult>{
  try{
-  const {user,token,profile}=await adminContext();
+  const {user,token}=await adminContext();
   const id=String(formData.get("user_id")||"");
   const fullName=String(formData.get("full_name")||"").trim();
   const email=String(formData.get("email")||"").trim().toLowerCase();
   const role=String(formData.get("role")||"") as UserRole;
   const active=String(formData.get("active")||"")==="true";
   if(!id||!fullName||!/^\S+@\S+\.\S+$/.test(email)||!USER_ROLES.includes(role))return{ok:false,error:"Usuario, nombre, correo y perfil válido son obligatorios"};
-  if(profile.role!=="Admin Total"&&role==="Admin Total")return{ok:false,error:"Gerencia no puede asignar Admin Total"};
-  if(id===user.id&&(!active||role!==profile.role))return{ok:false,error:"No puedes desactivar o cambiar tu propio perfil"};
+  if(id===user.id&&(!active||role!=="Admin Total"))return{ok:false,error:"No puedes quitar tu propio acceso de Admin Total"};
   const result=await callUserManager(token,{action:"update",user_id:id,full_name:fullName,email,role,active});
   if(!result.ok)return result;
   revalidatePath("/");return{...result,message:"Usuario actualizado correctamente"};

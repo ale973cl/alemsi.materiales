@@ -46,9 +46,9 @@ test('contrato: guardar no desmonta la lista ni la vacía; la acción complement
  assert.match(reg,/after\(async\(\)=>\{[\s\S]*enqueueModuleEmail/,'PDF, Drive y correo corren después de responder');
 });
 
-test('preparación: sin stock libre no ofrece seleccionar y explica qué falta',()=>{
+test('preparación: sin stock libre no permite confirmar la campaña y explica qué falta',()=>{
  const ui=read('src/components/modules/DispatchDeliveryModule.tsx');
- assert.match(ui,/disabled=\{!suggestionRows\.some\(s=>s\.allocatable>0\)\}/);
+ assert.match(ui,/disabled=\{busy\|\|!readySites.length\|\|!total/);
  assert.match(ui,/Sin stock libre: falta comprar o recibir/);
- assert.match(ui,/no hay nada que seleccionar/);
+ assert.match(ui,/quedarán pendientes de abastecimiento/);
 });

@@ -34,6 +34,7 @@ export async function createPurchaseOrderFromConsolidated(formData:FormData){
     supabase.from("suppliers").select("id,legal_name,active").eq("id",supplierId).eq("active",true).single()
   ]);
   if(campaignError||!campaign)throw new Error("Campaña no encontrada");
+  if(campaign.status!=="Abierta")throw new Error("Campaña cerrada: no se pueden generar compras desde sus necesidades.");
   if(supplierError||!supplier)throw new Error("Proveedor no disponible");
 
   const {data:surveys,error:surveyError}=await supabase.from("surveys").select("id,installation_id,survey_lines(id,material_id,shortage_qty,unit_net_price,line_net)").eq("campaign_id",campaignId).eq("status","Confirmada").not("confirmed_at","is",null);

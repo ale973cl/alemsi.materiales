@@ -82,3 +82,19 @@
 .maximumChangeActions .historyOpenButton,.matrixCompactRow .historyOpenButton{background:none!important;border:0!important;color:#26566b!important;min-height:0!important;padding:0!important;text-align:left;text-decoration:underline;font-size:12px;justify-self:start}
 .maximumChangeReason{display:grid;gap:4px;font-weight:650;font-size:12px}
 .maximumChangeReason input{width:100%;min-height:36px}
+
+/* Navegación dedicada de contrato: una tarea por pantalla. */
+.clientFocusedMaster:has(>.contractDedicatedPage)>.focusHead,
+.clientFocusedMaster:has(>.contractDedicatedPage)>.clientIdentitySummary,
+.clientFocusedMaster:has(>.contractTaskPage)>.focusHead,
+.clientFocusedMaster:has(>.contractTaskPage)>.clientIdentitySummary{display:none!important}
+.contractTaskPage{padding:14px!important}
+.contractTaskPage h2{margin:8px 0 12px}
+.contractTaskPage .supplierSection{margin-top:8px}
+.contractInstallationsHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0 6px}
+.contractInstallationsHead h3{margin:0}
+.contractContactRow{grid-template-columns:minmax(180px,1.2fr) minmax(220px,1fr) auto;align-items:start}
+.contractContactRow>span:nth-child(2){display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+@media(max-width:760px){.contractContactRow{grid-template-columns:1fr!important}.contractMainActions button{flex:1 1 145px}}
+
+@media(min-width:1050px){.materialProfileEditor .matrixEconomics{grid-template-columns:repeat(5,minmax(0,1fr))!important}}

@@ -1,6 +1,6 @@
 "use server";
 import {createClient} from "@/lib/supabase/server";
-import {FINAL_DELIVERY_STATES,installationDeliveryReport,type Site,type Allocation,type Dispatch} from "@/lib/installation-delivery-report";
+import {FINAL_DELIVERY_STATES,installationDeliveryReport,type Site,type Dispatch} from "@/lib/installation-delivery-report";
 import {clientDeliveryHistory,type ClientGuide,type HistoricalDelivery} from "@/lib/client-delivery-history";
 export async function loadInstallationDeliveryReport(contractId:string,from:string,to:string){
  try{
@@ -10,8 +10,6 @@ export async function loadInstallationDeliveryReport(contractId:string,from:stri
   const {data:sites,error}=await db.from("installations").select("id,name").eq("contract_id",contractId).order("id").limit(1000);if(error||!sites)throw Error("No se pudo leer instalaciones");
   if(sites.length>=1000)throw Error("El contrato supera el límite de consulta; informe incompleto");
   if(!sites.length)return{ok:true as const,rows:[],history:[]};
-  const {data:allocations,error:ae}=await db.from("contract_budget_allocations").select("installation_id,allocated_net").eq("contract_id",contractId).limit(1000);
-  if(ae||!allocations||allocations.length>=1000)throw Error("No se pudo verificar la distribución presupuestaria");
   const dispatches:(Dispatch&ClientGuide)[]=[];
   const historical:HistoricalDelivery[]=[];
   // Scope by the installation, not by a legacy dispatch contract_id that may be null.
@@ -35,7 +33,7 @@ export async function loadInstallationDeliveryReport(contractId:string,from:stri
    if(ce||!data)throw Error("No se pudo consultar el nombre de las campañas");
    campaigns.push(...data);
   }
-  return{ok:true as const,rows:installationDeliveryReport(sites as Site[],allocations as Allocation[],dispatches,from,to),
+  return{ok:true as const,rows:installationDeliveryReport(sites as Site[],[],dispatches,from,to),
    history:clientDeliveryHistory(sites,dispatches,historical,campaigns,from,to)};
  }catch(e){return{ok:false as const,error:e instanceof Error?e.message:"Informe no disponible"};}
 }

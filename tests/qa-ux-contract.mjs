@@ -9,13 +9,13 @@ const operational=source("src/app/operational-compact.css");
 const po=source("src/app/ordenes-compra/[id]/page.tsx");
 
 test("tanda agrupa instalaciones de una sola campaña sin restringir clientes",()=>{
- assert.match(dispatch,/Confirmar preparación de toda la tanda/);
+ assert.match(dispatch,/Confirmar preparación de la campaña/);
  assert.match(dispatch,/setChecked\(Object\.fromEntries\(suggestions\.map/);
  assert.match(dispatch,/s\.campaign_id!==preparationCampaign/);
  assert.match(dispatch,/s\.campaign_id===preparationCampaign/);
  assert.match(dispatch,/Volver a campañas/);
  assert.doesNotMatch(dispatch,/disabled=\{busy\|\|!allChecked\|\|!sameClient/);
- assert.match(dispatch,/Seleccionar todas con stock/);
+ assert.match(dispatch,/setBatchSelected\(campaignSuggestions.map/);assert.match(dispatch,/¿Desea generar todas las guías de esta campaña\?/);assert.match(dispatch,/Sí, generar todas las guías/);
 });
 test("una guía por instalación conserva cliente y campaña y evita guías vacías",()=>{
  assert.match(dispatch,/eligible=batchRows\.filter/);
@@ -90,3 +90,7 @@ test("guía manual usa un botón y separa el borrador del despacho definitivo",(
 });
 
 test("editor de materiales tiene navegación y no arrastra ficha principal",()=>{const page=source("src/components/modules/ClientInstallationsModule.tsx");const css=source("src/app/material-profile-standardization.css");assert.match(page,/aria-label="Ubicación actual"/);assert.match(page,/Motivo del cambio/);assert.match(page,/Consultar cambios/);assert.match(page,/requiresMaximumReason\(r\)/);assert.doesNotMatch(page,/Historial y configuración/);assert.match(css,/clientFocusedMaster:has\(\.materialProfileEditor\)>\.clientIdentitySummary\{display:none!important\}/);assert.match(css,/data-budget-tone="exceeded"/);});
+
+test("contrato, responsables y consulta de entregas usan vistas dedicadas sin botones contradictorios",()=>{const c=source("src/components/modules/ClientInstallationsModule.tsx");const css=source("src/app/material-profile-standardization.css");assert.match(c,/deliveryHistoryContractId===contract.id\)return <section className="panel clientCore contractTaskPage"/);assert.match(c,/officeTab===contract.id\)return <section className="panel clientCore contractTaskPage"/);assert.doesNotMatch(c,/Volver a instalaciones/);assert.match(c,/contractPath\("Consultar entregas"\)/);assert.match(css,/contractTaskPage\)>\.clientIdentitySummary/);});
+
+test("campañas cerradas salen de necesidades, enlace directo y generación de compras",()=>{const mod=source("src/components/modules/ConsolidatedSupplyModule.tsx");const api=source("src/app/api/supply/balance/route.ts");const action=source("src/app/supply-actions.ts");assert.match(mod,/s\.campaigns\?\.status!=="Abierta"/);assert.match(mod,/campaignOptions\.some\(c=>c\.id===campaignId\)/);assert.match(api,/campaign.status!=="Abierta"/);assert.match(action,/campaign.status!=="Abierta"/);});

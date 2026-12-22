@@ -222,7 +222,7 @@ export async function decideManualDispatchBudget(input:{id:string;approve:boolea
 }
 
 export async function transitionDispatchV1(dispatchId:string,status:string,reason?:string){
-  const {supabase}=await context(["Admin Total","Admin","Bodega"]);
+  const {supabase}=await context(["Admin Total","Gerencia","Admin","Bodega"]);
   if(!["En preparación","Listo para despacho","Anulado"].includes(status))throw new Error("La salida y entrega deben registrarse desde una ruta.");
   if(status==="Anulado"){const {data:d,error}=await supabase.from("dispatches").select("status,delivery_route_dispatches(delivery_routes(status))").eq("id",dispatchId).single();if(error||!d||!["Borrador","Pendiente","En preparación","Listo para despacho"].includes(d.status)||((d as any).delivery_route_dispatches||[]).some((x:any)=>x.delivery_routes?.status!=="Anulada"))throw new Error("No se puede anular una guía asignada o que ya salió.");}
   const {data,error}=await supabase.rpc("transition_dispatch_v1",{p_dispatch_id:dispatchId,p_status:status,p_reason:reason||null});

@@ -22,3 +22,10 @@ export function installationDeliveryReport(sites:Site[],allocations:Allocation[]
   return{installationId:site.id,installationName:site.name,allocation,guideCount,lines,missingPrices,undated,deliveredReferenceNet:missingPrices||undated?null:net};
  });
 }
+
+/** El presupuesto es mensual por contrato; nunca se inventan repartos entre sedes. */
+export function contractDeliverySummary(rows:{deliveredReferenceNet:number|null}[],monthlyBudget:number|null,from:string,to:string){
+ const delivered=rows.some(r=>r.deliveredReferenceNet===null)?null:rows.reduce((sum,r)=>sum+(r.deliveredReferenceNet??0),0);
+ const balance=from!==to||monthlyBudget===null||delivered===null?null:monthlyBudget-delivered;
+ return {delivered,balance,overBudget:balance!==null&&balance<0};
+}

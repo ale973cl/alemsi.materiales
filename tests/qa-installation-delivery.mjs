@@ -1,4 +1,4 @@
-import test from "node:test";import assert from "node:assert/strict";import {installationDeliveryReport} from "../src/lib/installation-delivery-report.ts";
+import test from "node:test";import assert from "node:assert/strict";import {installationDeliveryReport,contractDeliverySummary} from "../src/lib/installation-delivery-report.ts";
 const sites=[{id:"1",name:"Temuco"},{id:"2",name:"Angol"}],alloc=[{installation_id:"1",allocated_net:10000}];
 const line=(id,q,p)=>({id,delivered_qty:q,materials:{current_net_price:p}});
 const guide=(id,site,status,at,lines)=>({id,installation_id:site,status,delivered_at:at,dispatch_lines:lines});
@@ -28,3 +28,7 @@ test("Planificación separa estados y reserva Levantamientos al contexto de camp
  assert.match(campaigns,/\?"Ver requerimiento":/);
  assert.doesNotMatch(campaigns,/RegistryGuideReview|Guía 392/);
 });
+
+test("la consulta de entregas vincula la guía original por su ID, conservando estado y fecha",()=>{const ui=readFileSync(new URL("../src/components/InstallationDeliveryReconciliation.tsx",import.meta.url),"utf8");assert.ok(ui.includes("/despachos/${encodeURIComponent(g.id)}/guia"));assert.ok(ui.includes('target="_blank"'));assert.ok(ui.includes("{g.status}{g.delivered_at?"));});
+
+test("cupo mensual global sin asignaciones de sede ni confirmación manual",()=>{assert.deepEqual(contractDeliverySummary([{deliveredReferenceNet:16860},{deliveredReferenceNet:33358}],30000,"2026-12","2026-12"),{delivered:50218,balance:-20218,overBudget:true});assert.equal(contractDeliverySummary([{deliveredReferenceNet:16860}],30000,"2026-01","2026-12").balance,null);assert.equal(contractDeliverySummary([{deliveredReferenceNet:null}],30000,"2026-12","2026-12").delivered,null);const ui=readFileSync(new URL("../src/components/InstallationDeliveryReconciliation.tsx",import.meta.url),"utf8");assert.doesNotMatch(ui,/Confirmo que la asignación|Asignación neta registrada/);assert.match(ui,/Cupo mensual autorizado del contrato/);});
