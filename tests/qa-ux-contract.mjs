@@ -80,8 +80,8 @@ test("recuperar selección anterior no crea una campaña ni incluye sedes ocupad
 test("guía manual usa un botón y separa el borrador del despacho definitivo",()=>{
  const action=source("src/app/actions.ts");
  const sql=source("supabase/setup/manual-dispatch-budget-requests.sql");
- assert.match(dispatch,/Generar guía/);
- assert.match(dispatch,/r\.pendingApproval\?r\.message/);
+ assert.match(source("src/components/modules/ExtraordinaryDispatchWorkspace.tsx"),/Solicitar autorización/);
+ assert.match(source("src/components/modules/ExtraordinaryDispatchWorkspace.tsx"),/No se ha emitido guía ni descontado inventario/);
  assert.match(action,/instanceof ManualBudgetApprovalRequired/);
  assert.match(action,/request_manual_dispatch_budget_v1/);
  assert.match(sql,/approved_lines/);

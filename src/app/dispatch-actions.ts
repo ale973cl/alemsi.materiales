@@ -181,7 +181,7 @@ async function registerDeliveryCore(input:DeliveryInput){
   if(metaError||!dispatchMeta)throw new Error("No se pudo verificar la guía ni su asignación a ruta.");
   const activeRoute=((dispatchMeta as any).delivery_route_dispatches||[]).some((x:any)=>{const route=Array.isArray(x.delivery_routes)?x.delivery_routes[0]:x.delivery_routes;return route&&route.status!=="Anulada"});
   const direct=isDirectCampaignGuide(dispatchMeta as any)&&!activeRoute;
-  if(direct&&!["Admin Total","Admin","Bodega"].includes(profile.role))throw new Error("No tienes autorización para confirmar esta guía directa.");
+  if(direct&&!["Admin Total","Gerencia","Admin","Bodega"].includes(profile.role))throw new Error("No tienes autorización para confirmar esta guía directa.");
   if(input.withoutSignature&&!direct&&!OPTIONAL_DELIVERY_SIGNATURE)throw new Error("La recepción sin firma en rutas aún no está habilitada.");
   const {data:status,error}=direct
     ?await supabase.rpc("register_direct_campaign_delivery_v1",{...args,p_without_signature:!!input.withoutSignature})

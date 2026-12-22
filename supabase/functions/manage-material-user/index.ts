@@ -11,12 +11,14 @@ Deno.serve(async(req:Request)=>{
  const caller=createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false}});
  const {data:{user:actor},error:userError}=await caller.auth.getUser();if(userError||!actor)return json({error:"Sesión no válida"},401);
  const {data:actorProfile}=await caller.from("user_profiles").select("role,active,full_name,email").eq("id",actor.id).single();
- if(!actorProfile?.active||actorProfile.role!=="Admin Total")return json({error:"Solo Admin Total puede administrar usuarios"},403);
+ if(!actorProfile?.active||!["Admin Total","Gerencia"].includes(actorProfile.role))return json({error:"No autorizado para administrar usuarios"},403);
+ const manager=actorProfile.role==="Gerencia";
  const body=await req.json();const action=String(body.action||"");
  const fullName=String(body.full_name||"").trim(),email=String(body.email||"").trim().toLowerCase(),role=String(body.role||""),active=body.active!==false;
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
 
  if(action==="create"){
+  if(manager&&role==="Admin Total")return json({error:"Gerencia no puede crear Admin Total"},403);
   const initialPassword=String(body.initial_password||"");
   if(!fullName||!/^\S+@\S+\.\S+$/.test(email)||!roles.includes(role))return json({error:"Nombre, correo y perfil válido son obligatorios"},400);
   if(initialPassword.length<8)return json({error:"La clave temporal debe tener al menos 8 caracteres"},400);
@@ -30,6 +32,7 @@ Deno.serve(async(req:Request)=>{
  }
 
  if(action==="set_temp_password"){
+  if(manager)return json({error:"Restablecimiento reservado a soporte técnico"},403);
   const userId=String(body.user_id||"");
   const temporaryPassword=String(body.temporary_password||"");
   if(!userId)return json({error:"Usuario obligatorio"},400);
@@ -43,6 +46,7 @@ Deno.serve(async(req:Request)=>{
  }
 
  if(action==="bulk_set_temp_password"){
+  if(manager)return json({error:"Operación masiva reservada a soporte técnico"},403);
   const temporaryPassword=String(body.temporary_password||"");
   if(temporaryPassword.length<8)return json({error:"La clave temporal debe tener al menos 8 caracteres"},400);
   const {data:profiles,error:profilesError}=await admin.from("user_profiles").select("id,full_name,email,role,active").eq("active",true);
@@ -63,7 +67,8 @@ Deno.serve(async(req:Request)=>{
   const userId=String(body.user_id||"");if(!userId)return json({error:"Usuario obligatorio"},400);
   const {data:oldProfile,error:oldError}=await admin.from("user_profiles").select("id,full_name,email,role,active").eq("id",userId).single();
   if(oldError||!oldProfile)return json({error:"Usuario no encontrado"},404);
-  if(userId===actor.id&&(email!==String(oldProfile.email||"").toLowerCase()||role!=="Admin Total"||!active))return json({error:"No puedes cambiar tu propio correo, perfil Admin Total o estado desde esta ficha"},400);
+  if(manager&&(oldProfile.role==="Admin Total"||role==="Admin Total"))return json({error:"Gerencia no puede modificar ni asignar el perfil Admin Total"},403);
+  if(userId===actor.id&&(email!==String(oldProfile.email||"").toLowerCase()||role!==actorProfile.role||!active))return json({error:"No puedes cambiar tu propio correo, perfil o estado desde esta ficha"},400);
   const authUpdate:any={email,user_metadata:{full_name:fullName},email_confirm:true};
   const {data:authUser,error:authError}=await admin.auth.admin.updateUserById(userId,authUpdate);if(authError)return json({error:authError.message},400);
   const {data:updated,error:profileError}=await admin.from("user_profiles").update({full_name:fullName,email,role,active,updated_at:new Date().toISOString()}).eq("id",userId).select("id,full_name,email,role,active").single();
