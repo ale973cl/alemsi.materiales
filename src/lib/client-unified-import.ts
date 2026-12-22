@@ -15,6 +15,7 @@ export type UnifiedCsvRow = {
   awarded_company?: string;
   awarded_company_rut?: string;
   hq_region?: string;
+  hq_city?: string;
   hq_commune?: string;
   hq_address?: string;
   contract_region?: string;
@@ -262,11 +263,11 @@ const same = (a: unknown, b: unknown) => fold(a) === fold(b);
 const differs = (a: unknown, b: unknown) => Boolean(text(a)) && Boolean(text(b)) && !same(a, b);
 
 export const administrativeFields = {
-  client: ["awarded_company","awarded_company_rut","hq_region","hq_commune","hq_address"] as const,
+  client: ["awarded_company","awarded_company_rut","hq_region","hq_city","hq_commune","hq_address"] as const,
   contract: ["contract_region","contract_start","contract_end","hito_1_name","hito_1_rut","hito_1_phone","hito_1_email","hito_2_name","hito_2_rut","hito_2_phone","hito_2_email"] as const,
   installation: ["responsible_name","responsible_rut","responsible_phone","responsible_email"] as const,
 };
-const administrativeLabels: Record<string,string> = {"awarded_company":"Empresa adjudicada","awarded_company_rut":"RUT empresa adjudicada","hq_region":"Región casa matriz","hq_commune":"Comuna casa matriz","hq_address":"Dirección casa matriz","contract_region":"Región contrato","contract_start":"Fecha inicio contrato","contract_end":"Fecha término contrato","hito_1_name":"ITO/Hito 1 nombre","hito_1_rut":"ITO/Hito 1 RUT","hito_1_phone":"ITO/Hito 1 teléfono","hito_1_email":"ITO/Hito 1 correo","hito_2_name":"ITO/Hito 2 nombre","hito_2_rut":"ITO/Hito 2 RUT","hito_2_phone":"ITO/Hito 2 teléfono","hito_2_email":"ITO/Hito 2 correo","responsible_name":"Responsable instalación nombre","responsible_rut":"Responsable instalación RUT","responsible_phone":"Responsable instalación teléfono","responsible_email":"Responsable instalación correo"};
+const administrativeLabels: Record<string,string> = {"awarded_company":"Empresa adjudicada","awarded_company_rut":"RUT empresa adjudicada","hq_region":"Región casa matriz","hq_city":"Ciudad casa matriz","hq_commune":"Comuna casa matriz","hq_address":"Dirección casa matriz","contract_region":"Región contrato","contract_start":"Fecha inicio contrato","contract_end":"Fecha término contrato","hito_1_name":"ITO/Hito 1 nombre","hito_1_rut":"ITO/Hito 1 RUT","hito_1_phone":"ITO/Hito 1 teléfono","hito_1_email":"ITO/Hito 1 correo","hito_2_name":"ITO/Hito 2 nombre","hito_2_rut":"ITO/Hito 2 RUT","hito_2_phone":"ITO/Hito 2 teléfono","hito_2_email":"ITO/Hito 2 correo","responsible_name":"Responsable instalación nombre","responsible_rut":"Responsable instalación RUT","responsible_phone":"Responsable instalación teléfono","responsible_email":"Responsable instalación correo"};
 
 export type ExistingAdministrativeReview = {
   row:number;
@@ -297,7 +298,7 @@ export function compareExistingAdministrative(rows:UnifiedCsvRow[],existing:Exis
    const cv=(field:string,incoming:unknown,stored:unknown,norm?:(v:unknown)=>string)=>compare(row,"Cliente",c.id,c.id,c.legal_name,field,incoming,stored,norm);
    cv("Razón social",r.client_name,c.legal_name);cv("Empresa adjudicada",r.awarded_company,center?.name||c.business_center);
    cv("RUT empresa adjudicada",r.awarded_company_rut,center?.rut,rutNorm);
-   cv("Región casa matriz",r.hq_region,hq.region,territoryFold);cv("Comuna casa matriz",r.hq_commune,hq.commune);cv("Dirección casa matriz",r.hq_address,c.address);
+   cv("Región casa matriz",r.hq_region,hq.region,territoryFold);cv("Ciudad casa matriz",r.hq_city,hq.city);cv("Comuna casa matriz",r.hq_commune,hq.commune);cv("Dirección casa matriz",r.hq_address,c.address);
    cv("Teléfono central",r.client_phone,c.central_phone);cv("Correo central",r.client_email,c.central_email);
    const contracts=c.contracts||[],code=text(r.contract_code);
    const codeMatches=code?contracts.filter(x=>x.code&&same(x.code,code)):[];

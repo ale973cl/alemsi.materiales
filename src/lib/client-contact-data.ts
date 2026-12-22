@@ -6,7 +6,7 @@ export function headquartersFields(fd:FormData,old:unknown=null):{address?:strin
  if(!fd.has("hq_region"))return {};
  const data=objectData(old),previous=objectData(data.headquarters);
  const {region,commune}=validateLocation(fd.get("hq_region"),fd.get("hq_commune"),{required:old===null||!!fd.get("hq_region")||!!fd.get("hq_commune"),oldRegion:previous.region,oldCommune:previous.commune});
- return {address:field(fd,"address"),central_phone:field(fd,"central_phone"),central_email:field(fd,"central_email"),tender_data:{...data,headquarters:{...previous,region,commune}}};
+ return {address:field(fd,"address"),central_phone:field(fd,"central_phone"),central_email:field(fd,"central_email"),tender_data:{...data,headquarters:{...previous,region,...(fd.has("hq_city")?{city:field(fd,"hq_city")}:{ }),commune}}};
 }
 export function contractFields(fd:FormData,old:unknown={},initialRegion?:string|null){
  const original=objectData(old);const raw=fd.has("region")?fd.get("region"):initialRegion;

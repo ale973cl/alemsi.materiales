@@ -260,3 +260,5 @@ test('sede existente: campos documentados y faltantes se distinguen por ID sin s
  assert.deepEqual(pending.map(x=>[x.clientId,x.installationId,x.missing,x.documented]),[['c1','i1',['Teléfono','Correo'],['Teléfono','Correo']]]);
  assert.equal(existing.clients[0].contracts[0].installations[0].base_data.responsible_contact.name,'Nombre actual');
 });
+
+test("ciudad de casa matriz no se confunde con ciudad de oficina",()=>{const rows=[row({hq_region:"Biobío",hq_city:"Concepción",hq_commune:"Concepción",installation_name:"Oficina Mulchén",city:"Mulchén",commune:"Mulchén",region:"Biobío"})];const plan=buildUnifiedPlan(rows,{clients:[],materials,assignments:[]});assert.equal(plan.clients[0].metadata.hq_city,"Concepción");assert.equal(plan.installations[0].city,"Mulchén");});

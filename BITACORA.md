@@ -1,3 +1,10 @@
+## 2026-12-22 · Repaso de acuerdos y presentación a Gerencia
+- Identificación de cliente y empresa adjudicada, código de licitación, orden territorial región → ciudad → comuna → dirección; ciudad central independiente de la ciudad de la instalación. Formato de extracción de 36 columnas compatible con 35 y anteriores.
+- Contrato con ITO titular, segundo ITO opcional y pestaña Responsables y oficinas: lectura y edición por enlace a las fichas existentes, sin duplicar directorio ni datos.
+- Presupuesto mensual global, sin distribución arbitraria por instalación: cupo, costo mensual de la instalación, acumulado guardado, proyección y saldo; la edición sustituye costo anterior para no duplicarlo. El exceso se destaca en rojo.
+- Máximo mensual autorizado como única base en altas y cambios nuevos; la campaña define meses de cobertura. Configuraciones anteriores de más de un mes muestran su vigencia y equivalente; la conversión se ofrece expresamente y solo se guarda tras confirmar. Máximo histórico es referencia, no autorización automática.
+- No se cambia base ni producción para esta revisión. No se habilitan las tres migraciones de guía/regularización pendientes. Preview y pruebas por verificar.
+
 ## 2026-12-22 · Directorio vinculado a la ficha y a la licitación
 - El responsable se lee y guarda en la instalación existente (base_data.responsible_contact), relacionada por contrato y cliente. No se crea un directorio duplicado. Desde el cliente se abre su directorio filtrado por ID; desde la instalación o comparación documental se abre la ficha exacta, y Administración acepta el enlace de retorno al cliente.
 - Las cuatro referencias (nombre, RUT, teléfono, correo) se evalúan por separado: instalaciones incompletas identificadas con campos faltantes. El CSV de licitación alimenta el contacto de instalaciones nuevas; contactos ausentes no bloquean la carga, se indican antes y después para completar manualmente. Los datos existentes no se sobrescriben: el documento señala campos disponibles para revisar.

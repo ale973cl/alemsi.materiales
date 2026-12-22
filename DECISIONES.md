@@ -1,3 +1,10 @@
+## 2026-12-22 · Repaso de acuerdos y presentación a Gerencia
+- Identificación de cliente y empresa adjudicada, código de licitación, orden territorial región → ciudad → comuna → dirección; ciudad central independiente de la ciudad de la instalación. Formato de extracción de 36 columnas compatible con 35 y anteriores.
+- Contrato con ITO titular, segundo ITO opcional y pestaña Responsables y oficinas: lectura y edición por enlace a las fichas existentes, sin duplicar directorio ni datos.
+- Presupuesto mensual global, sin distribución arbitraria por instalación: cupo, costo mensual de la instalación, acumulado guardado, proyección y saldo; la edición sustituye costo anterior para no duplicarlo. El exceso se destaca en rojo.
+- Máximo mensual autorizado como única base en altas y cambios nuevos; la campaña define meses de cobertura. Configuraciones anteriores de más de un mes muestran su vigencia y equivalente; la conversión se ofrece expresamente y solo se guarda tras confirmar. Máximo histórico es referencia, no autorización automática.
+- No se cambia base ni producción para esta revisión. No se habilitan las tres migraciones de guía/regularización pendientes. Preview y pruebas por verificar.
+
 ## 2026-12-22 · Revisión integral de cambios acordados con el cliente
 - Alta y edición administrativas con una ficha única: empresa adjudicada desde el maestro, RUT validado, región/comuna con búsqueda, casa matriz y contactos de contrato separados de las instalaciones; si falla el segundo guardado, se permite recuperar el cliente ya creado sin duplicarlo.
 - Directorio desde Inicio; contactos editables únicamente según alcance de acceso del perfil. Las migraciones 20261222085000 y 20261222093000 fueron aplicadas previamente a la base compartida; no se deben repetir.

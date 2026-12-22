@@ -197,7 +197,7 @@ export async function saveMaterialProfileConfig(input:SaveInput){
   let q=supabase.from("contract_materials").select("id,authorized,authorized_qty,source_quantity,source_reference,notes,manually_overridden").eq("contract_id",input.contract_id).eq("material_id",input.material_id);
   q=input.installation_id?q.eq("installation_id",input.installation_id):q.is("installation_id",null);
   const {data:existing,error:existingError}=await q.maybeSingle();if(existingError)throw Error("No se pudo verificar el máximo vigente");
-  const nextQty=input.assigned?nonnegativeConfiguration(input.authorized_qty,"Máximo autorizado"):0;
+  const nextQty=input.assigned?nonnegativeConfiguration(input.authorized_qty,"Máximo mensual autorizado"):0;
   const nextHistorical=input.historical_reference_qty===undefined?(existing?.source_quantity==null?null:Number(existing.source_quantity)):input.historical_reference_qty===null?null:nonnegativeConfiguration(input.historical_reference_qty,"Referencia histórica");
   const changedQty=Boolean(existing&&Number(existing.authorized_qty||0)!==nextQty);
   const changedHistorical=Boolean((existing?.source_quantity==null?null:Number(existing.source_quantity))!==nextHistorical);
@@ -205,7 +205,7 @@ export async function saveMaterialProfileConfig(input:SaveInput){
   if((changedQty||changedHistorical)&&!String(input.override_reason||"").trim())throw new Error("Indica el motivo del ajuste");
 
   const pv=({Mensual:1,Bimensual:2,Trimestral:3,Cuatrimestral:4,Semestral:6} as Record<string,number>)[input.period_type||""]||null;
-  if(input.period_type&&!pv)throw Error("Periodicidad inválida");
+  if(input.period_type&&input.period_type!=="Mensual")throw Error("La configuración nueva usa máximo mensual autorizado; define la cobertura en la campaña.");
   if(nextQty>0&&(!existing||changedQty)&&!pv)throw Error("Confirma la vigencia antes de guardar el nuevo máximo.");
   if(pv){const {error:periodError}=await supabase.from("contract_materials").select("campaign_quantity_span_months").limit(0);if(periodError)throw Error("El guardado de la vigencia todavía no está habilitado.");}
   const {data,error}=await supabase.rpc("save_client_profile_material_config",{
@@ -260,7 +260,7 @@ export async function saveContractMatrixQuantities(input:{contract_id:string;mat
  if(!matrix.catalogMaterials.some(m=>m.id===input.material_id))throw new Error("Material no autorizado");
  const valid=new Set(matrix.installations.map(i=>i.id)),seen=new Set<string>();
  if(input.changes.some(c=>Number(c.quantity)>0)&&!matrix.periodsAvailable)throw Error("El guardado de la vigencia todavía no está habilitado.");
- for(const c of input.changes){if(Number(c.quantity)>0&&(!Number.isInteger(Number(c.periodMonths))||Number(c.periodMonths)<1||Number(c.periodMonths)>24))throw new Error("Confirma para cuántos meses vale cada máximo.");if(!valid.has(c.installation_id)||seen.has(c.installation_id)||c.quantity!==null&&(!Number.isFinite(c.quantity)||c.quantity<0))throw new Error("Cantidad o instalación inválida");seen.add(c.installation_id);}
+ for(const c of input.changes){if(Number(c.quantity)>0&&Number(c.periodMonths)!==1)throw new Error("El máximo autorizado se configura para un mes.");if(!valid.has(c.installation_id)||seen.has(c.installation_id)||c.quantity!==null&&(!Number.isFinite(c.quantity)||c.quantity<0))throw new Error("Cantidad o instalación inválida");seen.add(c.installation_id);}
  const {data:rows,error}=await supabase.from("contract_materials").select("*").eq("contract_id",input.contract_id).eq("material_id",input.material_id);
  if(error)throw error;
  // Persist membership separately from quantity. Never assign a positive maximum to other sites.

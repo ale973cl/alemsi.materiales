@@ -9,7 +9,7 @@ type Detail={row:number;level:"Cliente"|"Contrato"|"Instalación"|"Material";ite
 type Summary={rows:number;clientsNew:number;clientsExisting:number;contractsNew:number;contractsExisting:number;installationsNew:number;installationsExisting:number;assignmentsNew:number;assignmentsExisting:number;conflicts:number;duplicates:number;newTotal:number};
 
 const TEMPLATE="/plantilla-cliente-contrato-instalacion.csv";
-const CSV_HEADERS="cliente_nombre;cliente_rut;cliente_correo;cliente_telefono;contrato_nombre;contrato_codigo;presupuesto_neto_clp;instalacion_nombre;region;comuna;direccion;contacto_entrega;correo_entrega;periodicidad_contrato;ciudad;empresa_adjudicada;empresa_adjudicada_rut;cliente_region;cliente_comuna;cliente_direccion;contrato_region;contrato_fecha_inicio;contrato_fecha_termino;ito_1_nombre;ito_1_rut;ito_1_telefono;ito_1_correo;ito_2_nombre;ito_2_rut;ito_2_telefono;ito_2_correo;instalacion_responsable_nombre;instalacion_responsable_rut;instalacion_responsable_telefono;instalacion_responsable_correo";
+const CSV_HEADERS="cliente_nombre;cliente_rut;cliente_correo;cliente_telefono;contrato_nombre;contrato_codigo;presupuesto_neto_clp;instalacion_nombre;region;comuna;direccion;contacto_entrega;correo_entrega;periodicidad_contrato;ciudad;empresa_adjudicada;empresa_adjudicada_rut;cliente_region;cliente_ciudad;cliente_comuna;cliente_direccion;contrato_region;contrato_fecha_inicio;contrato_fecha_termino;ito_1_nombre;ito_1_rut;ito_1_telefono;ito_1_correo;ito_2_nombre;ito_2_rut;ito_2_telefono;ito_2_correo;instalacion_responsable_nombre;instalacion_responsable_rut;instalacion_responsable_telefono;instalacion_responsable_correo";
 
 const PROMPT=`Eres extractor documental del sistema ALEMSI Materiales. Usa EXCLUSIVAMENTE los documentos adjuntos: contrato, bases administrativas, bases técnicas y anexos. No inventes información.
 
@@ -22,7 +22,7 @@ ${CSV_HEADERS}
 REGLAS DEL CSV
 - Una fila por instalación de cada contrato; repite los datos de cliente y contrato en esas filas. Si no hay instalaciones documentadas, crea una fila con instalacion_nombre vacío.
 - Solo datos explícitos en las bases, contrato firmado, resolución de adjudicación y anexos. Campos sin evidencia = celdas vacías; nunca inventar datos.
-- CLIENTE: razón social, RUT, correo y teléfono centrales; cliente_region, cliente_comuna y cliente_direccion corresponden únicamente a la casa matriz o dirección central documentada del mandante, no a las sucursales.
+- CLIENTE: razón social, RUT, correo y teléfono centrales; cliente_region, cliente_ciudad, cliente_comuna y cliente_direccion corresponden únicamente a la casa matriz o dirección central documentada del mandante, no a las sucursales.
 - ADJUDICACIÓN: extrae empresa_adjudicada y empresa_adjudicada_rut de la resolución de adjudicación o contrato. No confundas organismo licitante, oferente, proveedor mencionado ni adjudicatario. Si no existe evidencia de adjudicación, deja vacío para revisión.
 - CONTRATO: región del servicio, código, inicio y término (AAAA-MM-DD), presupuesto mensual NETO exclusivamente de materiales autorizado; ITO/Hito 1 y 2 (nombre, RUT, teléfono, correo). No uses datos del contacto de recepción como datos de ITO.
 - INSTALACIONES: identifica cada oficina con su propia región, comuna, ciudad, dirección y responsable permanente (nombre, RUT, teléfono y correo). contacto_entrega y correo_entrega son distintos del responsable permanente. Si falta un dato, no lo copies de la casa matriz.
@@ -48,6 +48,7 @@ const HEADER_ALIASES:Record<string,string[]> = {
  awarded_company:["empresa_adjudicada"],
  awarded_company_rut:["empresa_adjudicada_rut"],
  hq_region:["cliente_region"],
+ hq_city:["cliente_ciudad"],
  hq_commune:["cliente_comuna"],
  hq_address:["cliente_direccion"],
  contract_region:["contrato_region"],
@@ -140,7 +141,7 @@ export default function UnifiedClientImportPanel(){
  const [editingRow,setEditingRow]=useState<number|null>(null);
  const [draft,setDraft]=useState<Partial<UnifiedCsvRow>>({});
 
- const clientFields:Array<[keyof UnifiedCsvRow,string]>=[["client_name","Cliente"],["client_rut","RUT"],["client_email","Correo central"],["client_phone","Teléfono central"],["awarded_company","Empresa adjudicada"],["awarded_company_rut","RUT empresa adjudicada"],["hq_region","Región casa matriz"],["hq_commune","Comuna casa matriz"],["hq_address","Dirección casa matriz"]];
+ const clientFields:Array<[keyof UnifiedCsvRow,string]>=[["client_name","Cliente"],["client_rut","RUT"],["client_email","Correo central"],["client_phone","Teléfono central"],["awarded_company","Empresa adjudicada"],["awarded_company_rut","RUT empresa adjudicada"],["hq_region","Región casa matriz"],["hq_city","Ciudad casa matriz"],["hq_commune","Comuna casa matriz"],["hq_address","Dirección casa matriz"]];
  const contractFields:Array<[keyof UnifiedCsvRow,string]>=[["contract_name","Contrato"],["contract_code","Código contrato"],["contract_budget","Presupuesto mensual materiales (neto)"],["contract_periodicity","Periodicidad abastecimiento"],["contract_region","Región contrato"],["contract_start","Fecha inicio contrato"],["contract_end","Fecha término contrato"],["hito_1_name","ITO/Hito 1 nombre"],["hito_1_rut","ITO/Hito 1 RUT"],["hito_1_phone","ITO/Hito 1 teléfono"],["hito_1_email","ITO/Hito 1 correo"],["hito_2_name","ITO/Hito 2 nombre"],["hito_2_rut","ITO/Hito 2 RUT"],["hito_2_phone","ITO/Hito 2 teléfono"],["hito_2_email","ITO/Hito 2 correo"]];
  const installationFields:Array<[keyof UnifiedCsvRow,string]>=[["installation_name","Instalación"],["region","Región"],["commune","Comuna"],["city","Ciudad"],["address","Dirección"],["delivery_contact","Contacto entrega"],["delivery_email","Correo entrega"],["responsible_name","Responsable instalación nombre"],["responsible_rut","Responsable instalación RUT"],["responsible_phone","Responsable instalación teléfono"],["responsible_email","Responsable instalación correo"]];
  const groups=[["Cliente y casa matriz",clientFields],["Contrato e ITO",contractFields],["Instalación",installationFields]] as const;
@@ -287,7 +288,7 @@ export default function UnifiedClientImportPanel(){
    <button type="button" onClick={()=>setShowPrompt(v=>!v)}>{showPrompt?"Ocultar prompt":"Ver prompt"}</button>
    <button type="button" onClick={()=>{setShowGuide(true);window.setTimeout(()=>guideRef.current?.scrollIntoView({behavior:"smooth"}),50);}}>Guía de uso</button>
   </div>
-  <details><summary>Formato CSV</summary><p>UTF-8 · separador punto y coma · 35 columnas administrativas. Se admiten CSV anteriores; completa los datos faltantes en la revisión. Se ignoran materiales y cantidades de formatos históricos. Una carga idéntica no duplica registros.</p></details>
+  <details><summary>Formato CSV</summary><p>UTF-8 · separador punto y coma · 36 columnas administrativas. Se admiten CSV anteriores; completa los datos faltantes en la revisión. Se ignoran materiales y cantidades de formatos históricos. Una carga idéntica no duplica registros.</p></details>
   <section className="unifiedGuide" aria-label="Cobertura del Maestro de Materiales">
    <h4>Consultar cobertura de materiales existentes</h4>
    <p>Una línea por material solicitado en las bases. El análisis no crea productos ni asigna materiales. Sin coincidencias, no hay preselección.</p>

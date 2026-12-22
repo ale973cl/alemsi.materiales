@@ -38,10 +38,11 @@ function SearchableChoice({label,name,options,initial="",required=false,disabled
 export function RegionField({name="region",initial="",required=false,label="Región del contrato"}:{name?:string;initial?:string|null;required?:boolean;label?:string}){
  return <SearchableChoice label={label} name={name} options={regionNames} initial={canonicalRegion(initial)} required={required}/>;
 }
-export function LocationFields({regionName="region",communeName="commune",initialRegion="",initialCommune="",required=false}:{regionName?:string;communeName?:string;initialRegion?:string|null;initialCommune?:string|null;required?:boolean}){
+export function LocationFields({regionName="region",cityName="city",communeName="commune",initialRegion="",initialCity="",initialCommune="",required=false}:{regionName?:string;cityName?:string;communeName?:string;initialRegion?:string|null;initialCity?:string|null;initialCommune?:string|null;required?:boolean}){
  const orig=canonicalRegion(initialRegion);
  const [region,setRegion]=useState(orig);
  return <><SearchableChoice label="Región" name={regionName} options={regionNames} initial={orig} required={required} onSelect={setRegion}/>
+  <label>Ciudad<input name={cityName} defaultValue={initialCity||""}/></label>
   <SearchableChoice key={region} label="Comuna" name={communeName} options={chileRegions[region]||[]} initial={region===orig?initialCommune||"":""} required={required} disabled={!region}/></>;
 }
 export function ContactFields({prefix,contact}:{prefix:string;contact?:ResponsibleContact|null}){
@@ -55,5 +56,5 @@ export function ContractDetailsFields({contract,includeRegion=true,includeCode=f
  <label>Fecha de inicio<input type="date" name="start_date" defaultValue={contract?.start_date||""}/></label>
  <label>Fecha de término<input type="date" name="end_date" defaultValue={contract?.end_date||""}/></label>
  <label>Presupuesto mensual autorizado (CLP netos)<input name="net_budget" type="number" min="0" step="1" defaultValue={contract?configuredMonthlyBudget(contract)??"":""} placeholder="Sin configurar"/></label>
- </div></div>{[0,1].map(i=><div key={i} className="supplierSection"><span className="supplierSectionTitle">Hito responsable {i+1} · Contrato</span><div className="supplierGrid"><ContactFields prefix={"hito_"+(i+1)} contact={rules?.contract_contacts?.[i]}/></div></div>)}</>;
+ </div></div>{[0,1].map(i=><div key={i} className="supplierSection"><span className="supplierSectionTitle">{i===0?"ITO responsable del contrato":"Segundo ITO (opcional)"}</span><div className="supplierGrid"><ContactFields prefix={"hito_"+(i+1)} contact={rules?.contract_contacts?.[i]}/></div></div>)}</>;
 }

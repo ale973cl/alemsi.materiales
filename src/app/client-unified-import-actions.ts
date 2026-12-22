@@ -77,7 +77,7 @@ async function administrativePayloads(supabase:any,plan:UnifiedPlan){
    if(!name&&!rut)throw Error("Selecciona la empresa adjudicada del maestro antes de confirmar.");
    const found=centers.filter(c=>(!name||norm(c.name)===name)&&(!rut||rutKey(c.rut)===rut));
    if(found.length!==1)throw Error("Empresa adjudicada sin coincidencia exacta. Selecciona una del maestro; no se creará automáticamente.");
-   clients.set(op.key,{address:op.address,central_phone:op.phone,central_email:op.email,business_center_id:found[0].id,business_center:found[0].name,tender_data:{headquarters:{region,commune}}});
+   clients.set(op.key,{address:op.address,central_phone:op.phone,central_email:op.email,business_center_id:found[0].id,business_center:found[0].name,tender_data:{headquarters:{region,city:String(m.hq_city??"").trim()||null,commune}}});
   }catch(e:any){issue("Cliente",op.name,e.message||"Datos de cliente inválidos.");}
  }
  for(const op of plan.contracts.filter(x=>x.isNew)){
