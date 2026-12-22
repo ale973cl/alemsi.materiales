@@ -2,7 +2,8 @@
 
 import {useMemo,useRef,useState} from "react";
 import {confirmUnifiedClientCsv,previewUnifiedClientCsv,previewMaterialCoverage} from "@/app/client-unified-import-actions";
-import type {UnifiedCsvRow,ExistingAdministrativeReview} from "@/lib/client-unified-import";
+import type {UnifiedCsvRow,ExistingAdministrativeReview,InstallationContactReview} from "@/lib/client-unified-import";
+import {directoryHref,clientHref} from "@/lib/installation-contact-status";
 
 type Detail={row:number;level:"Cliente"|"Contrato"|"Instalación"|"Material";item:string;status:"NUEVO"|"EXISTE"|"CONFLICTO"|"DUPLICADO";reason?:string};
 type Summary={rows:number;clientsNew:number;clientsExisting:number;contractsNew:number;contractsExisting:number;installationsNew:number;installationsExisting:number;assignmentsNew:number;assignmentsExisting:number;conflicts:number;duplicates:number;newTotal:number};
@@ -133,6 +134,7 @@ export default function UnifiedClientImportPanel(){
  const [showGuide,setShowGuide]=useState(false);
  const [onlyConflicts,setOnlyConflicts]=useState(false);
  const [existingReview,setExistingReview]=useState<ExistingAdministrativeReview[]>([]);
+ const [contactsPending,setContactsPending]=useState<InstallationContactReview[]>([]);
  const [adminIssues,setAdminIssues]=useState<Array<{row:number;level:string;item:string;reason:string}>>([]);
  const [centers,setCenters]=useState<Array<{id:string;name:string;rut:string}>>([]);
  const [editingRow,setEditingRow]=useState<number|null>(null);
@@ -146,9 +148,9 @@ export default function UnifiedClientImportPanel(){
  async function recheck(next:UnifiedCsvRow[],feedback:string){
   setBusy(true);setMessage("");
   try{
-   if(!next.length){setRows([]);setPreview(null);setSummary(null);setAdminIssues([]);setExistingReview([]);setEditingRow(null);setMessage("No quedan filas para importar.");return;}
+   if(!next.length){setRows([]);setPreview(null);setSummary(null);setAdminIssues([]);setExistingReview([]);setContactsPending([]);setEditingRow(null);setMessage("No quedan filas para importar.");return;}
    const result=await previewUnifiedClientCsv(next);
-   setRows(next);setPreview({summary:result.summary,details:result.details as Detail[]});setSummary(result.summary);setAdminIssues(result.adminIssues);setCenters(result.centers);setExistingReview(result.existingReview);
+   setRows(next);setPreview({summary:result.summary,details:result.details as Detail[]});setSummary(result.summary);setAdminIssues(result.adminIssues);setCenters(result.centers);setExistingReview(result.existingReview);setContactsPending(result.installationContactsPending);
    setEditingRow(null);setDraft({});setMessage(feedback);
   }catch(error:any){setMessage(error?.message||"No se pudo validar la modificación");}
   finally{setBusy(false);}
@@ -175,7 +177,7 @@ export default function UnifiedClientImportPanel(){
  const discardRow=(number:number)=>{if(window.confirm(`Descartar la fila ${number} de esta importación? No elimina registros existentes.`))void recheck(rows.filter(r=>r.row!==number),"Fila descartada únicamente de esta importación. Vista previa recalculada.");};
 
 
- const reset=()=>{setAdminIssues([]);setExistingReview([]);setCenters([]);setRows([]);setPreview(null);setSummary(null);setMessage("");setFileName("");setOnlyConflicts(false);setEditingRow(null);setDraft({});if(inputRef.current)inputRef.current.value="";};
+ const reset=()=>{setAdminIssues([]);setExistingReview([]);setContactsPending([]);setCenters([]);setRows([]);setPreview(null);setSummary(null);setMessage("");setFileName("");setOnlyConflicts(false);setEditingRow(null);setDraft({});if(inputRef.current)inputRef.current.value="";};
 
  const copyPrompt=async()=>{
   try{
@@ -190,7 +192,7 @@ export default function UnifiedClientImportPanel(){
  };
 
  async function loadFile(file:File){
-  setBusy(true);setMessage("");setPreview(null);setSummary(null);setAdminIssues([]);setExistingReview([]);setEditingRow(null);setDraft({});
+  setBusy(true);setMessage("");setPreview(null);setSummary(null);setAdminIssues([]);setExistingReview([]);setContactsPending([]);setEditingRow(null);setDraft({});
   try{
    if(file.size>4_000_000)throw new Error("El CSV supera el máximo de 4 MB");
    const content=(await file.text()).replace(/^\uFEFF/,"");
@@ -217,7 +219,7 @@ export default function UnifiedClientImportPanel(){
    setRows(parsedRows);setFileName(file.name);
    const result=await previewUnifiedClientCsv(parsedRows);
    setPreview({summary:result.summary,details:result.details as Detail[]});
-   setSummary(result.summary);setAdminIssues(result.adminIssues);setCenters(result.centers);setExistingReview(result.existingReview);
+   setSummary(result.summary);setAdminIssues(result.adminIssues);setCenters(result.centers);setExistingReview(result.existingReview);setContactsPending(result.installationContactsPending);
   }catch(error:any){setMessage(error?.message||"No se pudo analizar el CSV");}
   finally{setBusy(false);}
  }
@@ -228,7 +230,7 @@ export default function UnifiedClientImportPanel(){
   try{
    const result=await confirmUnifiedClientCsv(rows,fileName);
    setMessage(result.message);
-   setSummary(result.summary);setAdminIssues([]);setExistingReview([]);
+   setSummary(result.summary);setAdminIssues([]);setExistingReview([]);setContactsPending([]);
    setPreview(null);
    window.setTimeout(()=>window.location.reload(),1600);
   }catch(error:any){setMessage(error?.message||"No se pudo confirmar la importación");}
@@ -315,10 +317,11 @@ export default function UnifiedClientImportPanel(){
    </div>
 
 
+   {contactsPending.length>0&&<section className="unifiedGuide" aria-label="Contactos de instalación por completar"><h4>Instalaciones con contacto por completar ({contactsPending.length})</h4><p>Los datos del responsable documentados para instalaciones nuevas se guardan automáticamente en su ficha. Si no están en la licitación, puedes completarlos ahora o desde el directorio después. Las fichas existentes no se sobrescriben.</p><div className="unifiedExistingGrid">{contactsPending.map(x=><article key={x.key}><header><div><small>{x.client} · {x.contract}</small><b>{x.name}</b></div><span className="tag CONFLICTO">Por completar</span></header><p><b>Falta:</b> {x.missing.join(", ")}</p>{x.documented.length>0&&<p>Dato en el documento para revisar: {x.documented.join(", ")}</p>}{x.clientId&&x.installationId?<a href={directoryHref(x.clientId,x.installationId)}>Abrir contacto de esta instalación →</a>:x.row!==undefined?<button type="button" onClick={()=>editRow(x.row!)}>Completar fila</button>:<small>Completar en el directorio una vez creada.</small>}</article>)}</div></section>}
    {existingReview.length>0&&<section className="unifiedGuide" aria-label="Comparación con registros existentes">
    <h4>Datos de registros existentes por revisar ({existingReview.length})</h4>
    <p>Estos datos no se sobrescriben en la importación. Compara lo documentado con lo guardado y corrige la ficha desde Clientes o Directorio de instalaciones si corresponde.</p>
-   <div className="unifiedExistingGrid">{existingReview.map((x,i)=><article key={i}><header><div><small>{x.level} · {x.item}</small><b>{x.field}</b></div><span className="tag CONFLICTO">{x.status==="FALTANTE"?"Por completar":"Revisar diferencia"}</span></header><div className="unifiedExistingValues"><div><small>Guardado</small><span>{x.stored||"Sin dato"}</span></div><div><small>Documento</small><span>{x.incoming}</span></div></div><a href={"/?vista=clientes&cliente="+encodeURIComponent(x.clientId)}>Abrir ficha del cliente →</a></article>)}</div>
+   <div className="unifiedExistingGrid">{existingReview.map((x,i)=><article key={i}><header><div><small>{x.level} · {x.item}</small><b>{x.field}</b></div><span className="tag CONFLICTO">{x.status==="FALTANTE"?"Por completar":"Revisar diferencia"}</span></header><div className="unifiedExistingValues"><div><small>Guardado</small><span>{x.stored||"Sin dato"}</span></div><div><small>Documento</small><span>{x.incoming}</span></div></div><a href={x.level==="Instalación"&&x.field.startsWith("Responsable ·")?directoryHref(x.clientId,x.id):clientHref(x.clientId)}>{x.level==="Instalación"&&x.field.startsWith("Responsable ·")?"Abrir contacto de instalación →":"Abrir ficha del cliente →"}</a></article>)}</div>
    </section>}
    {adminIssues.length>0&&<section className="unifiedGuide" aria-label="Datos administrativos pendientes"><h4>Datos por revisar antes de confirmar</h4>{adminIssues.map((x,i)=><p key={i}><b>{x.level}: {x.item}</b> · {x.reason} <button type="button" onClick={()=>editRow(x.row)}>Corregir</button></p>)}</section>}
    <section className="unifiedGuide" aria-label="Datos extraídos"><h4>Revisar datos extraídos</h4>

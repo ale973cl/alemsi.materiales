@@ -4,6 +4,7 @@ import {useRouter} from "next/navigation";
 import ActionFeedbackForm from "@/components/ActionFeedbackForm";
 import {ContactFields,type ResponsibleContact} from "./ClientContactFields";
 import {saveInstallationResponsibleContact} from "@/app/installation-actions";
+import {missingResponsibleFields,clientHref} from "@/lib/installation-contact-status";
 export type ContactRow={id:string;name:string;client:string;clientId:string;contract:string;address?:string|null;commune?:string|null;region?:string|null;contact?:ResponsibleContact|null};
 const normalized=(s:string)=>s.toLocaleLowerCase("es-CL").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
 const directoryCss=`
@@ -25,18 +26,21 @@ const directoryCss=`
 @media(max-width:900px){.installationDirectory .installationDirectoryRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-width:0}.installationDirectory .installationDirectoryRow>span:first-child{grid-column:1/-1}.installationDirectory .supplierIndexActions{justify-content:flex-start}}
 @media(max-width:520px){.installationDirectory .installationDirectoryRow{grid-template-columns:1fr 1fr;gap:7px;padding:10px}.installationDirectory .directoryControls{margin-bottom:12px}.installationDirectory .supplierIndexActions{grid-column:1/-1}}
 `;
-export default function InstallationContacts({rows,initialId,initialClient,directory=false,canEdit=true}:{rows:ContactRow[];initialId?:string;initialClient?:string;directory?:boolean;canEdit?:boolean}){
+export default function InstallationContacts({rows,initialId,initialClient,directory=false,canEdit=true,canOpenClient=false}:{rows:ContactRow[];initialId?:string;initialClient?:string;directory?:boolean;canEdit?:boolean;canOpenClient?:boolean}){
  const [query,setQuery]=useState(""),[selectedId,setSelectedId]=useState(initialId||""),[client,setClient]=useState(initialClient||"");
  const [page,setPage]=useState(0),[editing,setEditing]=useState(!directory),[filter,setFilter]=useState<"all"|"pending"|"registered">("all"),router=useRouter();
- const selected=rows.find(r=>r.id===selectedId);
+ const selected=rows.find(r=>r.id===selectedId&&(!client||r.clientId===client));
+ const clientLabel=rows.find(r=>r.clientId===client)?.client;
  const terms=normalized(query).split(/\s+/).filter(Boolean);
- const hasContact=(r:ContactRow)=>Boolean(r.contact?.name||r.contact?.phone||r.contact?.email);const filtered=rows.filter(r=>(!client||r.clientId===client)&&terms.every(t=>normalized([r.client,r.name,r.contract,r.address,r.commune,r.region].filter(Boolean).join(" ")).includes(t)));const matches=filtered.filter(r=>filter==="all"||(filter==="registered"?hasContact(r):!hasContact(r)));
+ const missing=(r:ContactRow)=>missingResponsibleFields(r.contact);const hasContact=(r:ContactRow)=>missing(r).length===0;const filtered=rows.filter(r=>(!client||r.clientId===client)&&terms.every(t=>normalized([r.client,r.name,r.contract,r.address,r.commune,r.region].filter(Boolean).join(" ")).includes(t)));const matches=filtered.filter(r=>filter==="all"||(filter==="registered"?hasContact(r):!hasContact(r)));
  if(selected)return <section className="panel clientCore suppliersModule installationDirectory" style={{margin:0}}><style>{directoryCss}</style>
   <button className="backButton" type="button" onClick={()=>setSelectedId("")}>← Buscar otra instalación</button>
   <div className="materialDedicatedHead"><div><h2>{editing?"Editar contacto":"Ficha de instalación"}</h2><p>{[selected.name,selected.client,selected.contract,selected.commune].filter(Boolean).join(" · ")}</p></div></div>
   {selected.address&&<p>{selected.address}</p>}
+  {canOpenClient&&selected.clientId&&<p><a href={clientHref(selected.clientId)}>Abrir ficha del cliente →</a></p>}
+  {missing(selected).length>0&&<p className="note" role="status"><b>Datos por completar:</b> {missing(selected).join(", ")}.</p>}
   {directory&&!editing?<div className="supplierSection"><span className="supplierSectionTitle">Responsable de la instalación</span>
-   <div style={{display:"grid",gap:10}}><div><strong>{selected.contact?.name||"Contacto pendiente"}</strong></div><div>Teléfono: {selected.contact?.phone?<a href={"tel:"+selected.contact.phone}>{selected.contact.phone}</a>:"Sin registrar"}</div><div>Correo: {selected.contact?.email?<a href={"mailto:"+selected.contact.email}>{selected.contact.email}</a>:"Sin registrar"}</div></div>
+   <div style={{display:"grid",gap:10}}><div><strong>{selected.contact?.name||"Contacto pendiente"}</strong></div><div>RUT: {selected.contact?.rut||"Sin registrar"}</div><div>Teléfono: {selected.contact?.phone?<a href={"tel:"+selected.contact.phone}>{selected.contact.phone}</a>:"Sin registrar"}</div><div>Correo: {selected.contact?.email?<a href={"mailto:"+selected.contact.email}>{selected.contact.email}</a>:"Sin registrar"}</div></div>
    {canEdit&&<button type="button" onClick={()=>setEditing(true)} style={{marginTop:10}}>Actualizar contacto</button>}
   </div>:canEdit&&<ActionFeedbackForm key={selected.id} variant="editor" action={saveInstallationResponsibleContact} submitLabel="Guardar contacto" successMessage="Contacto de la instalación actualizado." errorMessage="No se pudo guardar el contacto. Revisa el permiso asignado." onCancel={()=>directory?setEditing(false):setSelectedId("")} onSaved={()=>{router.refresh();if(directory)setEditing(false)}}>
    <input type="hidden" name="installation_id" value={selected.id}/>
@@ -48,15 +52,15 @@ export default function InstallationContacts({rows,initialId,initialClient,direc
   <style>{directoryCss}</style>
   <div className="directoryControls">
    <label className="directorySearch">Buscar cliente, instalación, comuna o dirección<input type="search" placeholder="Ej. Fiscalía Loncoche" value={query} onChange={e=>{setQuery(e.target.value);setPage(0)}}/></label>
-   <div className="directorySummary"><span role="status"><strong>{matches.length}</strong> instalaciones {query.trim()?"encontradas":"disponibles"}</span>{client&&<button className="directoryFilter" type="button" onClick={()=>{setClient("");setPage(0)}}>Ver todos los clientes</button>}</div>
+   <div className="directorySummary"><span role="status"><strong>{matches.length}</strong> instalaciones {query.trim()?"encontradas":"disponibles"}</span>{client&&<div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><b>Cliente: {clientLabel||"Sin instalaciones disponibles"}</b>{canOpenClient&&clientLabel&&<a href={clientHref(client)}>Abrir cliente</a>}<button className="directoryFilter" type="button" onClick={()=>{setClient("");setPage(0);setSelectedId("")}}>Ver todos los clientes</button></div>}</div>
    <div className="directoryFilters" aria-label="Filtrar estado de contacto">
-    {([["all","Todas"],["pending","Sin contacto"],["registered","Con contacto"]] as const).map(([id,label])=><button key={id} type="button" className="directoryFilter" aria-pressed={filter===id} onClick={()=>{setFilter(id);setPage(0)}}>{label} ({id==="all"?filtered.length:filtered.filter(r=>id==="registered"?hasContact(r):!hasContact(r)).length})</button>)}
+    {([["all","Todas"],["pending","Por completar"],["registered","Contacto completo"]] as const).map(([id,label])=><button key={id} type="button" className="directoryFilter" aria-pressed={filter===id} onClick={()=>{setFilter(id);setPage(0)}}>{label} ({id==="all"?filtered.length:filtered.filter(r=>id==="registered"?hasContact(r):!hasContact(r)).length})</button>)}
    </div>
   </div>
   <div className="supplierIndexList">{matches.slice(page*18,page*18+18).map(r=><article className="supplierIndexRow installationDirectoryRow" key={r.id}>
    <span className="supplierIdentity"><b>{r.name}</b><small>{r.client||r.contract}</small></span>
    <span><small>Ubicación</small><b>{r.commune||"Pendiente"}</b><small>{r.region||""}</small></span>
-   <span><small>Responsable</small><b>{r.contact?.name||"Sin registrar"}</b><small className={"directoryStatus"+(hasContact(r)?"":" pending")}>{hasContact(r)?"Contacto registrado":"Contacto pendiente"}</small></span>
+   <span><small>Responsable</small><b>{r.contact?.name||"Sin registrar"}</b><small className={"directoryStatus"+(hasContact(r)?"":" pending")}>{hasContact(r)?"Contacto completo":"Por completar"}</small>{!hasContact(r)&&<small>Falta: {missing(r).join(", ")}</small>}</span>
    <span><small>Teléfono / correo</small><b>{r.contact?.phone||"—"}</b><small>{r.contact?.email||""}</small></span>
    <span className="supplierIndexActions"><button type="button" onClick={()=>{setEditing(!directory);setSelectedId(r.id)}}>{directory?"Ver ficha":"Editar →"}</button></span>
   </article>)}</div>

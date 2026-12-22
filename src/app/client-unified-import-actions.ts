@@ -5,6 +5,7 @@ import {createClient} from "@/lib/supabase/server";
 import {
   buildUnifiedPlan,
   compareExistingAdministrative,
+  installationContactReview,
   runUnifiedCommit,
   type ExistingClient,
   type ExistingImportData,
@@ -119,7 +120,8 @@ export async function previewUnifiedClientCsv(rows:UnifiedCsvRow[]){
  const existing=await loadExisting(supabase);
  const plan=buildUnifiedPlan(administrativeOnly(rows),existing);
  const admin=await administrativePayloads(supabase,plan);
- return{ok:true,summary:plan.summary,details:plan.details,adminIssues:admin.adminIssues,centers:admin.centers,existingReview:compareExistingAdministrative(administrativeOnly(rows),existing,admin.centers)};
+ const existingReview=compareExistingAdministrative(administrativeOnly(rows),existing,admin.centers);
+ return{ok:true,summary:plan.summary,details:plan.details,adminIssues:admin.adminIssues,centers:admin.centers,existingReview,installationContactsPending:installationContactReview(plan,existing,rows,existingReview)};
 }
 
 export async function confirmUnifiedClientCsv(rows:UnifiedCsvRow[],fileName?:string){

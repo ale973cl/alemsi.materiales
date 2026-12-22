@@ -7,6 +7,8 @@
  * poder probar la reversión completa sin tocar la base de datos.
  */
 
+import {contactFields,missingResponsibleFields} from "./installation-contact-status.ts";
+
 export type UnifiedCsvRow = {
   row?: number;
   client_name?: string;
@@ -322,6 +324,27 @@ export function compareExistingAdministrative(rows:UnifiedCsvRow[],existing:Exis
    for(const [key,label] of [["name","Nombre"],["rut","RUT"],["phone","Teléfono"],["email","Correo"]] as const){
     sv("Responsable · "+label,r[("responsible_"+key) as keyof UnifiedCsvRow],responsible[key],key==="rut"?rutNorm:fold);
    }
+ }
+ return result;
+}
+
+export type InstallationContactReview={
+ key:string;name:string;client:string;contract:string;clientId?:string;installationId?:string;row?:number;
+ missing:string[];documented:string[];isNew:boolean;
+};
+/** Only data associated with the exact valid installation operation counts. No receiver/ITO fallback. */
+export function installationContactReview(plan:UnifiedPlan,existing:ExistingImportData,rows:UnifiedCsvRow[],differences:ExistingAdministrativeReview[]):InstallationContactReview[]{
+ const result:InstallationContactReview[]=[];
+ for(const site of plan.installations){
+  const contract=plan.contracts.find(k=>k.key===site.contractKey),client=contract&&plan.clients.find(c=>c.key===contract.clientKey);
+  if(!contract||!client)continue;
+  const stored=site.id?existing.clients.find(c=>c.id===client.id)?.contracts?.find(k=>k.id===contract.id)?.installations?.find(i=>i.id===site.id):undefined;
+  const doc=Object.fromEntries(contactFields.map(([key])=>[key,site.metadata?.[("responsible_"+key) as keyof UnifiedCsvRow]]));
+  const contact=site.isNew?doc:record(record(stored?.base_data).responsible_contact);
+  const missing=missingResponsibleFields(contact);
+  const documented=site.isNew?[]:contactFields.filter(([,label])=>missing.includes(label)&&differences.some(d=>d.level==="Instalación"&&d.id===site.id&&d.clientId===client.id&&d.status==="FALTANTE"&&d.field==="Responsable · "+label)).map(([,label])=>label);
+  const raw=rows.find(r=>rutNorm(r.client_rut)===rutNorm(client.rut)&&same(r.installation_name,site.name)&&(contract.code?same(r.contract_code,contract.code)||(!text(r.contract_code)&&same(r.contract_name,contract.name)):same(r.contract_name,contract.name)));
+  if(missing.length)result.push({key:site.key,name:site.name,client:client.name,contract:contract.name,clientId:client.id,installationId:site.id,row:raw?.row,missing,documented,isNew:site.isNew});
  }
  return result;
 }

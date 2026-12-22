@@ -1,3 +1,8 @@
+## 2026-12-22 · Directorio vinculado a la ficha y a la licitación
+- El responsable se lee y guarda en la instalación existente (base_data.responsible_contact), relacionada por contrato y cliente. No se crea un directorio duplicado. Desde el cliente se abre su directorio filtrado por ID; desde la instalación o comparación documental se abre la ficha exacta, y Administración acepta el enlace de retorno al cliente.
+- Las cuatro referencias (nombre, RUT, teléfono, correo) se evalúan por separado: instalaciones incompletas identificadas con campos faltantes. El CSV de licitación alimenta el contacto de instalaciones nuevas; contactos ausentes no bloquean la carga, se indican antes y después para completar manualmente. Los datos existentes no se sobrescriben: el documento señala campos disponibles para revisar.
+- No se reutilizan receptores de guías ni ITO de contrato como contacto permanente. Sin migración ni modificación de registros, misma base compartida. Pruebas y compilación del Preview pendientes.
+
 ## 2026-12-22 · Revisión integral de cambios acordados con el cliente
 - Alta y edición administrativas con una ficha única: empresa adjudicada desde el maestro, RUT validado, región/comuna con búsqueda, casa matriz y contactos de contrato separados de las instalaciones; si falla el segundo guardado, se permite recuperar el cliente ya creado sin duplicarlo.
 - Directorio desde Inicio; contactos editables únicamente según alcance de acceso del perfil. Las migraciones 20261222085000 y 20261222093000 fueron aplicadas previamente a la base compartida; no se deben repetir.

@@ -38,3 +38,18 @@ test("Responsable de instalación: supervisora asignada, auditoría y sin cambia
  const permissions=await db.query("select has_function_privilege('anon','public.update_installation_responsible_contact(uuid,jsonb)','EXECUTE') as anon");assert.equal(permissions.rows[0].anon,false);
  }finally{await db.close();}
 });
+
+test("directorio y ficha enlazan por identidad real de cliente e instalación",()=>{
+ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const loader=read("src/lib/installation-directory.ts"),dir=read("src/components/modules/InstallationContacts.tsx"),client=read("src/components/modules/ClientsMasterView.tsx"),masters=read("src/components/modules/MastersModule.tsx"),contract=read("src/components/modules/ClientInstallationsModule.tsx"),actions=read("src/app/installation-actions.ts"),importer=read("src/app/client-unified-import-actions.ts");
+ assert.match(loader,/responsible_contact:base_data->responsible_contact/);
+ assert.match(loader,/contracts!inner\(id,name,active,clients!inner\(id,legal_name,active\)\)/);
+ assert.match(client,/directoryHref\(selected.id\)/);
+ assert.match(masters,/setTab\("clients"\)/);
+ assert.match(dir,/clientHref\(selected.clientId\)/);
+ assert.match(dir,/missingResponsibleFields\(r.contact\)/);
+ assert.match(contract,/directoryHref\(owner!.id,item.id\)/);
+ assert.match(actions,/update_installation_responsible_contact/);
+ assert.match(importer,/installationResponsibleFields\(form\(\{responsible_name/);
+ assert.match(importer,/installationContactReview\(plan,existing,rows,existingReview\)/);
+});

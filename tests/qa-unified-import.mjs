@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildUnifiedPlan,isValidRut,runUnifiedCommit,compareExistingAdministrative} from '../src/lib/client-unified-import.ts';
+import {buildUnifiedPlan,isValidRut,runUnifiedCommit,compareExistingAdministrative,installationContactReview} from '../src/lib/client-unified-import.ts';
 
 const materials=[
  {id:'m1',name:'Guante de nitrilo',presentation:'Caja 100 unidades',unit:'Caja',supplier_code:'MAT-01'},
@@ -237,4 +237,26 @@ test('comparación omite campos no acreditados, contratos de distinto código y 
  assert.deepEqual(compareExistingAdministrative([row({client_email:'',client_phone:'',contract_start:'2026-01-01'})],existing),[]);
  const duplicate={...existing,clients:[...existing.clients,{...existing.clients[0],id:'c2'}]};
  assert.deepEqual(compareExistingAdministrative([row({hq_address:'No se debe asociar'})],duplicate),[]);
+});
+
+test('contactos desde licitación: identifica solo las sedes incompletas, no copia ITO o receptor',()=>{
+ const rows=[
+  row({row:2,installation_name:'Completa',responsible_name:'Responsable A',responsible_rut:'12345678-5',responsible_phone:'123',responsible_email:'a@example.test'}),
+  row({row:3,installation_name:'Parcial',responsible_name:'Responsable B',hito_1_phone:'456',delivery_email:'receptor@example.test'}),
+  row({row:4,installation_name:'Vacía',delivery_contact:'Receptor',delivery_email:'receptor@example.test'})
+ ];
+ const existing={clients:[],materials:[],assignments:[]},plan=buildUnifiedPlan(rows,existing);
+ const pending=installationContactReview(plan,existing,rows,[]);
+ assert.deepEqual(pending.map(x=>[x.name,x.missing]),[['Parcial',['RUT','Teléfono','Correo']],['Vacía',['Nombre','RUT','Teléfono','Correo']]]);
+ assert.equal(pending[0].row,3);
+ assert.equal(plan.installations[0].metadata.responsible_email,'a@example.test');
+});
+test('sede existente: campos documentados y faltantes se distinguen por ID sin sobrescribir',()=>{
+ const rows=[row({row:2,installation_name:'Sede',responsible_name:'Nombre nuevo',responsible_phone:'123',responsible_email:'sede@example.test'})];
+ const existing={clients:[{id:'c1',legal_name:baseRow.client_name,rut:baseRow.client_rut,contracts:[{id:'k1',name:baseRow.contract_name,code:baseRow.contract_code,installations:[{id:'i1',name:'Sede',base_data:{responsible_contact:{name:'Nombre actual',rut:'12345678-5'}}}]}]}],materials:[],assignments:[]};
+ const plan=buildUnifiedPlan(rows,existing),diff=compareExistingAdministrative(rows,existing);
+ const pending=installationContactReview(plan,existing,rows,diff);
+ assert.equal(plan.summary.newTotal,0);
+ assert.deepEqual(pending.map(x=>[x.clientId,x.installationId,x.missing,x.documented]),[['c1','i1',['Teléfono','Correo'],['Teléfono','Correo']]]);
+ assert.equal(existing.clients[0].contracts[0].installations[0].base_data.responsible_contact.name,'Nombre actual');
 });
