@@ -1,3 +1,8 @@
+## 2026-12-22 · Precisión del motivo y la auditoría de máximos
+- Si se modifica un máximo ya autorizado, la observación es el motivo obligatorio del cambio; no corresponde pedirla en alta inicial. El motivo queda en la auditoría del registro, con valor anterior/nuevo y actor/fecha. Acceso «Consultar cambios» por material e instalación desde editor y matriz, separado de entregas históricas.
+- Se reutiliza activity_log y no se cambian datos ni migraciones. La consulta preserva alcance del contrato y la sede. Si no se puede confirmar el registro de auditoría, la interfaz informa la incidencia y no oculta el error. Pendiente validación real autenticada de lectura y guardado.
+- Pruebas de compilación: se ajustaron aserciones de navegación y filtros a la separación por campaña sin eliminar protecciones de alcance. Producción administrativa continúa en `902f91d`.
+
 ## 2026-12-22 · Revisión de operación con Alejandro y Gerencia
 - Producción administrativa verificada en `902f91d` (dominio alemsi-materiales.vercel.app, sin cambios en BD). La ficha central y el directorio comparten el origen cliente/contrato/instalación. El directorio queda al final del menú.
 - En edición de materiales: ruta de navegación compacta, ficha central oculta mientras se edita; cupo autorizado, acumulado guardado, costo de sede, total proyectado y saldo con colores distintos. Exceso rojo en tiempo real. Sólo máximo mensual autorizado editable; observación opcional, histórico conservado en los registros de entrega y no mostrado en editor.

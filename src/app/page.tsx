@@ -265,7 +265,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   else budgetReport=buildBudgetReport({contracts:contracts.data||[],receipts:receipts.data||[],lines:lines.data||[],purchaseLines:purchaseLines.data||[],supplyLines:supplyLines.data||[],runs:runs.data||[]});
  }
 
- return <OperationalApp key={view} guideFilter={guideFilter} initialTab={view} supplyScope={supplyScope} profile={profile} summary={summary} businessCenters={businessCenters} homeInsights={homeInsights} budgetReport={budgetReport}
+ return <OperationalApp key={view} initialTab={view} guideFilter={guideFilter} supplyScope={supplyScope} profile={profile} summary={summary} businessCenters={businessCenters} homeInsights={homeInsights} budgetReport={budgetReport}
   campaigns={campaigns} activeCampaigns={activeCampaigns} consolidatedSurveys={consolidatedSurveys}
   orders={[]} dispatches={dispatches} audit={[]}
   materialCatalog={materialCatalog} materialCatalogSourceCount={materialCatalogSourceCount} materialCatalogError={materialCatalogError}
