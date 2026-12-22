@@ -28,7 +28,7 @@ function campaignInfo(label:string){try{return JSON.parse(label||"{}")}catch{ret
 function fillTemplate(template:string,values:Record<string,string>){return Object.entries(values).reduce((text,[key,value])=>text.replaceAll(`{${key}}`,value||"—"),template)}
 async function origin(){const h=await headers();const host=h.get("x-forwarded-host")||h.get("host");const protocol=h.get("x-forwarded-proto")||"https";return host?`${protocol}://${host}`:process.env.NEXT_PUBLIC_APP_URL||""}
 
-export async function createCampaignDispatch(input:{surveyId:string;preparedLines?:{material_id:string;quantity:number}[];shortfallReason?:string;batch?:{id:string;createdAt:string;client:string;campaign:string;installations:string[];differenceNote?:string}}){
+export async function createCampaignDispatch(input:{surveyId:string;preparedLines?:{material_id:string;quantity:number}[];requestId?:string;shortfallReason?:string;batch?:{id:string;createdAt:string;client:string;campaign:string;installations:string[];differenceNote?:string}}){
   const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
   const {data:survey,error}=await supabase.from("surveys").select("id,campaign_id,installation_id,status,campaigns(id,label,status),installations(id,name,address,commune,city,region,contracts(id,name,clients(id,legal_name))),survey_lines(material_id,shortage_qty)").eq("id",input.surveyId).single();
   if(error||!survey)throw new Error("Levantamiento no encontrado");
@@ -47,6 +47,22 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
   const eligible=new Set(resolveEffectiveMaterials(assignments||[],String(survey.installation_id)).map(row=>row.material_id));
   const stale=(input.preparedLines||[]).find(line=>Number(line.quantity)>0&&!eligible.has(line.material_id));
   if(stale)throw new Error("Un material de la tanda ya no tiene autorización o máximo para esta instalación. Revisa su matriz antes de generar la guía.");
+  if(DIRECT_CAMPAIGN_GUIDES&&Array.isArray(input.preparedLines)){
+    const prepared=input.preparedLines;
+    if(!input.requestId||!/^[0-9a-f-]{36}$/i.test(input.requestId)||!prepared.length||
+      prepared.some(l=>!eligible.has(l.material_id)||!Number.isSafeInteger(l.quantity)||l.quantity<=0))
+      throw new Error("Confirma una preparación con materiales autorizados y cantidades enteras positivas.");
+    const info=campaignInfo(campaign.label||"");
+    const coverage=campaignCoverage(info.coverageStartMonth,info.months);
+    const title=fillTemplate(String(info.deliveryTemplate||`${info.name||"Entrega"} · {INSTALACION}`),{INSTALACION:installation?.name||"Instalación",PERIODO:coverage?.label||info.deliveryPeriod||info.name||"",CLIENTE:client?.legal_name||"",CONTRATO:contract.name||""});
+    const {data,error}=await supabase.rpc("issue_direct_campaign_dispatch_v1",{
+      p_request_id:input.requestId,p_survey_id:survey.id,p_lines:prepared,
+      p_observations:`CAMPAÑA:${survey.campaign_id} · ${title} · PREPARACIÓN FÍSICA CONFIRMADA · ${DIRECT_GUIDE_MARKER}`,
+    });
+    if(error||!data)throw Error(error?.message||"No se pudo confirmar la salida de bodega");
+    revalidatePath("/");
+    return{ok:true,id:String(data),allocated:prepared.length,partial:false,pendingUnits:0,dispatched:true};
+  }
   const lines=((survey as any).survey_lines||[]).filter((line:any)=>eligible.has(line.material_id));
   const materialIds=[...new Set(lines.filter((l:any)=>Number(l.shortage_qty)>0).map((l:any)=>String(l.material_id)))];
   if(!materialIds.length)throw new Error("Esta instalación no tiene materiales pendientes de entrega");
@@ -89,12 +105,11 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
    const batch=input.batch?` · TANDA:${String(input.batch.id).slice(0,80)} · FECHA TANDA:${String(input.batch.createdAt).slice(0,32)} · CLIENTE TANDA:${String(input.batch.client).slice(0,160)} · CAMPAÑA TANDA:${String(input.batch.campaign).slice(0,160)} · INSTALACIONES TANDA:${input.batch.installations.map(x=>String(x).slice(0,80)).join(" | ").slice(0,700)}`:"";
    const differences=input.batch?.differenceNote?` · DIFERENCIA PREPARACIÓN:${String(input.batch.differenceNote).slice(0,500)}`:"";
    const completeness=` · ${completenessNote(siteCheck,shortfallReason)}`;
-   const direct=DIRECT_CAMPAIGN_GUIDES&&manual?` · ${DIRECT_GUIDE_MARKER}`:"";
-   const observations=`CAMPAÑA:${survey.campaign_id} · ${text}${manual?" · PREPARACIÓN FÍSICA CONFIRMADA":""}${direct}${completeness}${batch}${differences}`;
+   const observations=`CAMPAÑA:${survey.campaign_id} · ${text}${manual?" · PREPARACIÓN FÍSICA CONFIRMADA":""}${completeness}${batch}${differences}`;
   const {data:dispatchId,error:dispatchError}=await supabase.rpc("create_dispatch_reserved_v1",{p_installation_id:survey.installation_id,p_lines:alloc,p_observations:observations});
   if(dispatchError)throw new Error(dispatchError.message);
   revalidatePath("/");
-  return{ok:true,id:String(dispatchId),allocated:alloc.length,partial:stillPending>0,pendingUnits:stillPending};
+  return{ok:true,id:String(dispatchId),allocated:alloc.length,partial:stillPending>0,pendingUnits:stillPending,dispatched:false};
 }
 
 export async function listDeliveryCarryover(dispatchId:string){
