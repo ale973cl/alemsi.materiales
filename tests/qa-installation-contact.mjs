@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {PGlite} from "@electric-sql/pglite";
+const migration=readFileSync(new URL("../supabase/migrations/20261222085000_installation_responsible_contact.sql",import.meta.url),"utf8");
+test("Responsable de instalación: supervisora asignada, auditoría y sin cambiar receptor ni datos ajenos",async()=>{
+ const db=new PGlite();
+ const supervisor="00000000-0000-4000-8000-000000000001",manager="00000000-0000-4000-8000-000000000002",other="00000000-0000-4000-8000-000000000003",site="00000000-0000-4000-8000-000000000011",site2="00000000-0000-4000-8000-000000000012";
+ try{
+ await db.exec(`create role anon;create role authenticated;create schema auth;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ create table public.user_profiles (id uuid primary key,role text,active boolean,full_name text,email text);
+ create table public.installations (id uuid primary key,active boolean,base_data jsonb,name text,delivery_contact_name text,updated_at timestamptz);
+ create table public.activity_log(actor_id uuid,actor_name text,module text,action text,entity_table text,entity_id uuid,old_data jsonb,new_data jsonb);
+ create function public.has_installation_access(uuid) returns boolean language sql stable as $$select $1='${site}'::uuid$$;
+ insert into public.user_profiles values ('${supervisor}','Supervisora',true,'Supervisor',null),('${manager}','Gerencia',true,'Gerencia',null),('${other}','Finanzas',true,'Finanzas',null);
+ insert into public.installations values ('${site}',true,'{"existing":"preservar"}','Instalación','Receptor original',null),('${site2}',true,'{}','Instalación 2',null,null);
+ `);
+ await db.exec(migration);
+ const identity=async id=>db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);
+ const write=async(id,p)=>db.query("select public.update_installation_responsible_contact($1::uuid,$2::jsonb)",[id,JSON.stringify(p)]);
+ await identity(supervisor);await write(site,{name:"Responsable",rut:"1-9",phone:"123",email:"contacto@example.test",delivery_contact_name:"IGNORAR"});
+ let {rows}=await db.query("select base_data,name,delivery_contact_name from installations where id=$1",[site]);assert.equal(rows[0].base_data.existing,"preservar");assert.equal(rows[0].base_data.responsible_contact.name,"Responsable");assert.equal(rows[0].delivery_contact_name,"Receptor original");assert.equal(rows[0].name,"Instalación");
+ await assert.rejects(write(site2,{name:"No autorizado"}),/fuera de tu acceso/);
+ await identity(other);await assert.rejects(write(site,{name:"No autorizado"}),/No autorizado/);
+ await identity(manager);await write(site2,{name:"Contacto gerencia"});
+ const audit=await db.query("select count(*)::int as count from activity_log");assert.equal(audit.rows[0].count,2);
+ const permissions=await db.query("select has_function_privilege('anon','public.update_installation_responsible_contact(uuid,jsonb)','EXECUTE') as anon");assert.equal(permissions.rows[0].anon,false);
+ }finally{await db.close();}
+});

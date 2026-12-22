@@ -1,3 +1,8 @@
+## 2026-12-22 · Actualización rápida de contactos de instalación
+- Buscador por cliente, contrato, instalación y comuna, accesible desde Clientes y Despacho en terreno; solo edita nombre, RUT, teléfono y correo del responsable permanente.
+- RPC acotada a las instalaciones autorizadas de Supervisora, Admin, Gerencia, Admin Total; no concede UPDATE general, no altera material, presupuesto, receptores, dirección ni guías. Registra cambio en bitácora.
+- Migración 20261222085000 versionada; pendiente validación Preview y autorización de habilitación en base compartida. Selecciones territoriales escribibles con catálogo cerrado, sin texto libre.
+
 ## 2026-12-22 · Ficha de cliente y contrato (acuerdos reunión 21/12)
 - Alta y edición administrativa: Empresa adjudicada desde el maestro existente, casa matriz (región/comuna dependientes, dirección, teléfono/correo), región del contrato, código opcional, fechas, presupuesto mensual autorizado y dos hitos responsables (nombre/RUT/teléfono/correo).
 - Instalaciones: ubicación mediante catálogo 16 regiones / 346 comunas y contacto responsable, separado del receptor registrado en la guía. Se reutilizan columnas y metadatos existentes (sin migración). Conserva datos preexistentes, presupuestos y reglas ajenas al área.
