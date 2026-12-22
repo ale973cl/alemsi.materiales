@@ -1,3 +1,7 @@
+## 2026-12-22 · Importación documental alineada con ficha administrativa
+- Plantilla de 35 columnas y extractor actualizados: adjudicación acreditada, casa matriz separada de instalaciones, fechas e ITO del contrato, responsable por sede. Revisión editable de datos extraídos y selección de empresa desde el maestro. No se alteran registros existentes ni materiales; faltantes visibles sin inventar datos. CSV histórico admitido, requiere completar adjudicada para cliente nuevo.
+- Preview sobre la misma base, sin promoción ni cambios a registros. Validación de localización, adjudicación y contactos antes de guardar.
+
 ## 2026-12-22 · Actualización rápida de contactos de instalación
 - Buscador por cliente, contrato, instalación y comuna, accesible desde Clientes y Despacho en terreno; solo edita nombre, RUT, teléfono y correo del responsable permanente.
 - RPC acotada a las instalaciones autorizadas de Supervisora, Admin, Gerencia, Admin Total; no concede UPDATE general, no altera material, presupuesto, receptores, dirección ni guías. Registra cambio en bitácora.

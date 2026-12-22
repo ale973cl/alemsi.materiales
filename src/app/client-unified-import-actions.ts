@@ -9,8 +9,11 @@ import {
   type ExistingImportData,
   type UnifiedCsvRow,
   type UnifiedImportExecutor,
+  type UnifiedPlan,
 } from "@/lib/client-unified-import";
 
+import {canonicalRegion,chileRegions,validateLocation} from "@/lib/chile-regions";
+import {contractFields,installationResponsibleFields} from "@/lib/client-contact-data";
 import {evaluarCobertura, type MaterialRequerido} from "@/lib/material-coverage";
 
 const MAX_ROWS=2000;
@@ -45,6 +48,54 @@ function administrativeOnly(rows:UnifiedCsvRow[]):UnifiedCsvRow[]{
  return rows.map(({material_code,material_name,material_presentation,quantity,unit,quantity_scope,...administrative})=>administrative);
 }
 
+
+const norm=(v:unknown)=>String(v??"").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("es-CL").replace(/\s+/g," ");
+const rutKey=(v:unknown)=>String(v??"").replace(/[^0-9kK]/g,"").toUpperCase();
+const form=(values:Record<string,unknown>)=>{const fd=new FormData();for(const [k,v] of Object.entries(values))fd.set(k,String(v??""));return fd;};
+const canonicalLocation=(region:unknown,commune:unknown)=>{
+ const r=canonicalRegion(region),c=String(commune??"").trim();
+ const selected=(chileRegions[r]||[]).find(x=>norm(x)===norm(c))||c;
+ return validateLocation(r,selected);
+};
+type Center={id:string;name:string;rut:string};
+async function administrativePayloads(supabase:any,plan:UnifiedPlan){
+ const {data,error}=await supabase.from("business_centers").select("id,name,rut").order("name");
+ if(error)throw Error("No se pudo consultar Empresas adjudicadas: "+error.message);
+ const centers=(data||[]) as Center[];
+ const clients=new Map<string,Record<string,unknown>>(),contracts=new Map<string,Record<string,unknown>>(),installations=new Map<string,Record<string,unknown>>();
+ const adminIssues:Array<{level:"Cliente"|"Contrato"|"Instalación";item:string;reason:string;row:number}>=[];
+ const issue=(level:"Cliente"|"Contrato"|"Instalación",item:string,reason:string)=>adminIssues.push({level,item,reason,row:plan.details.find(d=>d.level===level&&d.item===item)?.row||2});
+ for(const op of plan.clients.filter(x=>x.isNew)){
+  try{
+   const m=op.metadata||{};
+   const {region,commune}=canonicalLocation(m.hq_region,m.hq_commune);
+   if(op.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(op.email))throw Error("Correo central inválido.");
+   const name=norm(m.awarded_company),rut=rutKey(m.awarded_company_rut);
+   if(!name&&!rut)throw Error("Selecciona la empresa adjudicada del maestro antes de confirmar.");
+   const found=centers.filter(c=>(!name||norm(c.name)===name)&&(!rut||rutKey(c.rut)===rut));
+   if(found.length!==1)throw Error("Empresa adjudicada sin coincidencia exacta. Selecciona una del maestro; no se creará automáticamente.");
+   clients.set(op.key,{address:op.address,central_phone:op.phone,central_email:op.email,business_center_id:found[0].id,business_center:found[0].name,tender_data:{headquarters:{region,commune}}});
+  }catch(e:any){issue("Cliente",op.name,e.message||"Datos de cliente inválidos.");}
+ }
+ for(const op of plan.contracts.filter(x=>x.isNew)){
+  try{
+   const m=op.metadata||{},fd=form({region:m.contract_region,start_date:m.contract_start,end_date:m.contract_end});
+   for(const p of ["hito_1","hito_2"] as const)for(const k of ["name","rut","phone","email"] as const)fd.set(p+"_"+k,String(m[(p+"_"+k) as keyof UnifiedCsvRow]??""));
+   const details=contractFields(fd);
+   for(const v of [details.start_date,details.end_date])if(v&&(!/^\d{4}-\d{2}-\d{2}$/.test(v)||Number.isNaN(Date.parse(v))||new Date(v+"T00:00:00Z").toISOString().slice(0,10)!==v))throw Error("Fecha de contrato inválida.");
+   contracts.set(op.key,{...details,rules:{...details.rules,...(op.periodicity?{periodicity:op.periodicity}:{})}});
+  }catch(e:any){issue("Contrato",op.name,e.message||"Datos de contrato inválidos.");}
+ }
+ for(const op of plan.installations.filter(x=>x.isNew)){
+  try{
+   const m=op.metadata||{},location=canonicalLocation(op.region,op.commune);
+   const responsible=installationResponsibleFields(form({responsible_name:m.responsible_name,responsible_rut:m.responsible_rut,responsible_phone:m.responsible_phone,responsible_email:m.responsible_email}));
+   installations.set(op.key,{...location,...responsible});
+  }catch(e:any){issue("Instalación",op.name,e.message||"Datos de instalación inválidos.");}
+ }
+ return {centers,clients,contracts,installations,adminIssues};
+}
+
 /** Consulta de solo lectura: nunca crea materiales ni asignaciones. */
 export async function previewMaterialCoverage(requested:MaterialRequerido[]){
  const {supabase}=await importContext();
@@ -65,7 +116,8 @@ export async function previewUnifiedClientCsv(rows:UnifiedCsvRow[]){
  validateRows(rows);
  const existing=await loadExisting(supabase);
  const plan=buildUnifiedPlan(administrativeOnly(rows),existing);
- return{ok:true,summary:plan.summary,details:plan.details};
+ const admin=await administrativePayloads(supabase,plan);
+ return{ok:true,summary:plan.summary,details:plan.details,adminIssues:admin.adminIssues,centers:admin.centers};
 }
 
 export async function confirmUnifiedClientCsv(rows:UnifiedCsvRow[],fileName?:string){
@@ -73,23 +125,21 @@ export async function confirmUnifiedClientCsv(rows:UnifiedCsvRow[],fileName?:str
  validateRows(rows);
  const existing=await loadExisting(supabase);
  const plan=buildUnifiedPlan(administrativeOnly(rows),existing);
+ const admin=await administrativePayloads(supabase,plan);
+ if(admin.adminIssues.length)throw Error("Corrige los datos administrativos antes de confirmar: "+admin.adminIssues.map(x=>x.item+": "+x.reason).join(" · "));
  if(!plan.summary.newTotal){
   return{ok:true,message:"No hay registros nuevos: todo lo válido ya existe y se conservó sin cambios.",summary:plan.summary,result:{clients:0,contracts:0,installations:0,assignments:0}};
  }
 
  const executor:UnifiedImportExecutor={
   createClient:async(op)=>{
-   const payload:any={legal_name:op.name,rut:op.rut,active:true,tender_data:{},updated_at:new Date().toISOString()};
-   if(op.email)payload.central_email=op.email;
-   if(op.phone)payload.central_phone=op.phone;
+   const payload:any={legal_name:op.name,rut:op.rut,active:true,updated_at:new Date().toISOString(),...admin.clients.get(op.key)};
    const {data,error}=await supabase.from("clients").insert(payload).select("id").single();
    if(error)throw new Error(`Cliente ${op.name}: ${error.message}`);
    return data.id;
   },
   createContract:async(op,clientId)=>{
-   const rules:any={};
-   if(op.periodicity)rules.periodicity=op.periodicity;
-   const payload:any={client_id:clientId,name:op.name,code:op.code,net_budget:op.budget??0,rules,active:true};
+   const payload:any={client_id:clientId,name:op.name,code:op.code,net_budget:op.budget??0,...admin.contracts.get(op.key),active:true};
    const {data,error}=await supabase.from("contracts").insert(payload).select("id").single();
    if(error)throw new Error(`Contrato ${op.name}: ${error.message}`);
    return data.id;
@@ -102,6 +152,7 @@ export async function confirmUnifiedClientCsv(rows:UnifiedCsvRow[],fileName?:str
    if(op.address)payload.address=op.address;
    if(op.delivery_contact)payload.delivery_contact_name=op.delivery_contact;
    if(op.delivery_email)payload.delivery_email=op.delivery_email;
+   Object.assign(payload,admin.installations.get(op.key));
    const {data,error}=await supabase.from("installations").insert(payload).select("id").single();
    if(error)throw new Error(`Instalación ${op.name}: ${error.message}`);
    return data.id;

@@ -194,3 +194,29 @@ test('la reversión informa registros que no pudo eliminar',async()=>{
   return true;
  });
 });
+
+test('extracción administrativa: casa matriz, adjudicada e ITO son independientes de dos sedes',()=>{
+ const first=row({awarded_company:'Empresa QA',awarded_company_rut:'76543210-3',hq_region:'Biobío',hq_commune:'Concepción',hq_address:'Central 100',contract_region:'Biobío',contract_start:'2026-01-01',contract_end:'2026-12-31',hito_1_name:'ITO QA',hito_1_email:'ito@ejemplo.cl',installation_name:'Cañete',region:'Biobío',commune:'Cañete',address:'Sede 1',responsible_name:'Encargado 1'});
+ const second=row({installation_name:'Mulchén',region:'Biobío',commune:'Mulchén',address:'Sede 2',responsible_name:'Encargado 2',hito_2_name:'ITO suplente'});
+ const plan=buildUnifiedPlan([first,second],{clients:[],materials:[],assignments:[]});
+ assert.equal(plan.summary.newTotal,4);
+ assert.equal(plan.clients[0].address,'Central 100');
+ assert.equal(plan.clients[0].metadata.hq_commune,'Concepción');
+ assert.equal(plan.clients[0].metadata.awarded_company,'Empresa QA');
+ assert.equal(plan.contracts[0].metadata.hito_1_email,'ito@ejemplo.cl');
+ assert.equal(plan.contracts[0].metadata.hito_2_name,'ITO suplente');
+ assert.equal(plan.contracts[0].metadata.contract_end,'2026-12-31');
+ assert.equal(plan.installations[0].address,'Sede 1');
+ assert.equal(plan.installations[1].metadata.responsible_name,'Encargado 2');
+ assert.equal(plan.summary.conflicts,0);
+});
+test('datos centrales incompatibles no crean un cliente ni contratos dependientes',()=>{
+ const plan=buildUnifiedPlan([row({hq_address:'Central 1',installation_name:'A'}),row({hq_address:'Central 2',installation_name:'B'})],{clients:[],materials:[],assignments:[]});
+ assert.equal(plan.summary.newTotal,0);
+ assert.ok(plan.summary.conflicts>0);
+});
+test('no se toma la dirección de una instalación como casa matriz',()=>{
+ const plan=buildUnifiedPlan([row({installation_name:'Sede',address:'Sede 1'})],{clients:[],materials:[],assignments:[]});
+ assert.equal(plan.clients[0].address,null);
+ assert.equal(plan.installations[0].address,'Sede 1');
+});

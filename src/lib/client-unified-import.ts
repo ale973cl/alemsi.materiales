@@ -10,6 +10,26 @@
 export type UnifiedCsvRow = {
   row?: number;
   client_name?: string;
+  awarded_company?: string;
+  awarded_company_rut?: string;
+  hq_region?: string;
+  hq_commune?: string;
+  hq_address?: string;
+  contract_region?: string;
+  contract_start?: string;
+  contract_end?: string;
+  hito_1_name?: string;
+  hito_1_rut?: string;
+  hito_1_phone?: string;
+  hito_1_email?: string;
+  hito_2_name?: string;
+  hito_2_rut?: string;
+  hito_2_phone?: string;
+  hito_2_email?: string;
+  responsible_name?: string;
+  responsible_rut?: string;
+  responsible_phone?: string;
+  responsible_email?: string;
   client_rut?: string;
   client_email?: string;
   client_phone?: string;
@@ -92,6 +112,7 @@ export type UnifiedClientOp = {
   email: string | null;
   phone: string | null;
   address: string | null;
+  metadata?: Partial<UnifiedCsvRow>;
   isNew: boolean;
   id?: string;
   invalid?: boolean;
@@ -104,6 +125,7 @@ export type UnifiedContractOp = {
   code: string | null;
   budget: number | null;
   periodicity: string | null;
+  metadata?: Partial<UnifiedCsvRow>;
   isNew: boolean;
   id?: string;
   invalid?: boolean;
@@ -120,6 +142,7 @@ export type UnifiedInstallationOp = {
   delivery_contact: string | null;
   delivery_email: string | null;
   patch: Record<string, string>;
+  metadata?: Partial<UnifiedCsvRow>;
   isNew: boolean;
   id?: string;
   invalid?: boolean;
@@ -229,6 +252,13 @@ function parseBudget(raw: unknown): { value: number | null; error?: string } {
 const same = (a: unknown, b: unknown) => fold(a) === fold(b);
 const differs = (a: unknown, b: unknown) => Boolean(text(a)) && Boolean(text(b)) && !same(a, b);
 
+export const administrativeFields = {
+  client: ["awarded_company","awarded_company_rut","hq_region","hq_commune","hq_address"] as const,
+  contract: ["contract_region","contract_start","contract_end","hito_1_name","hito_1_rut","hito_1_phone","hito_1_email","hito_2_name","hito_2_rut","hito_2_phone","hito_2_email"] as const,
+  installation: ["responsible_name","responsible_rut","responsible_phone","responsible_email"] as const,
+};
+const administrativeLabels: Record<string,string> = {"awarded_company":"Empresa adjudicada","awarded_company_rut":"RUT empresa adjudicada","hq_region":"Región casa matriz","hq_commune":"Comuna casa matriz","hq_address":"Dirección casa matriz","contract_region":"Región contrato","contract_start":"Fecha inicio contrato","contract_end":"Fecha término contrato","hito_1_name":"ITO/Hito 1 nombre","hito_1_rut":"ITO/Hito 1 RUT","hito_1_phone":"ITO/Hito 1 teléfono","hito_1_email":"ITO/Hito 1 correo","hito_2_name":"ITO/Hito 2 nombre","hito_2_rut":"ITO/Hito 2 RUT","hito_2_phone":"ITO/Hito 2 teléfono","hito_2_email":"ITO/Hito 2 correo","responsible_name":"Responsable instalación nombre","responsible_rut":"Responsable instalación RUT","responsible_phone":"Responsable instalación teléfono","responsible_email":"Responsable instalación correo"};
+
 const FIELD_LABELS: Record<string, string> = {
   region: "región",
   city: "ciudad",
@@ -269,6 +299,18 @@ export function buildUnifiedPlan(rows: UnifiedCsvRow[], existing: ExistingImport
     details.push({ row, level, item, status, ...(reason ? { reason } : {}) });
   };
 
+  const mergeMetadata=(op: UnifiedClientOp|UnifiedContractOp|UnifiedInstallationOp, raw: UnifiedCsvRow, fields: readonly (keyof UnifiedCsvRow)[], row: number, level: UnifiedDetail["level"])=>{
+    if (!op.isNew) return;
+    const metadata=op.metadata||(op.metadata={});
+    for(const key of fields){
+      const value=text(raw[key]);
+      if(!value)continue;
+      if(differs(metadata[key],value)){
+        op.invalid=true;
+        detail(row,level,op.name,"CONFLICTO","Datos incompatibles: "+(administrativeLabels[key]||key));
+      }else if(!metadata[key])Object.assign(metadata,{[key]:value});
+    }
+  };
   for (const [index, raw] of rows.entries()) {
     const rowNumber = Number(raw.row) || index + 2;
     const blocked = new Set<"client" | "contract" | "installation" | "material">();
@@ -323,6 +365,14 @@ export function buildUnifiedPlan(rows: UnifiedCsvRow[], existing: ExistingImport
       }
       if (existingClient && !same(existingClient.legal_name, clientName)) {
         detail(rowNumber, "Cliente", existingClient.legal_name, "EXISTE", `RUT ya registrado; se conserva el nombre existente y no se sobrescribe con "${clientName}"`);
+      }
+      mergeMetadata(clientOp,raw,administrativeFields.client,rowNumber,"Cliente");
+      if(clientOp.isNew){
+        for(const [field,value] of [["email",text(raw.client_email)],["phone",text(raw.client_phone)]] as const){
+          if(differs(clientOp[field],value)){clientOp.invalid=true;detail(rowNumber,"Cliente",clientName,"CONFLICTO","Datos centrales incompatibles: "+field);}
+          else if(!clientOp[field]&&value)clientOp[field]=value;
+        }
+        clientOp.address=text(clientOp.metadata?.hq_address)||null;
       }
       if (clientOp.invalid) blocked.add("client");
     }
@@ -411,6 +461,7 @@ export function buildUnifiedPlan(rows: UnifiedCsvRow[], existing: ExistingImport
     }
 
     if (blocked.has("contract") || !contractOp) continue;
+    mergeMetadata(contractOp,raw,administrativeFields.contract,rowNumber,"Contrato");
     if (contractOp.invalid) continue;
 
     const installationName = text(raw.installation_name);
@@ -505,6 +556,7 @@ export function buildUnifiedPlan(rows: UnifiedCsvRow[], existing: ExistingImport
           }
         }
       }
+      if(installationOp)mergeMetadata(installationOp,raw,administrativeFields.installation,rowNumber,"Instalación");
       if (installationOp?.invalid) blocked.add("installation");
     }
 
