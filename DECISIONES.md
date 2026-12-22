@@ -1,3 +1,9 @@
+## 2026-12-22 · Ficha de cliente y contrato (acuerdos reunión 21/12)
+- Alta y edición administrativa: Empresa adjudicada desde el maestro existente, casa matriz (región/comuna dependientes, dirección, teléfono/correo), región del contrato, código opcional, fechas, presupuesto mensual autorizado y dos hitos responsables (nombre/RUT/teléfono/correo).
+- Instalaciones: ubicación mediante catálogo 16 regiones / 346 comunas y contacto responsable, separado del receptor registrado en la guía. Se reutilizan columnas y metadatos existentes (sin migración). Conserva datos preexistentes, presupuestos y reglas ajenas al área.
+- Matriz de materiales, periodicidad, saldo proyectado y alertas no se reemplazan; presupuesto contractual se conserva. Pendiente definir eventual asignación presupuestaria por oficina y validar acceso específico de supervisora para actualizar contacto.
+- Preview, sin promoción ni cambios a registros; verificar alta/edición autenticada antes de producción.
+
 ## 2026-12-21 · Guías internas directas de campaña
 - Confirmar materiales en Preparación muestra el consolidado y bloquea la edición de esa selección. Generar guía emite una guía interna por instalación preparada. Los pendientes no abastecidos se muestran por separado, sin crear guías vacías.
 - Asignación de rutas nueva pausada en el flujo temporal; las rutas en curso y las guías históricas conservan sus reglas. El ajuste es reversible con NEXT_PUBLIC_ALEMSI_DIRECT_CAMPAIGN_GUIDES=0; los documentos directos ya emitidos conservan su acceso.

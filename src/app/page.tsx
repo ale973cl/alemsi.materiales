@@ -200,7 +200,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   const [catalogResult,inactiveResult,clientsResult,campaignResult,usersResult]=await Promise.all([
    loadMaterialCatalog(supabase),
    supabase.from("materials").select("id,family,name,presentation,unit,supplier_code,current_net_price,active").eq("active",false).order("family").order("name"),
-   supabase.from("clients").select("id,legal_name,rut,business_center,active,contracts(id,name,code,net_budget,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").order("legal_name"),
+   supabase.from("clients").select("id,legal_name,rut,business_center,active,address,central_phone,central_email,tender_data,contracts(id,name,code,net_budget,start_date,end_date,rules,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,base_data,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").order("legal_name"),
    supabase.from("campaigns").select("id,label,status,created_at,campaign_installations(campaign_id,installation_id,status,justification,installations(id,name))").order("created_at",{ascending:false}),
    supabase.from("user_profiles").select("id,full_name,email,role,active,created_at").order("full_name")
   ]);
