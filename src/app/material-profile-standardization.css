@@ -74,3 +74,6 @@
 .materialProfileEditor [data-budget-tone="exceeded"]{background:#fff1f0!important;border-color:#b42318!important;color:#a31d17!important}
 .materialProfileEditor [data-budget-tone] small,.materialProfileEditor [data-budget-tone] b{color:inherit!important}
 .materialProfileEditor [data-budget-tone] b{font-weight:750}
+
+.materialProfileEditor .materialNotesOptional summary{font-size:12px;color:#26566b;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.materialProfileEditor .materialNotesOptional:not([open]){margin:0;padding:0;border:0;background:none}
