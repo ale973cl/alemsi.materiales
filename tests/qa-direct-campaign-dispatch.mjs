@@ -21,7 +21,7 @@ create table public.delivery_routes(id uuid primary key,status text);
 create table public.delivery_route_dispatches(dispatch_id uuid,route_id uuid);
 create table public.dispatch_lines(id uuid default gen_random_uuid() primary key,dispatch_id uuid,material_id uuid,required_qty numeric,delivered_qty numeric default 0,pending_qty numeric default 0,replacement_cancelled_qty numeric not null default 0);
 create table public.inventory_movements(material_id uuid,dispatch_line_id uuid,movement_type text,quantity numeric,signed_quantity numeric,created_by uuid,observation text);
-create table public.activity_log(actor_id uuid,module text,action text,entity_table text,entity_id uuid,new_data jsonb);
+create table public.activity_log(actor_id uuid,module text,action text,entity_table text,entity_id uuid,new_data jsonb,observation text);
 create function public.create_dispatch_v1(site uuid,lines jsonb,obs text) returns uuid language plpgsql as $$
 declare d uuid;
 begin

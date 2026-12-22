@@ -176,13 +176,13 @@ async function registerDeliveryCore(input:DeliveryInput){
   // El cierre físico es la operación principal. Si esto falla, no se continúa.
   const args={p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null};
   const reason=input.carryoverReason?.trim();
-  if(input.withoutSignature&&!OPTIONAL_DELIVERY_SIGNATURE)throw new Error("La recepción sin firma aún no está habilitada.");
   if(reason)throw new Error("La reasignación en ruta requiere validar físicamente el material en la camioneta y no está habilitada.");
   const {data:dispatchMeta,error:metaError}=await supabase.from("dispatches").select("status,observations,delivery_route_dispatches(delivery_routes(status))").eq("id",input.dispatchId).single();
   if(metaError||!dispatchMeta)throw new Error("No se pudo verificar la guía ni su asignación a ruta.");
   const activeRoute=((dispatchMeta as any).delivery_route_dispatches||[]).some((x:any)=>{const route=Array.isArray(x.delivery_routes)?x.delivery_routes[0]:x.delivery_routes;return route&&route.status!=="Anulada"});
   const direct=isDirectCampaignGuide(dispatchMeta as any)&&!activeRoute;
   if(direct&&!["Admin Total","Admin","Bodega"].includes(profile.role))throw new Error("No tienes autorización para confirmar esta guía directa.");
+  if(input.withoutSignature&&!direct&&!OPTIONAL_DELIVERY_SIGNATURE)throw new Error("La recepción sin firma en rutas aún no está habilitada.");
   const {data:status,error}=direct
     ?await supabase.rpc("register_direct_campaign_delivery_v1",{...args,p_without_signature:!!input.withoutSignature})
     :input.withoutSignature?await supabase.rpc("register_dispatch_delivery_unsigned_v1",{...args,p_signature:null}):await supabase.rpc("register_dispatch_delivery_v2",args);

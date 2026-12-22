@@ -11,7 +11,8 @@ type DispatchLine={id:string;required_qty:number|string;delivered_qty:number|str
 type Dispatch={id:string;internal_number?:string;guide_number?:string;installations?:any;dispatch_lines:DispatchLine[]};
 const n=(value:unknown)=>Number(value||0);
 
-export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatch:Dispatch;close:()=>void;done:()=>void}){
+export default function DeliveryRegistrationModal({dispatch,close,done,allowDirectUnsigned=false}:{dispatch:Dispatch;close:()=>void;done:()=>void;allowDirectUnsigned?:boolean}){
+  const optionalSignature=allowDirectUnsigned||OPTIONAL_DELIVERY_SIGNATURE;
   const [pending,start]=useTransition();
   const submitted=useRef(false);
   const [signatureOpen,setSignatureOpen]=useState(false);
@@ -60,7 +61,7 @@ export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatc
   const resetFull=()=>{setAdjust(false);setAdjustmentReason("");setPartialCause("");setDeliveryError("");setUseCarry(false);setCarryReason("");setQty(Object.fromEntries(dispatch.dispatch_lines.map(l=>[l.id,String(n(l.required_qty))])))};
 
   const submit=(form:FormData)=>{
-    if(!signatureData&&!(OPTIONAL_DELIVERY_SIGNATURE&&withoutSignature)){alert(OPTIONAL_DELIVERY_SIGNATURE?"Registra la firma o elige «Registrar sin firma digital».":"Registra la firma de quien recibe antes de confirmar la entrega.");return;}
+    if(!signatureData&&!(optionalSignature&&withoutSignature)){alert(optionalSignature?"Registra la firma o elige «Registrar sin firma digital».":"Registra la firma de quien recibe antes de confirmar la entrega.");return;}
     if(partial&&(!partialCause||partialCause==="Dañado o en mal estado"&&!adjustmentReason.trim())){setDeliveryError("Indica el motivo de la entrega parcial; si hay daño, descríbelo.");return;}
     setDeliveryError("");
     const partialReason=[partialCause,adjustmentReason.trim()].filter(Boolean).join(": ");
@@ -73,7 +74,7 @@ export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatc
     const baseObs=String(form.get("observations")||"").trim();
     const observations=[baseObs,partial?`AJUSTE DE ENTREGA: ${partialReason}`:""].filter(Boolean).join(" · ");
     if(submitted.current)return;submitted.current=true;
-    start(async()=>{try{const result=await registerDeliveryWithEmail({dispatchId:dispatch.id,recipientName:String(form.get("recipient_name")||""),recipientRut:String(form.get("recipient_rut")||""),recipientRole:String(form.get("recipient_role")||""),recipientEmail:String(form.get("recipient_email")||""),observations,signature:withoutSignature?undefined:signatureData,withoutSignature:OPTIONAL_DELIVERY_SIGNATURE&&withoutSignature,lines,carryoverReason:excess?carryReason:undefined,delivererCode:deliverer?delivererCode:undefined});if(!result.ok){submitted.current=false;alert(result.message);return}if(result.alreadyRegistered&&result.message)alert(result.message);done()}catch(e:any){submitted.current=false;alert(e?.message||"No se pudo registrar la entrega. Revisa la conexión y vuelve a intentar.")}});
+    start(async()=>{try{const result=await registerDeliveryWithEmail({dispatchId:dispatch.id,recipientName:String(form.get("recipient_name")||""),recipientRut:String(form.get("recipient_rut")||""),recipientRole:String(form.get("recipient_role")||""),recipientEmail:String(form.get("recipient_email")||""),observations,signature:withoutSignature?undefined:signatureData,withoutSignature:optionalSignature&&withoutSignature,lines,carryoverReason:excess?carryReason:undefined,delivererCode:deliverer?delivererCode:undefined});if(!result.ok){submitted.current=false;alert(result.message);return}if(result.alreadyRegistered&&result.message)alert(result.message);done()}catch(e:any){submitted.current=false;alert(e?.message||"No se pudo registrar la entrega. Revisa la conexión y vuelve a intentar.")}});
   };
 
   // Mientras el formulario está abierto se oculta la barra móvil fija de accesos, que tapaba el botón Confirmar.
@@ -88,7 +89,7 @@ export default function DeliveryRegistrationModal({dispatch,close,done}:{dispatc
       {partial&&<div className="deliveryPendingWarning"><b>La guía quedará como entrega parcial.</b><span>Registra el motivo. Lo no entregado queda como saldo pendiente de esta guía, por regularizar.</span></div>}
       <div className="deliveryFields"><input name="recipient_name" required placeholder="Nombre de quien recibe"/><input name="recipient_rut" required placeholder="RUT de quien recibe"/><input name="recipient_role" placeholder="Cargo / receptor"/><input type="email" name="recipient_email" required placeholder="Correo de quien recibe (para enviar respaldo)"/><textarea name="observations" placeholder="Observaciones generales de la entrega"/></div>
       <div className="signatureLaunch"><div><b>Firma de recepción</b><small>{signatureData?"Firma registrada.":"Firma de recepción."}</small></div><button type="button" onClick={()=>setSignatureOpen(true)}>{signatureData?"Ver / repetir firma":"Firmar en pantalla"}</button></div>
-      {OPTIONAL_DELIVERY_SIGNATURE&&<label><input type="checkbox" checked={withoutSignature} onChange={e=>{setWithoutSignature(e.target.checked);if(e.target.checked)setSignatureData("");}}/> Registrar sin firma digital</label>}
+      {optionalSignature&&<label><input type="checkbox" checked={withoutSignature} onChange={e=>{setWithoutSignature(e.target.checked);if(e.target.checked)setSignatureData("");}}/> Registrar sin firma digital</label>}
       {signatureData&&!withoutSignature&&<div className="signaturePreview"><img src={signatureData} alt="Firma registrada"/><span>Firma registrada</span></div>}
       {codeRequired&&<label className="delivererCode"><span><b>Código de quien entrega</b><small>4 dígitos. Queda en la guía como «Entregado por».</small></span><input aria-label="Código de quien entrega" inputMode="numeric" autoComplete="off" pattern="[0-9]{4}" maxLength={4} value={delivererCode} onChange={e=>changeCode(e.target.value)} placeholder="0000"/>{deliverer?<strong className="delivererFound">Entregado por: {deliverer.name}{deliverer.role?` · ${deliverer.role}`:""}</strong>:codeMessage?<em className="delivererMissing">{codeMessage}</em>:null}</label>}
       {deliveryError&&<p role="alert" className="deliveryPendingWarning">{deliveryError}</p>}
