@@ -18,7 +18,7 @@ export function supplyBalance(required:unknown,covered:unknown,stock:unknown,res
  const need=positive(required),coverage=Math.min(need,positive(covered)),available=Math.max(0,Number(stock||0)-positive(reserved)),inbound=positive(incoming);
  return{required:need,covered:coverage,available,incoming:inbound,purchaseRequired:Math.max(0,need-coverage-available-inbound)};
 }
-export {preOutput,coveredCampaignQuantity as guideCoverage} from "./campaign-dispatch-balance.ts";
+export {preOutput,resolvedCampaignQuantity as guideCoverage} from "./campaign-dispatch-balance.ts";
 import {DELIVERY_FINAL} from "./campaign-dispatch-balance.ts";
 export const deliveredState=(status:string)=>DELIVERY_FINAL.has(status);
 export function campaignReference(row:{campaign_id?:string|null;observations?:string|null},campaignId:string){

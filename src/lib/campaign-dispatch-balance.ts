@@ -13,6 +13,12 @@ export function coveredCampaignQuantity(status:string,required:unknown,delivered
   return DELIVERY_FINAL.has(status)?Math.min(reserved,actual):preOutput(status)||status==="En tránsito"?reserved:0;
 }
 
+/** Cancelling replenishment resolves a requirement, never counts as received or consumed. */
+export function resolvedCampaignQuantity(status:string,required:unknown,delivered:unknown,cancelled?:unknown):number{
+ const covered=coveredCampaignQuantity(status,required,delivered);
+ return DELIVERY_FINAL.has(status)?Math.min(Math.max(0,Number(required)||0),covered+Math.max(0,Number(cancelled)||0)):covered;
+}
+
 export function legacyUnverifiedCredits(movements:{dispatch_line_id?:string|null;material_id:string;movement_type?:string; signed_quantity:unknown}[],pendingLineIds:Set<string>){
  const byLine=new Map<string,{material:string;net:number}>();
  for(const m of movements){if(m.movement_type!=="adjustment"||!m.dispatch_line_id||!pendingLineIds.has(m.dispatch_line_id))continue;const r=byLine.get(m.dispatch_line_id)||{material:m.material_id,net:0};r.net+=Number(m.signed_quantity)||0;byLine.set(m.dispatch_line_id,r);}

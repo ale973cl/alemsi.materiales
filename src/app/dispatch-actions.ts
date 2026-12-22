@@ -5,7 +5,7 @@ import {headers} from "next/headers";
 import {revalidatePath} from "next/cache";
 import {after} from "next/server";
 import {createClient} from "@/lib/supabase/server";
-import {coveredCampaignQuantity,inventoryBalance,DIRECT_CAMPAIGN_GUIDES,DIRECT_GUIDE_MARKER,OPTIONAL_DELIVERY_SIGNATURE} from "@/lib/campaign-dispatch-balance";
+import {resolvedCampaignQuantity,inventoryBalance,DIRECT_CAMPAIGN_GUIDES,DIRECT_GUIDE_MARKER,isDirectCampaignGuide,OPTIONAL_DELIVERY_SIGNATURE} from "@/lib/campaign-dispatch-balance";
 import {enqueueModuleEmail} from "@/lib/email-queue";
 import {formatInternalGuideNumber} from "@/lib/guide-number";
 import {normalizeDeliveryCode} from "@/lib/delivery-people";
@@ -28,7 +28,7 @@ function campaignInfo(label:string){try{return JSON.parse(label||"{}")}catch{ret
 function fillTemplate(template:string,values:Record<string,string>){return Object.entries(values).reduce((text,[key,value])=>text.replaceAll(`{${key}}`,value||"—"),template)}
 async function origin(){const h=await headers();const host=h.get("x-forwarded-host")||h.get("host");const protocol=h.get("x-forwarded-proto")||"https";return host?`${protocol}://${host}`:process.env.NEXT_PUBLIC_APP_URL||""}
 
-export async function createCampaignDispatch(input:{surveyId:string;preparedLines?:{material_id:string;quantity:number}[];shortfallReason?:string;batch?:{id:string;createdAt:string;client:string;campaign:string;installations:string[];differenceNote?:string}}){
+export async function createCampaignDispatch(input:{surveyId:string;preparedLines?:{material_id:string;quantity:number}[];requestId?:string;shortfallReason?:string;batch?:{id:string;createdAt:string;client:string;campaign:string;installations:string[];differenceNote?:string}}){
   const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
   const {data:survey,error}=await supabase.from("surveys").select("id,campaign_id,installation_id,status,campaigns(id,label,status),installations(id,name,address,commune,city,region,contracts(id,name,clients(id,legal_name))),survey_lines(material_id,shortage_qty)").eq("id",input.surveyId).single();
   if(error||!survey)throw new Error("Levantamiento no encontrado");
@@ -47,18 +47,36 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
   const eligible=new Set(resolveEffectiveMaterials(assignments||[],String(survey.installation_id)).map(row=>row.material_id));
   const stale=(input.preparedLines||[]).find(line=>Number(line.quantity)>0&&!eligible.has(line.material_id));
   if(stale)throw new Error("Un material de la tanda ya no tiene autorización o máximo para esta instalación. Revisa su matriz antes de generar la guía.");
+  if(DIRECT_CAMPAIGN_GUIDES&&Array.isArray(input.preparedLines)){
+    const prepared=input.preparedLines;
+    if(!input.requestId||!/^[0-9a-f-]{36}$/i.test(input.requestId)||!prepared.length||
+      prepared.some(l=>!eligible.has(l.material_id)||!Number.isSafeInteger(l.quantity)||l.quantity<=0))
+      throw new Error("Confirma una preparación con materiales autorizados y cantidades enteras positivas.");
+    const info=campaignInfo(campaign.label||"");
+    const coverage=campaignCoverage(info.coverageStartMonth,info.months);
+    const title=fillTemplate(String(info.deliveryTemplate||`${info.name||"Entrega"} · {INSTALACION}`),{INSTALACION:installation?.name||"Instalación",PERIODO:coverage?.label||info.deliveryPeriod||info.name||"",CLIENTE:client?.legal_name||"",CONTRATO:contract.name||""});
+ const batch=input.batch?` · TANDA:${String(input.batch.id).slice(0,80)} · FECHA TANDA:${String(input.batch.createdAt).slice(0,32)} · CLIENTE TANDA:${String(input.batch.client).slice(0,160)} · CAMPAÑA TANDA:${String(input.batch.campaign).slice(0,160)} · INSTALACIONES TANDA:${input.batch.installations.map(x=>String(x).slice(0,80)).join(" | ").slice(0,700)}`:"";
+ const differences=input.batch?.differenceNote?` · DIFERENCIA PREPARACIÓN:${String(input.batch.differenceNote).slice(0,500)}`:"";
+    const {data,error}=await supabase.rpc("issue_direct_campaign_dispatch_v1",{
+      p_request_id:input.requestId,p_survey_id:survey.id,p_lines:prepared,
+      p_observations:`CAMPAÑA:${survey.campaign_id} · ${title} · PREPARACIÓN FÍSICA CONFIRMADA · ${DIRECT_GUIDE_MARKER}${batch}${differences}`,
+    });
+    if(error||!data)throw Error(error?.code==="PGRST202"?"Falta habilitar la emisión directa en la base compartida. No se ha creado la guía ni descontado stock.":error?.message||"No se pudo confirmar la salida de bodega");
+    revalidatePath("/");
+    return{ok:true,id:String(data),allocated:prepared.length,partial:false,pendingUnits:0,dispatched:true};
+  }
   const lines=((survey as any).survey_lines||[]).filter((line:any)=>eligible.has(line.material_id));
   const materialIds=[...new Set(lines.filter((l:any)=>Number(l.shortage_qty)>0).map((l:any)=>String(l.material_id)))];
   if(!materialIds.length)throw new Error("Esta instalación no tiene materiales pendientes de entrega");
 
   const [{data:movements,error:movementError,count:movementCount},{data:dispatches,error:dispatchReadError,count:dispatchCount}]=await Promise.all([
     supabase.from("inventory_movements").select("material_id,signed_quantity,movement_type,dispatch_line_id",{count:"exact"}).in("material_id",materialIds),
-    supabase.from("dispatches").select("id,campaign_id,installation_id,status,observations,dispatch_lines(id,material_id,required_qty,delivered_qty,pending_qty)",{count:"exact"}).neq("status","Anulado"),
+    supabase.from("dispatches").select("id,campaign_id,installation_id,status,observations,dispatch_lines(*)",{count:"exact"}).neq("status","Anulado"),
   ]);
   if(movementError||dispatchReadError||movementCount!==movements?.length||dispatchCount!==dispatches?.length)throw Error("Consulta de inventario incompleta");
   const {stock,reserved:committed}=inventoryBalance(movements||[],dispatches||[]);
   const already=new Map<string,number>();const marker=`CAMPAÑA:${survey.campaign_id}`;
-  for(const d of dispatches||[]){if(String((d as any).installation_id)!==String(survey.installation_id)||((d as any).campaign_id?String((d as any).campaign_id)!==String(survey.campaign_id):!String((d as any).observations||"").includes(marker)))continue;for(const l of (d as any).dispatch_lines||[]){const id=String(l.material_id);already.set(id,(already.get(id)||0)+coveredCampaignQuantity(String((d as any).status),l.required_qty,l.delivered_qty));}}
+  for(const d of dispatches||[]){if(String((d as any).installation_id)!==String(survey.installation_id)||((d as any).campaign_id?String((d as any).campaign_id)!==String(survey.campaign_id):!String((d as any).observations||"").includes(marker)))continue;for(const l of (d as any).dispatch_lines||[]){const id=String(l.material_id);already.set(id,(already.get(id)||0)+resolvedCampaignQuantity(String((d as any).status),l.required_qty,l.delivered_qty,l.replacement_cancelled_qty));}}
 
   const manual=Array.isArray(input.preparedLines);
   const chosen=new Map<string,number>();
@@ -89,19 +107,16 @@ export async function createCampaignDispatch(input:{surveyId:string;preparedLine
    const batch=input.batch?` · TANDA:${String(input.batch.id).slice(0,80)} · FECHA TANDA:${String(input.batch.createdAt).slice(0,32)} · CLIENTE TANDA:${String(input.batch.client).slice(0,160)} · CAMPAÑA TANDA:${String(input.batch.campaign).slice(0,160)} · INSTALACIONES TANDA:${input.batch.installations.map(x=>String(x).slice(0,80)).join(" | ").slice(0,700)}`:"";
    const differences=input.batch?.differenceNote?` · DIFERENCIA PREPARACIÓN:${String(input.batch.differenceNote).slice(0,500)}`:"";
    const completeness=` · ${completenessNote(siteCheck,shortfallReason)}`;
-   const direct=DIRECT_CAMPAIGN_GUIDES&&manual?` · ${DIRECT_GUIDE_MARKER}`:"";
-   const observations=`CAMPAÑA:${survey.campaign_id} · ${text}${manual?" · PREPARACIÓN FÍSICA CONFIRMADA":""}${direct}${completeness}${batch}${differences}`;
+   const observations=`CAMPAÑA:${survey.campaign_id} · ${text}${manual?" · PREPARACIÓN FÍSICA CONFIRMADA":""}${completeness}${batch}${differences}`;
   const {data:dispatchId,error:dispatchError}=await supabase.rpc("create_dispatch_reserved_v1",{p_installation_id:survey.installation_id,p_lines:alloc,p_observations:observations});
   if(dispatchError)throw new Error(dispatchError.message);
   revalidatePath("/");
-  return{ok:true,id:String(dispatchId),allocated:alloc.length,partial:stillPending>0,pendingUnits:stillPending};
+  return{ok:true,id:String(dispatchId),allocated:alloc.length,partial:stillPending>0,pendingUnits:stillPending,dispatched:false};
 }
 
-export async function listDeliveryCarryover(dispatchId:string){
-  const {supabase}=await ctx(["Admin Total","Admin","Bodega","Supervisora","Gerencia"]);
-  const {data,error}=await supabase.rpc("list_delivery_carryover_v1",{p_dispatch_id:dispatchId});
-  if(error){if(error.code==="PGRST202")return {};throw new Error(error.message);}
-  return Object.fromEntries((data||[]).map((row:{line_id:string;available:number|string})=>[row.line_id,Number(row.available)]));
+// La antigua reasignación no acredita custodia y no se habilita.
+export async function listDeliveryCarryover(_dispatchId:string):Promise<Record<string,number>>{
+ return {};
 }
 
 type DeliveryInput={dispatchId:string;recipientName:string;recipientRut:string;recipientRole?:string;recipientEmail:string;observations?:string;signature?:string;withoutSignature?:boolean;carryoverReason?:string;delivererCode?:string;lines:{line_id:string;delivered_qty:number}[]};
@@ -162,11 +177,16 @@ async function registerDeliveryCore(input:DeliveryInput){
   const args={p_dispatch_id:input.dispatchId,p_lines:input.lines,p_recipient_name:input.recipientName,p_recipient_rut:input.recipientRut,p_recipient_role:input.recipientRole||null,p_observations:input.observations||null,p_signature:input.signature||null};
   const reason=input.carryoverReason?.trim();
   if(input.withoutSignature&&!OPTIONAL_DELIVERY_SIGNATURE)throw new Error("La recepción sin firma aún no está habilitada.");
-  if(input.withoutSignature&&reason)throw new Error("La reasignación en ruta todavía requiere firma digital.");
-  const {data:status,error}=reason
-   ? await supabase.rpc("register_dispatch_delivery_carryover_v1",{...args,p_carryover_reason:reason})
-   : input.withoutSignature?await supabase.rpc("register_dispatch_delivery_unsigned_v1",{...args,p_signature:null}):await supabase.rpc("register_dispatch_delivery_v2",args);
-  if(error)throw new Error(error.message);
+  if(reason)throw new Error("La reasignación en ruta requiere validar físicamente el material en la camioneta y no está habilitada.");
+  const {data:dispatchMeta,error:metaError}=await supabase.from("dispatches").select("status,observations,delivery_route_dispatches(delivery_routes(status))").eq("id",input.dispatchId).single();
+  if(metaError||!dispatchMeta)throw new Error("No se pudo verificar la guía ni su asignación a ruta.");
+  const activeRoute=((dispatchMeta as any).delivery_route_dispatches||[]).some((x:any)=>{const route=Array.isArray(x.delivery_routes)?x.delivery_routes[0]:x.delivery_routes;return route&&route.status!=="Anulada"});
+  const direct=isDirectCampaignGuide(dispatchMeta as any)&&!activeRoute;
+  if(direct&&!["Admin Total","Admin","Bodega"].includes(profile.role))throw new Error("No tienes autorización para confirmar esta guía directa.");
+  const {data:status,error}=direct
+    ?await supabase.rpc("register_direct_campaign_delivery_v1",{...args,p_without_signature:!!input.withoutSignature})
+    :input.withoutSignature?await supabase.rpc("register_dispatch_delivery_unsigned_v1",{...args,p_signature:null}):await supabase.rpc("register_dispatch_delivery_v2",args);
+  if(error)throw new Error(direct&&error.code==="PGRST202"?"Falta habilitar la recepción de guías directas. No se ha registrado la entrega.":error.message);
   let deliveredByName:string|null=null;
   if(delivererCode&&!codesError&&activeCodes){
     const {data:name,error:delivererError}=await supabase.rpc("set_dispatch_deliverer_v1",{p_dispatch_id:input.dispatchId,p_code:delivererCode});
@@ -225,10 +245,13 @@ export async function createComplementaryDispatch(input:{parentDispatchId:string
 }
 
 
-export async function regularizeDispatchPending(input:{dispatchId:string;resolution:"Retorno a bodega"|"Merma"|"Pérdida"|"Reasignación";reason:string;targetInstallationId?:string}){
- const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
- const {data,error}=await supabase.rpc("regularize_dispatch_pending_v2",{p_dispatch_id:input.dispatchId,p_resolution:input.resolution,p_reason:input.reason,p_target:input.targetInstallationId||null});
- if(error)return {ok:false as const,message:error.message,newDispatchId:null};
- revalidatePath("/");revalidatePath("/terreno");
- return {ok:true as const,resolution:input.resolution,newDispatchId:data?String(data):null};
+export async function regularizeDispatchLine(input:{requestId:string;dispatchId:string;lineId:string;kind:"warehouse_return"|"damage"|"unlocated"|"site_excess";quantity:number;reason:string}){
+ try{
+  const {supabase}=await ctx(["Admin Total","Admin","Bodega"]);
+  if(!Number.isSafeInteger(input.quantity)||input.quantity<1)throw Error("Indica unidades enteras mayores que cero.");
+  const {data,error}=await supabase.rpc("regularize_dispatch_line_v1",{p_request_id:input.requestId,p_dispatch_id:input.dispatchId,p_line_id:input.lineId,p_kind:input.kind,p_quantity:input.quantity,p_reason:input.reason.trim()});
+  if(error)throw Error(error.code==="PGRST202"?"Esta versión necesita habilitar la migración de regularización por línea; no se cambió la guía.":error.message);
+  revalidatePath("/");revalidatePath("/terreno");
+  return {ok:true as const,closed:Boolean(data?.closed)};
+ }catch(e){return {ok:false as const,message:e instanceof Error?e.message:String(e)};}
 }

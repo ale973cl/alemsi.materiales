@@ -1,3 +1,16 @@
+## 2026-12-22 · Revisión integral de cambios acordados con el cliente
+- Alta y edición administrativas con una ficha única: empresa adjudicada desde el maestro, RUT validado, región/comuna con búsqueda, casa matriz y contactos de contrato separados de las instalaciones; si falla el segundo guardado, se permite recuperar el cliente ya creado sin duplicarlo.
+- Directorio desde Inicio; contactos editables únicamente según alcance de acceso del perfil. Las migraciones 20261222085000 y 20261222093000 fueron aplicadas previamente a la base compartida; no se deben repetir.
+- Comparación documental de 35 columnas sin sobrescribir datos; enlace directo a ficha existente y visual adaptable. El extractor administrativo no asigna materiales. Presupuesto no documentado se distingue de cero autorizado, sin inventar valores; saldo proyectado y alerta de exceso conservan el motor común.
+- Correlativo de guías con confirmación interna, rol Admin Total y error visible. Las funciones de correlativo ya se habilitaron antes; no reiniciar secuencia. Códigos de entrega muestran estado de habilitación y no modifican datos históricos.
+- Pruebas aisladas de ficha/importación/configuración: 35 aprobadas. Pendiente validación funcional autenticada y verificación del Preview integrado. Misma base compartida; no limpiar datos ni promocionar a producción durante estas pruebas.
+
+- Recepción manual con y sin OC comparte cálculo de neto, IVA y total, conserva campos vacíos y referencia OC opcional; Gemini no cambia.
+- Guías directas: confirmación de preparación completa por sede, emisión y salida de Kardex atómicas, sin ruta nueva. La recepción posterior registra cantidades y firma o declaración explícita sin firma, sin segundo descuento. Una sede incompleta conserva su necesidad de abastecimiento. Tanda y diferencias de preparación quedan identificadas.
+- Regularización de entregas parciales por línea y diario de idempotencia: retorno físico comprobado, merma con razón, no encontrado en verificación y cancelación de reposición por exceso sin confundirlo con stock o recepción. Reasignación en ruta no habilitada: falta validar custodia y traslado atómico.
+- Migraciones NUEVAS: 20261222104500_dispatch_line_resolutions.sql, 20261222140000_issue_direct_campaign_dispatch.sql y 20261222141000_register_direct_campaign_delivery.sql. No se ejecutaron en la base compartida. Deben pasar QA SQL, revisión de esquema y autorización antes de activarlas. El Preview de código no implica que hayan sido aplicadas.
+- Pruebas locales integradas: 92/92 en 10 suites; QA SQL y compilación integral en Vercel pendientes. Verificación autenticada y operación física pendientes; producción sin cambio.
+
 ## 2026-12-22 · Comparar fichas existentes al importar
 - El Preview compara datos documentados contra las fichas existentes por RUT, contrato e instalación: campos faltantes o diferentes se listan por separado, sin sobrescritura ni duplicación. Se deben completar desde la ficha autorizada; el CSV no se convierte en una edición automática.
 - Bloqueo defensivo de escritura de asignaciones desde el importador administrativo. 20 pruebas de planificación/comparación aprobadas; pendiente validar vista autenticada y guardado real. Sin cambios en base ni producción.

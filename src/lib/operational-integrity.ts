@@ -1,7 +1,7 @@
-import {coveredCampaignQuantity,inventoryBalance,DELIVERY_FINAL,preOutput} from "./campaign-dispatch-balance";
+import {coveredCampaignQuantity,resolvedCampaignQuantity,inventoryBalance,DELIVERY_FINAL,preOutput} from "./campaign-dispatch-balance";
 import {resolveEffectiveMaterials} from "./material-profile-effective";
 type Line={material_id:string;quantity:number};
-type Guide={id:string;installation_id:string;campaign_id?:string|null;observations?:string|null;status:string;created_at:string;dispatch_lines:{id?:string;material_id:string;required_qty:unknown;delivered_qty:unknown;pending_qty?:unknown}[]};
+type Guide={id:string;installation_id:string;campaign_id?:string|null;observations?:string|null;status:string;created_at:string;dispatch_lines:{id?:string;material_id:string;required_qty:unknown;delivered_qty:unknown;pending_qty?:unknown;replacement_cancelled_qty?:unknown}[]};
 type Assignment={material_id:string;installation_id?:string|null;authorized?:boolean|null;authorized_qty?:number|string|null;coverage_status?:string|null};
 type Material={id:string;name:string;active:boolean;current_net_price:number|string|null};
 type Movement={material_id:string;signed_quantity:unknown;movement_type?:string;dispatch_line_id?:string|null};
@@ -38,9 +38,9 @@ export function campaignCloseGuard(campaignId:string,members:Member[],surveys:Su
  if(member.status!=="Completada"&&!member.justification?.trim()&&!force)pending.push(name+": levantamiento pendiente");
  if(!s.length){if(member.status==="Completada")pending.push(name+": falta requerimiento");continue;}
  for(const l of s[0].survey_lines||[]){const required=Number(l.shortage_qty);if(!Number.isFinite(required)||required<0)throw Error("Necesidad inválida: "+name);if(!required)continue;
- const delivered=guides.filter(d=>related(d,campaignId)&&d.installation_id===member.installation_id).reduce((sum,d)=>sum+(d.dispatch_lines||[]).filter(x=>x.material_id===l.material_id).reduce((a,x)=>a+actual(d.status,x.required_qty,x.delivered_qty),0),0);
- const missing=Math.max(required-delivered,0);
- // A return, loss or reassignment regularizes the physical stock, not the client's requirement.
+ const resolved=guides.filter(d=>related(d,campaignId)&&d.installation_id===member.installation_id).reduce((sum,d)=>sum+(d.dispatch_lines||[]).filter(x=>x.material_id===l.material_id).reduce((a,x)=>a+(d.status==="Entregado"?actual(d.status,x.required_qty,x.delivered_qty):DELIVERY_FINAL.has(d.status)?resolvedCampaignQuantity(d.status,x.required_qty,x.delivered_qty,x.replacement_cancelled_qty):0),0),0);
+ const missing=Math.max(required-resolved,0);
+ // Only an explicit cancellation for excess covers the need without pretending it was delivered.
  if(missing>0){lines++;units+=missing;pending.push(name+" · "+(l.materials?.name||l.material_id)+": faltan "+missing+" de "+required);}
  }
  }

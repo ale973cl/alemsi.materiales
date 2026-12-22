@@ -1,5 +1,5 @@
 import {manualDispatchGuard,campaignCloseGuard,chileMonth} from "@/lib/operational-integrity";
-const guideSelect="id,installation_id,campaign_id,observations,status,created_at,dispatch_lines(id,material_id,required_qty,delivered_qty,pending_qty)";
+const guideSelect="id,installation_id,campaign_id,observations,status,created_at,dispatch_lines(*)";
 async function complete(q:any,label:string){const {data,error,count}=await q;if(error||!Array.isArray(data)||count!==data.length)throw Error("No se pudo verificar "+label+" (consulta incompleta).");return data;}
 const msg=(e:unknown)=>e instanceof Error?e.message:"No se pudo verificar la operación.";
 export async function validateManualDispatch(db:any,input:{installationId:string;lines:{material_id:string;quantity:number}[];observations?:string}){

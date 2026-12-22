@@ -1,6 +1,6 @@
 import {NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
-import {coveredCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-balance";
+import {resolvedCampaignQuantity,inventoryBalance} from "@/lib/campaign-dispatch-balance";
 
 
 function info(label:string){try{return JSON.parse(label||"{}")}catch{return{name:label||"Campaña"}}}
@@ -15,7 +15,7 @@ export async function GET(){
   const [{data:surveys,error:surveyError,count:surveyCount},{data:movements,error:movementError,count:movementCount},{data:dispatches,error:dispatchError,count:dispatchCount}]=await Promise.all([
     supabase.from("surveys").select("id,campaign_id,installation_id,status,confirmed_at,campaigns(id,label,status),installations(id,name,address,region,city,commune,contracts(id,name,clients(id,legal_name,rut))),survey_lines(material_id,shortage_qty,materials(id,name,family,presentation,unit,supplier_code))",{count:"exact"}).eq("status","Confirmada").order("confirmed_at",{ascending:true}),
     supabase.from("inventory_movements").select("material_id,signed_quantity,movement_type,dispatch_line_id",{count:"exact"}),
-    supabase.from("dispatches").select("id,campaign_id,installation_id,status,observations,dispatch_lines(id,material_id,required_qty,delivered_qty,pending_qty)",{count:"exact"}).neq("status","Anulado"),
+    supabase.from("dispatches").select("id,campaign_id,installation_id,status,observations,dispatch_lines(*)",{count:"exact"}).neq("status","Anulado"),
   ]);
   if(surveyError||surveyCount!==surveys?.length)return NextResponse.json({error:"Consulta de necesidades incompleta"},{status:503});
 
@@ -30,7 +30,7 @@ export async function GET(){
     const contract:any=Array.isArray(installation.contracts)?installation.contracts[0]:installation.contracts;
     const client:any=Array.isArray(contract?.clients)?contract.clients[0]:contract?.clients;
     const already=new Map<string,number>();const marker=`CAMPAÑA:${(s as any).campaign_id}`;
-    for(const d of dispatches||[]){if(String((d as any).installation_id)!==String((s as any).installation_id)||((d as any).campaign_id?String((d as any).campaign_id)!==String((s as any).campaign_id):!String((d as any).observations||"").includes(marker)))continue;for(const l of (d as any).dispatch_lines||[]){const id=String(l.material_id);already.set(id,(already.get(id)||0)+coveredCampaignQuantity(String((d as any).status),l.required_qty,l.delivered_qty));}}
+    for(const d of dispatches||[]){if(String((d as any).installation_id)!==String((s as any).installation_id)||((d as any).campaign_id?String((d as any).campaign_id)!==String((s as any).campaign_id):!String((d as any).observations||"").includes(marker)))continue;for(const l of (d as any).dispatch_lines||[]){const id=String(l.material_id);already.set(id,(already.get(id)||0)+resolvedCampaignQuantity(String((d as any).status),l.required_qty,l.delivered_qty,l.replacement_cancelled_qty));}}
     const lines=((s as any).survey_lines||[]).map((l:any)=>{const id=String(l.material_id);const pending=Math.max(Number(l.shortage_qty||0)-(already.get(id)||0),0);const available=Math.max((stock.get(id)||0)-(committed.get(id)||0),0);return{material_id:id,name:l.materials?.name||"Material",unit:l.materials?.unit||"",pending,available,can_allocate:Math.floor(Math.min(pending,available))}}).filter((l:any)=>l.pending>0);
     if(!lines.length)continue;
     const totalPending=lines.reduce((sum:number,l:any)=>sum+l.pending,0);const allocatable=lines.reduce((sum:number,l:any)=>sum+l.can_allocate,0);const cInfo=info(campaign.label);

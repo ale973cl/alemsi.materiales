@@ -10,7 +10,7 @@ export async function loadCampaignSupplyBalance(db:any,campaignId:string):Promis
  const ids=[...required.keys()];if(!ids.length)return {};
  const [movementResult,dispatchResult,runResult]=await Promise.all([
   db.from("inventory_movements").select("material_id,signed_quantity,movement_type,dispatch_line_id",{count:"exact"}).in("material_id",ids),
-  db.from("dispatches").select("id,installation_id,campaign_id,observations,status,dispatch_lines(id,material_id,required_qty,delivered_qty,pending_qty)",{count:"exact"}).neq("status","Anulado"),
+  db.from("dispatches").select("id,installation_id,campaign_id,observations,status,dispatch_lines(*)",{count:"exact"}).neq("status","Anulado"),
   db.from("supply_runs").select("id",{count:"exact"}).eq("campaign_id",campaignId)
  ]);
  const dispatchRows=check(dispatchResult,"guías");
@@ -18,7 +18,7 @@ export async function loadCampaignSupplyBalance(db:any,campaignId:string):Promis
  const covered=new Map<string,number>(),incoming=new Map<string,number>(),draftIncoming=new Map<string,number>();
  for(const d of dispatchRows)for(const l of d.dispatch_lines||[]){
   if(!required.has(l.material_id))continue;
-  if(campaignReference(d,campaignId)){const key=d.installation_id+"|"+l.material_id;covered.set(key,(covered.get(key)||0)+guideCoverage(d.status,l.required_qty,l.delivered_qty));}
+  if(campaignReference(d,campaignId)){const key=d.installation_id+"|"+l.material_id;covered.set(key,(covered.get(key)||0)+guideCoverage(d.status,l.required_qty,l.delivered_qty,l.replacement_cancelled_qty));}
  }
  const coveredByMaterial=new Map<string,number>();
  for(const [key,q] of bySite){const id=key.split("|")[1];coveredByMaterial.set(id,(coveredByMaterial.get(id)||0)+Math.min(q,covered.get(key)||0));}
