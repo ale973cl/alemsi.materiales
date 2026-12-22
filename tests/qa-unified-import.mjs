@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {buildUnifiedPlan,isValidRut,runUnifiedCommit} from '../src/lib/client-unified-import.ts';
+import {buildUnifiedPlan,isValidRut,runUnifiedCommit,compareExistingAdministrative} from '../src/lib/client-unified-import.ts';
 
 const materials=[
  {id:'m1',name:'Guante de nitrilo',presentation:'Caja 100 unidades',unit:'Caja',supplier_code:'MAT-01'},
@@ -219,4 +219,22 @@ test('no se toma la dirección de una instalación como casa matriz',()=>{
  const plan=buildUnifiedPlan([row({installation_name:'Sede',address:'Sede 1'})],{clients:[],materials:[],assignments:[]});
  assert.equal(plan.clients[0].address,null);
  assert.equal(plan.installations[0].address,'Sede 1');
+});
+
+test('datos de fichas existentes se comparan por nivel, no se sobrescriben ni duplican',()=>{
+ const incoming=row({client_rut:'76.543.210-3',hq_region:'Biobío',hq_commune:'Concepción',hq_address:'Serrano 529',awarded_company:'Empresa QA',awarded_company_rut:'76.543.210-3',client_phone:'123',contract_region:'Biobío',contract_start:'2026-01-01',hito_1_name:'ITO documentada',installation_name:'Sede',region:'Biobío',commune:'Cañete',address:'Sede 2',responsible_name:'Encargado documentado'});
+ const existing={clients:[{id:'c1',legal_name:'QA Import SpA',rut:'76543210-3',central_email:'qa@import.cl',central_phone:'123',business_center_id:'center1',business_center:'Empresa QA',tender_data:{headquarters:{region:'Biobío',commune:'Concepción'}},address:null,contracts:[{id:'k1',name:'QA Contrato Uno',code:'QA-CT-01',net_budget:1000000,start_date:'2026-01-01',rules:{region:'Biobío',periodicity:'Mensual',contract_contacts:[{name:'ITO anterior'}]},installations:[{id:'i1',name:'Sede',region:'Biobío',commune:'Cañete',address:'Sede 1',base_data:{responsible_contact:{}}}]}]}],materials,assignments:[]};
+ const before=JSON.stringify(existing);
+ const diff=compareExistingAdministrative([incoming,{...incoming,row:3}],existing,[{id:'center1',name:'Empresa QA',rut:'76543210-3'}]);
+ assert.deepEqual(diff.map(x=>[x.level,x.field,x.status]),[
+  ['Cliente','Dirección casa matriz','FALTANTE'],['Contrato','ITO/Hito 1 · Nombre','DIFERENCIA'],['Instalación','Dirección','DIFERENCIA'],['Instalación','Responsable · Nombre','FALTANTE']
+ ]);
+ assert.equal(buildUnifiedPlan([incoming],existing).summary.newTotal,0);
+ assert.equal(JSON.stringify(existing),before);
+});
+test('comparación omite campos no acreditados, contratos de distinto código y RUT ambiguos',()=>{
+ const existing={clients:[{id:'c1',legal_name:'QA Import SpA',rut:'76543210-3',contracts:[{id:'k1',name:'QA Contrato Uno',code:'OTRO'}]}],materials:[],assignments:[]};
+ assert.deepEqual(compareExistingAdministrative([row({client_email:'',client_phone:'',contract_start:'2026-01-01'})],existing),[]);
+ const duplicate={...existing,clients:[...existing.clients,{...existing.clients[0],id:'c2'}]};
+ assert.deepEqual(compareExistingAdministrative([row({hq_address:'No se debe asociar'})],duplicate),[]);
 });

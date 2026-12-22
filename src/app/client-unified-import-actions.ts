@@ -4,6 +4,7 @@ import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
 import {
   buildUnifiedPlan,
+  compareExistingAdministrative,
   runUnifiedCommit,
   type ExistingClient,
   type ExistingImportData,
@@ -37,7 +38,7 @@ function validateRows(rows:UnifiedCsvRow[]){
 }
 
 async function loadExisting(supabase:any):Promise<ExistingImportData>{
- const {data:clients,error}=await supabase.from("clients").select("id,legal_name,rut,central_email,central_phone,address,contracts(id,name,code,net_budget,installations(id,name,region,city,commune,address,delivery_contact_name,delivery_email))");
+ const {data:clients,error}=await supabase.from("clients").select("id,legal_name,rut,central_email,central_phone,address,business_center_id,business_center,tender_data,contracts(id,name,code,net_budget,start_date,end_date,rules,installations(id,name,region,city,commune,address,delivery_contact_name,delivery_email,base_data))");
  if(error)throw new Error(`No se pudo leer la estructura existente: ${error.message}`);
  // La carga administrativa nunca consulta ni modifica materiales del contrato.
  return{clients:(clients||[]) as ExistingClient[],materials:[],assignments:[]};
@@ -117,7 +118,7 @@ export async function previewUnifiedClientCsv(rows:UnifiedCsvRow[]){
  const existing=await loadExisting(supabase);
  const plan=buildUnifiedPlan(administrativeOnly(rows),existing);
  const admin=await administrativePayloads(supabase,plan);
- return{ok:true,summary:plan.summary,details:plan.details,adminIssues:admin.adminIssues,centers:admin.centers};
+ return{ok:true,summary:plan.summary,details:plan.details,adminIssues:admin.adminIssues,centers:admin.centers,existingReview:compareExistingAdministrative(administrativeOnly(rows),existing,admin.centers)};
 }
 
 export async function confirmUnifiedClientCsv(rows:UnifiedCsvRow[],fileName?:string){
@@ -157,27 +158,7 @@ export async function confirmUnifiedClientCsv(rows:UnifiedCsvRow[],fileName?:str
    if(error)throw new Error(`Instalación ${op.name}: ${error.message}`);
    return data.id;
   },
-  createAssignment:async(op,contractId,installationId)=>{
-   const {error}=await supabase.rpc("save_client_profile_material_config",{
-    p_contract_id:contractId,
-    p_installation_id:installationId,
-    p_material_id:op.materialId,
-    p_assigned:true,
-    p_authorized_qty:op.scope==="contrato"?0:Number(op.quantity||0),
-    p_period_type:null,
-    p_period_value:null,
-    p_quantity_limit:null,
-    p_net_amount_limit:null,
-    p_coverage_status:"included",
-    p_notes:op.notes,
-   });
-   if(error)throw new Error(`Material ${op.materialName}: ${error.message}`);
-   let query=supabase.from("contract_materials").select("id").eq("contract_id",contractId).eq("material_id",op.materialId);
-   query=installationId?query.eq("installation_id",installationId):query.is("installation_id",null);
-   const {data,error:readError}=await query.maybeSingle();
-   if(readError||!data)throw new Error(`Material ${op.materialName}: no se pudo verificar el registro creado`);
-   return data.id;
-  },
+  createAssignment:async()=>{throw Error("La importación administrativa no puede asignar materiales.");},
   remove:async(table,id)=>{
    const {error}=await supabase.from(table).delete().eq("id",id);
    if(error)throw new Error(error.message);

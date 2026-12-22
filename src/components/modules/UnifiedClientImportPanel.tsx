@@ -2,7 +2,7 @@
 
 import {useMemo,useRef,useState} from "react";
 import {confirmUnifiedClientCsv,previewUnifiedClientCsv,previewMaterialCoverage} from "@/app/client-unified-import-actions";
-import type {UnifiedCsvRow} from "@/lib/client-unified-import";
+import type {UnifiedCsvRow,ExistingAdministrativeReview} from "@/lib/client-unified-import";
 
 type Detail={row:number;level:"Cliente"|"Contrato"|"Instalación"|"Material";item:string;status:"NUEVO"|"EXISTE"|"CONFLICTO"|"DUPLICADO";reason?:string};
 type Summary={rows:number;clientsNew:number;clientsExisting:number;contractsNew:number;contractsExisting:number;installationsNew:number;installationsExisting:number;assignmentsNew:number;assignmentsExisting:number;conflicts:number;duplicates:number;newTotal:number};
@@ -132,6 +132,7 @@ export default function UnifiedClientImportPanel(){
  const [showPrompt,setShowPrompt]=useState(false);
  const [showGuide,setShowGuide]=useState(false);
  const [onlyConflicts,setOnlyConflicts]=useState(false);
+ const [existingReview,setExistingReview]=useState<ExistingAdministrativeReview[]>([]);
  const [adminIssues,setAdminIssues]=useState<Array<{row:number;level:string;item:string;reason:string}>>([]);
  const [centers,setCenters]=useState<Array<{id:string;name:string;rut:string}>>([]);
  const [editingRow,setEditingRow]=useState<number|null>(null);
@@ -145,9 +146,9 @@ export default function UnifiedClientImportPanel(){
  async function recheck(next:UnifiedCsvRow[],feedback:string){
   setBusy(true);setMessage("");
   try{
-   if(!next.length){setRows([]);setPreview(null);setSummary(null);setAdminIssues([]);setEditingRow(null);setMessage("No quedan filas para importar.");return;}
+   if(!next.length){setRows([]);setPreview(null);setSummary(null);setAdminIssues([]);setExistingReview([]);setEditingRow(null);setMessage("No quedan filas para importar.");return;}
    const result=await previewUnifiedClientCsv(next);
-   setRows(next);setPreview({summary:result.summary,details:result.details as Detail[]});setSummary(result.summary);setAdminIssues(result.adminIssues);setCenters(result.centers);
+   setRows(next);setPreview({summary:result.summary,details:result.details as Detail[]});setSummary(result.summary);setAdminIssues(result.adminIssues);setCenters(result.centers);setExistingReview(result.existingReview);
    setEditingRow(null);setDraft({});setMessage(feedback);
   }catch(error:any){setMessage(error?.message||"No se pudo validar la modificación");}
   finally{setBusy(false);}
@@ -174,7 +175,7 @@ export default function UnifiedClientImportPanel(){
  const discardRow=(number:number)=>{if(window.confirm(`Descartar la fila ${number} de esta importación? No elimina registros existentes.`))void recheck(rows.filter(r=>r.row!==number),"Fila descartada únicamente de esta importación. Vista previa recalculada.");};
 
 
- const reset=()=>{setAdminIssues([]);setCenters([]);setRows([]);setPreview(null);setSummary(null);setMessage("");setFileName("");setOnlyConflicts(false);setEditingRow(null);setDraft({});if(inputRef.current)inputRef.current.value="";};
+ const reset=()=>{setAdminIssues([]);setExistingReview([]);setCenters([]);setRows([]);setPreview(null);setSummary(null);setMessage("");setFileName("");setOnlyConflicts(false);setEditingRow(null);setDraft({});if(inputRef.current)inputRef.current.value="";};
 
  const copyPrompt=async()=>{
   try{
@@ -189,7 +190,7 @@ export default function UnifiedClientImportPanel(){
  };
 
  async function loadFile(file:File){
-  setBusy(true);setMessage("");setPreview(null);setSummary(null);setAdminIssues([]);setEditingRow(null);setDraft({});
+  setBusy(true);setMessage("");setPreview(null);setSummary(null);setAdminIssues([]);setExistingReview([]);setEditingRow(null);setDraft({});
   try{
    if(file.size>4_000_000)throw new Error("El CSV supera el máximo de 4 MB");
    const content=(await file.text()).replace(/^\uFEFF/,"");
@@ -216,7 +217,7 @@ export default function UnifiedClientImportPanel(){
    setRows(parsedRows);setFileName(file.name);
    const result=await previewUnifiedClientCsv(parsedRows);
    setPreview({summary:result.summary,details:result.details as Detail[]});
-   setSummary(result.summary);setAdminIssues(result.adminIssues);setCenters(result.centers);
+   setSummary(result.summary);setAdminIssues(result.adminIssues);setCenters(result.centers);setExistingReview(result.existingReview);
   }catch(error:any){setMessage(error?.message||"No se pudo analizar el CSV");}
   finally{setBusy(false);}
  }
@@ -227,7 +228,7 @@ export default function UnifiedClientImportPanel(){
   try{
    const result=await confirmUnifiedClientCsv(rows,fileName);
    setMessage(result.message);
-   setSummary(result.summary);setAdminIssues([]);
+   setSummary(result.summary);setAdminIssues([]);setExistingReview([]);
    setPreview(null);
    window.setTimeout(()=>window.location.reload(),1600);
   }catch(error:any){setMessage(error?.message||"No se pudo confirmar la importación");}
@@ -312,6 +313,12 @@ export default function UnifiedClientImportPanel(){
     <label style={{display:"flex",gap:7,alignItems:"center",fontWeight:700}}><input type="checkbox" checked={onlyConflicts} onChange={e=>setOnlyConflicts(e.target.checked)}/>Ver solo conflictos y duplicadas</label>
    </div>
 
+
+   {existingReview.length>0&&<section className="unifiedGuide" aria-label="Comparación con registros existentes">
+   <h4>Datos de registros existentes por revisar ({existingReview.length})</h4>
+   <p>Estos datos no se sobrescriben en la importación. Compara lo documentado con lo guardado y corrige la ficha desde Clientes o Directorio de instalaciones si corresponde.</p>
+   <div className="unifiedTable"><table><thead><tr><th>Ficha</th><th>Campo</th><th>Guardado</th><th>Documento</th><th>Estado</th></tr></thead><tbody>{existingReview.map((x,i)=><tr key={i}><td>{x.level} · {x.item}</td><td>{x.field}</td><td>{x.stored||"Sin dato"}</td><td>{x.incoming}</td><td className="tag CONFLICTO">{x.status==="FALTANTE"?"Por completar":"Revisar diferencia"}</td></tr>)}</tbody></table></div>
+   </section>}
    {adminIssues.length>0&&<section className="unifiedGuide" aria-label="Datos administrativos pendientes"><h4>Datos por revisar antes de confirmar</h4>{adminIssues.map((x,i)=><p key={i}><b>{x.level}: {x.item}</b> · {x.reason} <button type="button" onClick={()=>editRow(x.row)}>Corregir</button></p>)}</section>}
    <section className="unifiedGuide" aria-label="Datos extraídos"><h4>Revisar datos extraídos</h4>
     {rows.map((r,i)=><details key={r.row??i} style={{borderBottom:"1px solid #d7e4eb",padding:"9px 0"}}><summary>{r.client_name} · {r.installation_name||r.contract_name||"Sin instalación"} <span style={{color:"#557084"}}>Fila {r.row}</span></summary>

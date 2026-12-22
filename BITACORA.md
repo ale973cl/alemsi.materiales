@@ -1,3 +1,7 @@
+## 2026-12-22 · Comparar fichas existentes al importar
+- El Preview compara datos documentados contra las fichas existentes por RUT, contrato e instalación: campos faltantes o diferentes se listan por separado, sin sobrescritura ni duplicación. Se deben completar desde la ficha autorizada; el CSV no se convierte en una edición automática.
+- Bloqueo defensivo de escritura de asignaciones desde el importador administrativo. 20 pruebas de planificación/comparación aprobadas; pendiente validar vista autenticada y guardado real. Sin cambios en base ni producción.
+
 ## 2026-12-22 · Importación documental alineada con ficha administrativa
 - Plantilla de 35 columnas y extractor actualizados: adjudicación acreditada, casa matriz separada de instalaciones, fechas e ITO del contrato, responsable por sede. Revisión editable de datos extraídos y selección de empresa desde el maestro. No se alteran registros existentes ni materiales; faltantes visibles sin inventar datos. CSV histórico admitido, requiere completar adjudicada para cliente nuevo.
 - Preview sobre la misma base, sin promoción ni cambios a registros. Validación de localización, adjudicación y contactos antes de guardar.
