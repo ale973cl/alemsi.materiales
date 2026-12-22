@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {openSurveyCampaignIds} from "../src/lib/campaign-plan.ts";
-import {dispatchInProcessStatuses,dispatchInTransitStatus,summarizeDeliveries} from "../src/lib/home-insights.ts";
+import {dispatchInProcessStatuses,dispatchInTransitStatus,matchesGuideKpi,summarizeDeliveries} from "../src/lib/home-insights.ts";
 const get=(f)=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
 const page=get("src/app/page.tsx"),ui=get("src/components/OperationsHome.tsx"),lib=get("src/lib/home-insights.ts");
 test("presupuesto financiero proviene solo de net_budget de contratos de materiales",()=>{
@@ -50,4 +50,13 @@ test("Inicio excluye campañas directas y cerradas del indicador de levantamient
  assert.deepEqual(openSurveyCampaignIds([{id:"s",status:"Abierta",label:label("survey")},{id:"l",status:"Abierta",label:"Campaña histórica con levantamiento"}]),["s","l"]);
  assert.match(page,/\.eq\("status","Pendiente"\)\.in\("campaign_id",ids\)/);
  assert.match(ui,/openSurveyCampaign\(surveyIds\[0\]\)/);
+});
+
+test("los detalles de KPI comparten clasificación con Inicio",()=>{
+ const statuses=["Entregado","Entregado conforme","Entrega parcial","Entrega con observaciones","Entrega parcial regularizada","Rechazado/No entregado","En tránsito","Anulado"];
+ const rows=statuses.map((status,i)=>({id:String(i),status,created_at:"2026-12-22"}));
+ const home=summarizeDeliveries(rows,[]);
+ assert.equal(rows.filter(r=>matchesGuideKpi(r.status,"conforme")).length,home.delivered);
+ assert.equal(rows.filter(r=>matchesGuideKpi(r.status,"incidencia")).length,home.incident);
+ assert.equal(rows.filter(r=>matchesGuideKpi(r.status,"todas")).length,home.total);
 });

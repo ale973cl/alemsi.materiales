@@ -15,7 +15,7 @@ type Supplier={id:string;legal_name:string;rut?:string|null;purchase_order_email
 type OrderLine={id:string;material_id?:string|null;line_type?:string|null;description?:string|null;unit?:string|null;supplier_code?:string|null;ordered_qty:number;unit_net_price:number;line_net:number;committed_qty?:number|null};
 type Order={id:string;order_number?:string|null;status:string;total_net:number;total_amount:number;order_type:string;supply_run_id?:string|null;supplier_id:string;payment_terms?:string|null;delivery_terms?:string|null;conditions?:string|null;observations?:string|null;created_at?:string|null;supply_runs?:{campaign_id?:string|null}|null;purchase_order_lines:OrderLine[]};
 type SurveyLine={id?:string;material_id:string;shortage_qty?:number|null;unit_net_price?:number|null;materials?:{id?:string;name?:string|null;family?:string|null;presentation?:string|null;unit?:string|null;supplier_code?:string|null}|null};
-type SurveyRow={id:string;campaign_id:string;installation_id:string;status:string;campaigns?:{id?:string;label?:string|null}|null;installations?:{name?:string|null;contracts?:{clients?:{legal_name?:string|null}|null}|null}|null;survey_lines?:SurveyLine[]};
+type SurveyRow={id:string;campaign_id:string;installation_id:string;status:string;campaigns?:{id?:string;label?:string|null;status?:string|null}|null;installations?:{name?:string|null;contracts?:{clients?:{legal_name?:string|null}|null}|null}|null;survey_lines?:SurveyLine[]};
 type FreeLine={line_type:"Material"|"Producto nuevo"|"Servicio";material_id:string;description:string;qty:number;unit:string;unit_net_price:number;supplier_code:string};
 
 const money=(n:number)=>new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(Number(n)||0);
@@ -56,7 +56,7 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
 
  const campaignOptions=useMemo(()=>{
   const m=new Map<string,{id:string;name:string;client:string;clients:Set<string>;sites:Set<string>;net:number}>();
-  for(const s of surveys){if(s.status!=="Confirmada")continue;const row=m.get(s.campaign_id)||{id:s.campaign_id,name:campaignName(s.campaigns?.label),client:"",clients:new Set<string>(),sites:new Set<string>(),net:0};row.clients.add(s.installations?.contracts?.clients?.legal_name||"Cliente");row.sites.add(s.installation_id);for(const l of s.survey_lines||[])row.net+=Number(l.shortage_qty||0)*Number(l.unit_net_price||0);row.client=[...row.clients].join(" · ");m.set(s.campaign_id,row)}
+  for(const s of surveys){if(s.status!=="Confirmada"||s.campaigns?.status==="Cerrada")continue;const row=m.get(s.campaign_id)||{id:s.campaign_id,name:campaignName(s.campaigns?.label),client:"",clients:new Set<string>(),sites:new Set<string>(),net:0};row.clients.add(s.installations?.contracts?.clients?.legal_name||"Cliente");row.sites.add(s.installation_id);for(const l of s.survey_lines||[])row.net+=Number(l.shortage_qty||0)*Number(l.unit_net_price||0);row.client=[...row.clients].join(" · ");m.set(s.campaign_id,row)}
   return [...m.values()];
  },[surveys]);
 
@@ -149,12 +149,13 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
  const campaignContexts=(c:typeof campaignOptions[number]):DispatchContextRecord[]=>[...c.clients].map(client=>({text:c.name+" "+client,tags:[...contextTag("campaign",c.id,c.name),...contextTag("client",client,client)]}));
  const campaignMatches=campaignOptions.filter(c=>campaignContexts(c).some(r=>matchesDispatchContext(r,clientTags,campaignQuery)));
  const balanceReady=!!campaignId&&balance?.campaignId===campaignId&&!balanceLoading&&!balanceError;
- const pendingRows=needRows.filter(r=>r.pending>0),selectedRows=needRows.filter(r=>Number(selectedQty[r.material_id]||0)>0);
+ const activeNeeds=needRows.filter(r=>{const b=balanceReady?balance?.rows[r.material_id]:undefined;return !b||(b.resolved??0)<b.required||b.incoming>0});
+ const pendingRows=activeNeeds.filter(r=>r.pending>0),selectedRows=activeNeeds.filter(r=>Number(selectedQty[r.material_id]||0)>0);
  const selectedNet=selectedRows.reduce((sum,r)=>sum+Number(selectedQty[r.material_id])*(selectedPrice[r.material_id]??r.price),0);
  const bySupplier=new Map<string,{lines:number;net:number}>();
  for(const r of selectedRows){const id=supplierFor(r.material_id);if(!id)continue;const group=bySupplier.get(id)||{lines:0,net:0};group.lines++;group.net+=Number(selectedQty[r.material_id])*(selectedPrice[r.material_id]??r.price);bySupplier.set(id,group);}
  const pendingNet=pendingRows.reduce((sum,r)=>sum+r.pending*r.price,0);
- const displayedNeeds=onlyPending?(balanceReady?pendingRows:[]):needRows;
+ const displayedNeeds=onlyPending?(balanceReady?pendingRows:[]):activeNeeds;
  const visibleMaterials=displayedNeeds.filter(r=>matchesDispatchContext(materialSearchContext(r),materialTags,materialQuery));
  const balanceFor=(id:string)=>balanceReady?balance?.rows[id]??null:null;
  const pendingReceiptProducts=needRows.filter(r=>{const b=balanceFor(r.material_id);return b&&b.incoming>b.draftIncoming}).length;
@@ -177,7 +178,7 @@ export default function ConsolidatedSupplyModule({surveys,initialView="need",ded
  return <section className="panel procurement">
   <div className="procureHead">
    <div>{(!dedicated||view!=="need")&&<h2>{view==="need"?"Consolidado por campaña":view==="new"?"Compra directa":"Cotizaciones y órdenes de compra"}</h2>}{view!=="need"&&<p>{view==="new"?"Compra independiente":"Cotizaciones y órdenes de compra"}</p>}</div>
-   {!dedicated&&<nav className="compactTabs"><button className={view==="need"?"active":""} onClick={()=>setView("need")}>Necesidades ({needRows.length})</button><button className={view==="new"?"active":""} onClick={()=>setView("new")}>Cotizar / comprar</button><button className={view==="documents"?"active":""} onClick={()=>setView("documents")}>Documentos ({orders.length})</button></nav>}
+   {!dedicated&&<nav className="compactTabs"><button className={view==="need"?"active":""} onClick={()=>setView("need")}>Necesidades ({activeNeeds.length})</button><button className={view==="new"?"active":""} onClick={()=>setView("new")}>Cotizar / comprar</button><button className={view==="documents"?"active":""} onClick={()=>setView("documents")}>Documentos ({orders.length})</button></nav>}
   </div>
   {message&&<div className="nextBar" role="status"><b>{message}</b></div>}
   {next&&<div className="nextBar nextAction"><span><small>Siguiente acción</small><b>{next.number}</b></span>{next.kind==="quote"?<button type="button" onClick={()=>{if(dedicated){router.push("/?vista=compras&cotizacion="+encodeURIComponent(next.id));return}setView("documents");setSelectedDocumentId(next.id)}}>Registrar respuesta / convertir</button>:<a className="btn" href={"/?vista=recepcion&oc="+encodeURIComponent(next.id)}>Registrar factura y recepción →</a>}<button className="ghostBtn" type="button" onClick={()=>setNext(null)}>Después</button></div>}

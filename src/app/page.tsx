@@ -87,10 +87,11 @@ const loadActiveCampaigns=async(supabase:any)=>{
 
 const loadDispatches=(supabase:any)=>supabase.from("dispatches")
  .select("id,campaign_id,installation_id,guide_number,internal_number,status,observations,parent_dispatch_id,recipient_name,recipient_email,recipient_phone,recipient_rut,recipient_role,recipient_signature,created_at,prepared_at,ready_at,in_transit_at,dispatched_at,delivered_at,cancelled_at,cancellation_reason,email_status,storage_status,complementary_dispatches:dispatches!parent_dispatch_id(id,status,internal_number,guide_number),delivery_route_dispatches(delivery_routes(status)),installations(id,name,address,region,city,commune,delivery_contact_name,delivery_email,delivery_phone,contracts(id,name,code,clients(id,legal_name,rut))),dispatch_lines(*,materials(id,family,name,supplier_code,presentation,unit))")
- .order("created_at",{ascending:false});
+ .order("created_at",{ascending:false}).order("id",{ascending:false});
 
-export default async function Page({searchParams}:{searchParams:Promise<{vista?:string;campana?:string|string[];instalacion?:string|string[];cliente?:string;modo?:string}>}){
- const {vista,campana,instalacion,cliente,modo}=await searchParams;
+export default async function Page({searchParams}:{searchParams:Promise<{vista?:string;campana?:string|string[];instalacion?:string|string[];cliente?:string;modo?:string;guiaEstado?:string}>}){
+ const {vista,campana,instalacion,cliente,modo,guiaEstado}=await searchParams;
+ const guideFilter=guiaEstado==="conforme"||guiaEstado==="incidencia"||guiaEstado==="todas"?guiaEstado:null;
  const view=operationalView(vista);
  const supplyScope=view==="consolidado"?parseSupplyScope(campana,instalacion):undefined;
  const supabase=await createClient();
@@ -131,7 +132,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   const [contractResult,campaignResult,deliveriesResult,openCampaignResult]=await Promise.all([
    supabase.from("contracts").select("id,name,net_budget,clients(id,legal_name)").eq("active",true).limit(500),
    supabase.from("campaigns").select("id,label").limit(1000),
-   supabase.from("dispatches").select("id,campaign_id,status,created_at,delivered_at,observations,installations(id,contracts(id,clients(id,legal_name)))").order("created_at",{ascending:false}).limit(1001),
+   supabase.from("dispatches").select("id,campaign_id,status,created_at,delivered_at,observations,installations(id,contracts(id,clients(id,legal_name)))").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(1001),
    supabase.from("campaigns").select("id,label,status").eq("status","Abierta")
   ]);
   if(!openCampaignResult.error){
@@ -178,16 +179,16 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   }
  }
 
- if(view==="consolidado"||view==="compras"||view==="preparacion"){
+ if(view==="consolidado"||view==="compras"){
   const query=loadConfirmedSurveys(supabase);
   if(supplyScope?.kind==="site")query.eq("campaign_id",supplyScope.campaignId).eq("installation_id",supplyScope.installationId);
   const surveys=supplyScope?.kind==="invalid"?{data:[],error:null}:await query;
   if(supplyScope?.kind==="site"&&surveys.error)throw new Error("No se pudieron cargar las necesidades de esta instalación");
   consolidatedSurveys=surveys.data||[];
-  if(view==="preparacion"){const d=await loadDispatches(supabase);dispatches=d.data||[]}
+
  }
 
- if(view==="entregas"){
+ if(view==="entregas"||view==="preparacion"){
   const [dispatchResult,campaignResult,clientsResult,catalogResult,usersResult]=await Promise.all([
    loadDispatches(supabase),
    supabase.from("campaigns").select("id,label,status,created_at,contracts(name,clients(legal_name)),campaign_installations(campaign_id,installation_id,status,justification,installations(id,name,region,city,commune,contracts(id,name,clients(id,legal_name))))").order("created_at",{ascending:false}),
@@ -264,7 +265,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
   else budgetReport=buildBudgetReport({contracts:contracts.data||[],receipts:receipts.data||[],lines:lines.data||[],purchaseLines:purchaseLines.data||[],supplyLines:supplyLines.data||[],runs:runs.data||[]});
  }
 
- return <OperationalApp key={view} initialTab={view} supplyScope={supplyScope} profile={profile} summary={summary} businessCenters={businessCenters} homeInsights={homeInsights} budgetReport={budgetReport}
+ return <OperationalApp key={view} guideFilter={guideFilter} initialTab={view} supplyScope={supplyScope} profile={profile} summary={summary} businessCenters={businessCenters} homeInsights={homeInsights} budgetReport={budgetReport}
   campaigns={campaigns} activeCampaigns={activeCampaigns} consolidatedSurveys={consolidatedSurveys}
   orders={[]} dispatches={dispatches} audit={[]}
   materialCatalog={materialCatalog} materialCatalogSourceCount={materialCatalogSourceCount} materialCatalogError={materialCatalogError}

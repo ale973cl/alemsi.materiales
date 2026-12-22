@@ -20,3 +20,5 @@ export function calculatePayable(input:{paymentTerms:PaymentTerms;creditDays?:nu
  const remaining=base+days-now;
  return {dueDate:due,claimDeadline:claim,remainingDays:remaining,lateDays:Math.max(0,-remaining),state:remaining<0?"Vencida":remaining<=warning?"Por Vencer":"Al Día",outstandingCLP:outstanding};
 }
+
+export function invoicePaymentState(total:number,paid:number):"Pagada"|"Pendiente"|"Parcial"{return paid>=total?"Pagada":paid>0?"Parcial":"Pendiente";}

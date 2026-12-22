@@ -12,6 +12,8 @@ export const dispatchInProcessStatuses=["Borrador","Pendiente","En preparación"
 export const dispatchInTransitStatus="En tránsito";
 const statesDone=new Set(["Entregado conforme","Entregado"]);
 const statesIncident=new Set(["Entrega parcial","Entrega con observaciones","Entrega parcial regularizada","Rechazado/No entregado"]);
+export type GuideKpi="conforme"|"incidencia"|"todas";
+export const matchesGuideKpi=(status:string,filter:GuideKpi)=>status!=="Anulado"&&(filter==="todas"||(filter==="conforme"?statesDone.has(status):statesIncident.has(status)));
 const obj=(v:any):any=>Array.isArray(v)?v[0]:v;
 const campaignTitle=(label:string)=>{try{const v=JSON.parse(label);return String(v.name||v.deliveryPeriod||label||"Campaña sin nombre")}catch{return label||"Campaña sin nombre"}};
 const groupRows=(values:Map<string,DeliveryGroup>)=>[...values.values()].sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,"es"));

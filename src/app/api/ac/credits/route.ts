@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
-import {calculatePayable} from "@/lib/ac-invoice-credit";
+import {calculatePayable,invoicePaymentState} from "@/lib/ac-invoice-credit";
 import {santiagoDate} from "@/lib/central-calendar";
 const roles=["Admin Total","Gerencia","Finanzas","Admin"];
 const uid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,7 +16,7 @@ export async function GET(){
  const [rr,cr,pa]=await Promise.all([
   c.db.from("receipts").select("id,document_type,document_folio,document_date,document_total,invoice_date,invoice_number,inventory_posted,registration_payload,suppliers(legal_name,payment_terms)").order("created_at",{ascending:false}).limit(501),
   c.db.from("ac_factura_credito").select("factura_id,condicion_pago,dias_credito,fecha_emision,fecha_recepcion_sii,fecha_vencimiento,fecha_limite_reclamo").limit(501),
-  c.db.from("ac_factura_pagos").select("factura_id,monto_clp,acreditado,fecha_pago,referencia").limit(1001)
+  c.db.from("ac_factura_pagos").select("id,factura_id,monto_clp,acreditado,fecha_pago,referencia").eq("acreditado",true).order("fecha_pago",{ascending:false}).order("id",{ascending:false}).limit(1001)
  ]);
  const missing=Boolean(cr.error&&/does not exist|schema cache/i.test(cr.error.message)&&pa.error&&/does not exist|schema cache/i.test(pa.error.message));
  if(missing){
@@ -29,10 +29,10 @@ export async function GET(){
  }
  if(rr.error||cr.error||pa.error||rr.data?.length===501||cr.data?.length===501||pa.data?.length===1001)
   return NextResponse.json({error:"Consulta de facturas incompleta o no autorizada"},{status:503});
- const today=santiagoDate(),settings=new Map((cr.data||[]).map(x=>[x.factura_id,x])),payments=new Map<string,number>();
- for(const p of pa.data||[])if(p.acreditado)payments.set(p.factura_id,(payments.get(p.factura_id)||0)+Number(p.monto_clp||0));
+ const today=santiagoDate(),settings=new Map((cr.data||[]).map(x=>[x.factura_id,x])),payments=new Map<string,{amount:number;history:{id:string;amount:number;date:string;reference:string|null}[]}>();
+ for(const p of pa.data||[]){if(!p.acreditado)continue;const ledger=payments.get(p.factura_id)??{amount:0,history:[]};const amount=Number(p.monto_clp||0);ledger.amount+=amount;ledger.history.push({id:String(p.id),amount,date:String(p.fecha_pago),reference:p.referencia??null});payments.set(p.factura_id,ledger);}
  const rows=(rr.data||[]).filter(r=>String(r.document_type||"Factura").toLowerCase().includes("factura")).map(r=>{
-  const c:any=settings.get(r.id),paid=payments.get(r.id)||0;
+  const c:any=settings.get(r.id),ledger=payments.get(r.id),paid=ledger?.amount??0,total=Number(r.document_total||0);
   const payable=calculatePayable({paymentTerms:c?.condicion_pago||"Crédito",creditDays:c?.dias_credito??30,
    siiReceiptDate:c?.fecha_recepcion_sii||null,today,totalCLP:Number(r.document_total||0),accreditedCLP:paid});
   const supplier:any=Array.isArray(r.suppliers)?r.suppliers[0]:r.suppliers;
@@ -40,7 +40,7 @@ export async function GET(){
    issueDate:c?.fecha_emision||r.document_date||r.invoice_date||null,
    siiReceiptDate:c?.fecha_recepcion_sii||null,
    paymentTerms:c?.condicion_pago||"Crédito",creditDays:c?.dias_credito??30,
-   totalCLP:Number(r.document_total||0),paidCLP:paid,configured:Boolean(c),commercialDue:r.registration_payload?.document?.payment_due||null,commercialTerms:r.registration_payload?.document?.payment_condition||null,...payable};
+   totalCLP:total,paidCLP:paid,payments:ledger?.history??[],paymentState:invoicePaymentState(total,paid),configured:Boolean(c),commercialDue:r.registration_payload?.document?.payment_due||null,commercialTerms:r.registration_payload?.document?.payment_condition||null,...payable};
  });
  return NextResponse.json({available:true,rows});
 }

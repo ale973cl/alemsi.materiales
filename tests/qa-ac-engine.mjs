@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {PGlite} from "@electric-sql/pglite";
 import {monthRange,buildBudgetCurve,pasteExcelCurve,campaignBaseBudget,valueCampaign,allocateGuide,nextCycle} from "../src/lib/ac-economic-engine.ts";
-import {calculatePayable} from "../src/lib/ac-invoice-credit.ts";
+import {calculatePayable,invoicePaymentState} from "../src/lib/ac-invoice-credit.ts";
 const id=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
 
 test("curvas mensuales, remanentes y fila de Excel",()=>{
@@ -105,3 +105,5 @@ test("PostgreSQL aislado: migración, activación, guías, devoluciones y factur
   });
  }finally{await db.close()}
 });
+
+test("el abono no oculta la mora del saldo",()=>{const terms={paymentTerms:"Crédito",creditDays:30,siiReceiptDate:"2026-11-27",today:"2027-01-02",totalCLP:119000};assert.equal(invoicePaymentState(119000,0),"Pendiente");assert.equal(invoicePaymentState(119000,59000),"Parcial");assert.equal(invoicePaymentState(119000,119000),"Pagada");const partial=calculatePayable({...terms,accreditedCLP:59000});assert.equal(partial.outstandingCLP,60000);assert.equal(partial.state,"Vencida");assert.equal(partial.remainingDays,-6);assert.equal(calculatePayable({...terms,accreditedCLP:119000}).outstandingCLP,0);});

@@ -34,3 +34,43 @@
 /* Un único resumen proyectado, visible durante la edición sin duplicar indicadores. */
 .installationBudgetLive{position:sticky;top:0;z-index:22;background:#fff;padding:4px 0;box-shadow:0 5px 12px rgba(7,39,64,.06);border-radius:8px}
 @media(max-width:760px){.installationBudgetLive .matrixEconomics{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important}.installationBudgetLive .matrixEconomics>div{padding:6px!important;min-width:0}.installationBudgetLive .matrixEconomics small{font-size:10px!important;line-height:1.15}.installationBudgetLive .matrixEconomics b{font-size:12px!important;overflow-wrap:anywhere}.installationBudgetLive .matrixVariance{margin:4px 0;font-size:12px!important;padding:5px 7px!important}.installationBudgetLive .note{font-size:11px!important;margin:3px 0}}
+
+/* Mantener legible la ficha a zoom normal y aprovechar el ancho del editor. */
+.clientIdentitySummary{margin:0 0 8px;padding:10px 12px}
+.clientIdentityFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px 12px;margin-top:6px}
+.clientIdentityFields b{font-size:13px;line-height:1.35}
+.clientFocusedMaster:has(.installationBudgetLive) .focusHead{padding:10px 12px;gap:6px;margin-bottom:8px}
+.clientFocusedMaster:has(.installationBudgetLive) .focusIdentity{gap:8px}
+.clientFocusedMaster:has(.installationBudgetLive) .focusActions{gap:6px}
+.materialProfilePage:has(.installationBudgetLive){padding:12px!important}
+.materialProfilePage:has(.installationBudgetLive) .materialProfilePageHead{gap:6px;margin-bottom:6px}
+.materialProfilePage:has(.installationBudgetLive) .materialProfilePageHead h2{margin:2px 0}
+.materialProfilePage:has(.installationBudgetLive) .materialProfileToolbar{margin:6px 0!important;gap:8px!important}
+.installationBudgetLive .matrixEconomics{margin:0!important;gap:6px!important}
+.installationBudgetLive .matrixEconomics>div{padding:8px 10px!important;min-width:0}
+.installationBudgetLive .matrixEconomics small{font-size:11px;line-height:1.25}
+.installationBudgetLive .matrixEconomics b{font-size:15px;line-height:1.25}
+.materialProfilePage:has(.installationBudgetLive) .materialProfileDedicated{gap:6px!important}
+.materialProfilePage:has(.installationBudgetLive) .materialProfileDedicated>article{padding:8px 10px!important;row-gap:4px!important}
+.materialProfilePage:has(.installationBudgetLive) .materialProfileIdentity b{line-height:1.35}
+@media(min-width:1050px){.installationBudgetLive .matrixEconomics{grid-template-columns:repeat(5,minmax(0,1fr))!important}.clientFocusedMaster:has(.installationBudgetLive) .clientIdentityFields{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(min-width:1450px){.clientFocusedMaster:has(.installationBudgetLive) .clientIdentityFields{grid-template-columns:repeat(9,minmax(0,1fr))}}
+@media(max-width:760px){.clientIdentityFields{grid-template-columns:repeat(2,minmax(0,1fr))}.materialProfilePage:has(.installationBudgetLive){padding:8px!important}.installationBudgetLive .matrixEconomics>div{padding:6px!important}.installationBudgetLive .matrixEconomics b{font-size:12px}}
+
+/* Vista de tarea: no arrastrar la ficha administrativa al editor. */
+.clientFocusedMaster:has(.materialProfileEditor)>.focusHead,
+.clientFocusedMaster:has(.materialProfileEditor)>.clientIdentitySummary{display:none!important}
+.materialEditorBreadcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;line-height:1.4;color:#506b7b;margin:0 0 3px}
+.materialEditorBreadcrumb button{background:transparent!important;color:var(--navy)!important;border:0!important;box-shadow:none!important;padding:0!important;min-height:0!important;text-decoration:underline;text-underline-offset:2px;font-weight:650;font-size:inherit}
+.materialEditorBreadcrumb strong{color:var(--navy)}
+
+/* Identificación económica por propósito, nunca sólo por color. */
+.materialProfileEditor [data-budget-tone="authorized"]{background:#edf4ff!important;border-color:#b2c8e8!important;color:#174577!important}
+.materialProfileEditor [data-budget-tone="saved"]{background:#eaf7f7!important;border-color:#9acdcf!important;color:#087477!important}
+.materialProfileEditor [data-budget-tone="site"]{background:#fff4df!important;border-color:#e4c28d!important;color:#7d4c09!important}
+.materialProfileEditor [data-budget-tone="projected"]{background:#f0f0fa!important;border-color:#c9c9e7!important;color:#4c4a8d!important}
+.materialProfileEditor [data-budget-tone="remaining"]{background:#eaf6eb!important;border-color:#a1c9a5!important;color:#16652d!important}
+.materialProfileEditor [data-budget-tone="unknown"]{background:#f2f4f6!important;border-color:#cdd4db!important;color:#4e5966!important}
+.materialProfileEditor [data-budget-tone="exceeded"]{background:#fff1f0!important;border-color:#b42318!important;color:#a31d17!important}
+.materialProfileEditor [data-budget-tone] small,.materialProfileEditor [data-budget-tone] b{color:inherit!important}
+.materialProfileEditor [data-budget-tone] b{font-weight:750}

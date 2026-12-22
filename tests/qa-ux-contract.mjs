@@ -8,10 +8,12 @@ const css=source("src/app/purchase-order-document.css");
 const operational=source("src/app/operational-compact.css");
 const po=source("src/app/ordenes-compra/[id]/page.tsx");
 
-test("tanda permite diferentes clientes y campañas sin bloqueo heredado",()=>{
+test("tanda agrupa instalaciones de una sola campaña sin restringir clientes",()=>{
  assert.match(dispatch,/Confirmar preparación de toda la tanda/);
  assert.match(dispatch,/setChecked\(Object\.fromEntries\(suggestions\.map/);
- assert.doesNotMatch(dispatch,/disabled=\{busy\|\|!allChecked\|\|!sameCampaign/);
+ assert.match(dispatch,/s\.campaign_id!==preparationCampaign/);
+ assert.match(dispatch,/s\.campaign_id===preparationCampaign/);
+ assert.match(dispatch,/Volver a campañas/);
  assert.doesNotMatch(dispatch,/disabled=\{busy\|\|!allChecked\|\|!sameClient/);
  assert.match(dispatch,/Seleccionar todas con stock/);
 });

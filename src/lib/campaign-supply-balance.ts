@@ -1,5 +1,5 @@
 export type SupplyBalance={required:number;covered:number;available:number;incoming:number;purchaseRequired:number};
-export type CampaignSupplyBalance=SupplyBalance&{draftIncoming:number};
+export type CampaignSupplyBalance=SupplyBalance&{draftIncoming:number;resolved?:number};
 export function supplyDisplayState(balance:CampaignSupplyBalance|null){
  if(!balance)return null;
  if(balance.purchaseRequired>0)return "Por comprar";
