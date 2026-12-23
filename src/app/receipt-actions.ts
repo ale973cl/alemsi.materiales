@@ -38,7 +38,7 @@ export async function registerPurchaseOrderReceipt(formData:FormData){
  const payment=validateReceiptPayment(documentDate,formData.get("payment_condition"),formData.get("payment_days"),formData.get("payment_due"));
  const supplierRut=String(formData.get("supplier_rut")||"").trim();
  if(!supplierRut)throw new Error("Confirma el RUT del emisor que figura en la factura antes de guardar.");
- const billingRecipientRut=await verifyReceiptBuyer(supabase,documentType,formData.get("billing_recipient_rut"));
+ const billingRecipientRut=await verifyReceiptBuyer(supabase,documentType,formData.get("billing_recipient_rut"),purchaseOrderId);
  const document={billing_recipient_rut:billingRecipientRut,purchase_order_id:purchaseOrderId,supplier_rut:supplierRut,document_type:documentType,document_folio:documentFolio,document_date:documentDate,document_net:documentNet,vat_amount:documentVat,document_total:documentTotal,shipping_condition:shippingCondition,freight_net:shippingCondition==="Por pagar"?freightNet:0,observation,pending_resolution:pendingResolution,...(keepPurchaseOrderOpen||profile.role!=="Admin Total"?{keep_purchase_order_open:true}:{}),...payment};
  if(profile.role!=="Admin Total"){
   if(pendingResolution.length)throw new Error("Para registrar un parcial, conserva el saldo pendiente en la misma OC.");

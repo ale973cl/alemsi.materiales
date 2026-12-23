@@ -14,6 +14,7 @@ import ReceiptMethodChoice from "./ReceiptMethodChoice";
 import ReceiptPaymentFields from "./ReceiptPaymentFields";
 import {paymentDueDate,editReceiptNet,editReceiptVat,emptyReceiptAmountDraft,type ReceiptAmountDraft,type ReceiptMethod} from "@/lib/receipt-method";
 import {normalizeBusinessCenterRut} from "@/lib/business-centers";
+import {checkReceiptOrderBuyer,type ReceiptOrderBuyerContext} from "@/lib/receipt-order-buyer";
 import {canRegisterReceiptWithOrder} from "@/lib/receipt-transactions";
 import {receiptDocumentCheck} from "@/lib/receipt-document-check";
 import {receiptReadLocks,receiptLineLocks} from "@/lib/receipt-read-locks";
@@ -44,6 +45,7 @@ export default function ConnectedReceiptModule({role,resetRequest=0}:{role:strin
  const [lineLocks,setLineLocks]=useState<Record<string,ReturnType<typeof receiptLineLocks>>>({});
  const [method,setMethod]=useState<ReceiptMethod>(""),[readReady,setReadReady]=useState(false),[payment,setPayment]=useState("Sin confirmar"),[days,setDays]=useState(0),[due,setDue]=useState("");
  const [billingRecipientRut,setBillingRecipientRut]=useState("");
+ const [buyerContext,setBuyerContext]=useState<ReceiptOrderBuyerContext|null>(null),[buyerContextError,setBuyerContextError]=useState("");
  const [invoiceRut,setInvoiceRut]=useState(""),[extraLines,setExtraLines]=useState<ExtraLine[]>([]),[pendingDecision,setPendingDecision]=useState<Record<string,string>>({});
  const [keepPurchaseOrderOpen,setKeepPurchaseOrderOpen]=useState(true);
  const [receiptConfirmation,setReceiptConfirmation]=useState<{enabled:boolean;reason:string;mode?:"confirm"|"partial_draft"}>({enabled:false,reason:"Comprobando la conexión autorizada para Recepción…"});
@@ -59,6 +61,7 @@ export default function ConnectedReceiptModule({role,resetRequest=0}:{role:strin
  const [ordersLoaded,setOrdersLoaded]=useState(false);
  const load=async()=>{setLoading(true);setOrdersLoaded(false);try{const response=await fetch("/api/receipts/context",{cache:"no-store"});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(body.error||"No se pudo cargar Recepción");setOrders(body.orders||[]);setOrdersLoaded(true);setReceipts(body.receipts||[]);setSuppliers(body.suppliers||[]);setMaterials(body.materials||[]);setReceiptConfirmation(body.receipt_confirmation||{enabled:false,reason:"No se pudo comprobar que la base de pruebas sea segura para confirmar inventario."});setReceiptWithoutOrder(body.receipt_without_order||{enabled:false,reason:"No se pudo comprobar la recepción sin OC."})}catch(error:any){setMessage(error?.message||"No se pudo cargar Recepción")}finally{setLoading(false)}};
  useEffect(()=>{void load()},[]);
+ useEffect(()=>{setBuyerContext(null);setBuyerContextError("");if(!selectedId||!canReceive)return;const controller=new AbortController();fetch("/api/receipts/context?buyer_order_id="+encodeURIComponent(selectedId),{cache:"no-store",signal:controller.signal}).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.error||"No se pudo verificar la OC.");if(!controller.signal.aborted)setBuyerContext(data)}).catch(e=>{if(!controller.signal.aborted)setBuyerContextError(e.message||"No se pudo verificar el RUT receptor.");});return()=>controller.abort()},[selectedId,canReceive]);
  const receivable=useMemo(()=>orders.filter(order=>order.order_type!=="Cotización"&&!isClosedPurchaseOrder(order.status)&&!isCancelledPurchaseOrder(order.status)&&(order.purchase_order_lines||[]).some(line=>line.line_type!=="Servicio"&&Number(line.pending_qty)>0)),[orders]);
  const orderContext=(o:Order):DispatchContextRecord=>({text:[o.order_number,o.suppliers?.legal_name,o.suppliers?.rut,o.status].join(" "),tags:[...contextTag("order",o.id,o.order_number||"OC sin folio"),...contextTag("supplier",o.suppliers?.rut||o.suppliers?.legal_name,o.suppliers?.legal_name,o.suppliers?.rut),...contextTag("status",o.status,o.status)]});
  const matches=receivable.filter(o=>matchesDispatchContext(orderContext(o),orderTags,orderSearch)).slice(0,orderSearch||orderTags.length?30:6);
@@ -128,6 +131,7 @@ export default function ConnectedReceiptModule({role,resetRequest=0}:{role:strin
   if(documentBlock){setMessage(blockText);return;}
   if(!receiptConfirmation.enabled){setMessage(receiptConfirmation.reason);return;}
   if(documentType==="Factura"&&!normalizeBusinessCenterRut(billingRecipientRut)){setMessage("Confirma el RUT receptor de la factura.");return;}
+  if(documentType==="Factura"){const buyerProblem=buyerContextError||checkReceiptOrderBuyer(buyerContext,billingRecipientRut);if(buyerProblem){setMessage(buyerProblem);return;}}
   const lines:{purchase_order_line_id:string|null;material_id:string;received_qty:number;actual_unit_net:number;difference_note?:string}[]=materialLines.map(l=>({purchase_order_line_id:l.id,material_id:String(l.material_id),received_qty:Number(qty[l.id]||0),actual_unit_net:Number(prices[l.id]||0)})).filter(l=>l.received_qty>0);
   for(const e of extraLines){
    if(!e.target){setMessage("Identifica todos los productos de la factura.");return}
@@ -175,7 +179,13 @@ export default function ConnectedReceiptModule({role,resetRequest=0}:{role:strin
    {method&&(method==="manual"||readReady)&&<>
    <h3>{method==="manual"?"Ingreso manual contra OC":"Cotejo de factura leída contra OC"}</h3>
    {method==="gemini"&&<p>Los datos conciliados quedan en solo lectura. Revisa las diferencias antes de confirmar.</p>}
-   {method&&documentType==="Factura"&&<label>RUT receptor de la factura<input readOnly={method==="gemini"&&Boolean(readLocks?.recipient)} value={billingRecipientRut} onChange={e=>setBillingRecipientRut(e.target.value)} placeholder="RUT de quien compra"/></label>}
+   {method&&documentType==="Factura"&&<label>RUT receptor de la factura<input readOnly={method==="gemini"&&Boolean(readLocks?.recipient)&&(buyerContext?.status==="free"||(buyerContext?.status==="expected"&&normalizeBusinessCenterRut(billingRecipientRut)===buyerContext.expected_rut))} value={billingRecipientRut} onChange={e=>setBillingRecipientRut(e.target.value)} placeholder="RUT de quien compra"/>
+   {buyerContext?.status==="expected"&&<small>Empresa receptora de esta OC: {buyerContext.center_name} · {buyerContext.expected_rut}</small>}
+   {buyerContext?.status==="expected"&&billingRecipientRut&&checkReceiptOrderBuyer(buyerContext,billingRecipientRut)&&<span className="warning" role="alert">{checkReceiptOrderBuyer(buyerContext,billingRecipientRut)} Revisa la factura antes de confirmar.</span>}
+   {buyerContext&&(buyerContext.status==="missing"||buyerContext.status==="ambiguous")&&<span className="warning" role="alert">{buyerContext.message}</span>}
+   {buyerContextError&&<span className="warning" role="alert">{buyerContextError}</span>}
+   {!buyerContext&&!buyerContextError&&<small>Verificando empresa receptora de la OC…</small>}
+   </label>}
    {method==="gemini"&&<label>RUT leído del emisor<input readOnly={method==="gemini"&&Boolean(readLocks?.issuer)&&rut(invoiceRut)===rut(selected.suppliers?.rut)} value={invoiceRut} onChange={e=>setInvoiceRut(e.target.value)} placeholder="Confirmar RUT si no fue identificado"/></label>}
    {documentBlock&&<p className="warning" role="alert">{blockText}</p>}
    <div className="receiptDocument"><label>Tipo de documento<select disabled={method==="gemini"&&Boolean(readLocks?.type)} value={documentType} onChange={e=>{const next=e.target.value;setDocumentType(next);if(method==="manual")syncManualAmounts(editReceiptNet(emptyReceiptAmountDraft,amountDraft.net,next==="Factura"));}}><option>Factura</option><option>Boleta</option><option>Guía de despacho</option><option>Otro</option></select></label><label>Folio documento<input readOnly={method==="gemini"&&Boolean(readLocks?.folio)&&documentBlock!=="duplicate"} value={documentFolio} onChange={e=>setDocumentFolio(e.target.value)} placeholder="Folio obligatorio"/></label><label>Fecha documento<input type="date" readOnly={method==="gemini"&&Boolean(readLocks?.date)} value={documentDate} onChange={e=>setDocumentDate(e.target.value)}/></label><label>Neto documento<input type="number" min="0" readOnly={method==="gemini"&&Boolean(readLocks?.totals)} value={method==="manual"?amountDraft.net:documentNet} onChange={e=>method==="manual"?setManualNet(e.target.value):setDocumentNet(Number(e.target.value))}/></label><label>IVA<input type="number" min="0" readOnly={method==="gemini"&&Boolean(readLocks?.totals)} value={method==="manual"?amountDraft.vat:documentVat} onChange={e=>method==="manual"?setManualVat(e.target.value):setDocumentVat(Number(e.target.value))}/></label><label>Total documento<input type="number" min="0" readOnly={method==="gemini"&&Boolean(readLocks?.totals)} value={method==="manual"?amountDraft.total:documentTotal} onChange={e=>{if(method==="manual")setAmountDraft(current=>({...current,total:e.target.value}));setDocumentTotal(Number(e.target.value));}}/></label></div>

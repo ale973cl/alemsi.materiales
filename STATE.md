@@ -1,3 +1,9 @@
+## 2026-12-23 · RUT receptor contextual en factura con OC
+- Se verifica la empresa adjudicada de la OC desde su contrato/campaña y asignaciones de abastecimiento, no cualquier centro registrado. Se acepta consolidación de contratos con un mismo centro; se bloquea ausencia o centros múltiples con motivo. Las compras libres explícitas y recepción sin OC conservan validación vigente. Sólo se bloquea un RUT OCR si coincide con el centro de la OC.
+- Migración 20261223124000_receipt_order_buyer_context.sql versionada y NO aplicada; añade guardia de nuevas facturas y cambios de RUT/contexto, sin modificar históricos ni stock. Antes de publicar el frontend contextual se necesita habilitar esta única migración y probar perfiles reales; si falta, el candidato informa que no puede verificar la OC, sin aceptar un centro ajeno ni escribir stock.
+- Pendiente de revisión de permisos (fuera de este parche): interfaz sin OC ofrece Gerencia/Finanzas, pero `receipt_known_buyer_v1` actual limita el RUT de factura a Admin Total/Admin/Bodega. No se amplían permisos; probar con perfiles reales antes de decidir.
+
+
 ## 2026-12-23 · Confirmación de emisión directa
 - La pregunta visible de generación indica expresamente «sin firma digital», sin asignar ruta y con impresión para firma manuscrita y digitalización posterior, sólo en modo directo activo. No cambia ninguna acción/validación.
 
