@@ -20,6 +20,7 @@ import {matchesDispatchContext,campaignIdForDispatch,normalizeDispatchText,type 
 import DispatchContextSearch from "./DispatchContextSearch";
 import {ExtraordinaryDispatchWorkspace as CreateDispatchModal,ExtraordinaryDispatchInbox} from "./ExtraordinaryDispatchWorkspace";
 import {MAX_PRINT_GUIDES} from "@/lib/issued-guide-print-policy";
+import DispatchPaperEvidencePanel from "./DispatchPaperEvidencePanel";
 
 type DispatchLine={id:string;material_id:string;required_qty:number|string;delivered_qty:number|string;pending_qty:number|string;replacement_cancelled_qty?:number|string;materials?:{id:string;family?:string;name:string;supplier_code?:string;presentation?:string;unit?:string}};
 type Dispatch={id:string;delivery_route_dispatches?:{delivery_routes?:{status:string}|null}[];campaign_id?:string|null;guide_number?:string;internal_number?:string;status:string;observations?:string;parent_dispatch_id?:string|null;recipient_name?:string;recipient_email?:string;recipient_phone?:string;recipient_rut?:string;recipient_role?:string;recipient_signature?:string;created_at:string;delivered_at?:string;installations?:any;dispatch_lines:DispatchLine[];complementary_dispatches?:{id:string;status:string;internal_number?:string;guide_number?:string}[]};
@@ -60,7 +61,8 @@ export default function DispatchDeliveryModule({dispatches,campaigns,clients,mat
  const facet=(kind:DispatchTag["kind"],id:string|undefined|null,label:string|undefined|null,detail?:string):DispatchTag[]=>id&&label?[{kind,id,label,detail}]:[];
  const dispatchContext=(d:Dispatch):DispatchContextRecord=>{const i=location(d),c=contract(d),cl=client(d),cid=campaignIdForDispatch(d);return {text:[d.guide_number,d.internal_number,i.name,i.address,i.city,i.commune,cl.legal_name,c.name].join(" "),tags:[...facet("campaign",cid,cid?campaignLabel(cid):""),...facet("client",cl.id,cl.legal_name),...facet("contract",c.id,c.name,cl.legal_name),...facet("installation",i.id,i.name,[cl.legal_name,c.name].filter(Boolean).join(" · ")),...facet("region",i.region,i.region),...communesOf([i]),...facet("guide",d.id,guideName(d),[cl.legal_name,i.name].filter(Boolean).join(" · "))]}};
  const [suggestions,setSuggestions]=useState<Suggestion[]>([]),[loadingSuggestions,setLoadingSuggestions]=useState(true),[generating,setGenerating]=useState(""),[batchSelected,setBatchSelected]=useState<string[]>([]),[batchOpen,setBatchOpen]=useState(false),[batchBusy,setBatchBusy]=useState(false);
- type ArchiveGuide={id:string;number:string;delivered_at:string|null;installation:string;contract:string;client:string;campaign_id:string|null;client_id:string;contract_id:string;installation_id:string;region:string};
+ type ArchiveGuide={id:string;number:string;delivered_at:string|null;installation:string;contract:string;client:string;campaign_id:string|null;client_id:string;contract_id:string;installation_id:string;region:string;paper_eligible?:boolean};
+ const [paperGuide,setPaperGuide]=useState<ArchiveGuide|null>(null);
  const [archiveMonth,setArchiveMonth]=useState(""),[archiveSelected,setArchiveSelected]=useState<string[]>([]),[archiveGuides,setArchiveGuides]=useState<ArchiveGuide[]>([]),[archiveLoading,setArchiveLoading]=useState(false),[archiveError,setArchiveError]=useState("");
  const [selected,setSelected]=useState<string[]>([]),[routeOpen,setRouteOpen]=useState(false),[nextGuideIds,setNextGuideIds]=useState<string[]>([]);
  const [printSelected,setPrintSelected]=useState<string[]>([]),[printBusy,setPrintBusy]=useState(false);
@@ -192,12 +194,13 @@ export default function DispatchDeliveryModule({dispatches,campaigns,clients,mat
    <a className="btn" aria-disabled={!archiveSelected.length} onClick={e=>{if(!archiveSelected.length)e.preventDefault()}} href={archiveSelected.length?"/api/reports/deliveries-zip?"+archiveParams.toString():"#"} download>Descargar ZIP ({archiveSelected.length} guías)</a>
   </div>
   <p style={{fontSize:12,margin:"10px 0"}}>Máximo 250 guías por descarga ZIP. <span role="status">{archiveSelected.length} seleccionadas{archiveHiddenSelected>0?` · ${archiveHiddenSelected} fuera del filtro`:""}. </span>{archiveLoading?"Consultando guías entregadas…":`${archiveFiltered.length} guías históricas encontradas`} {archiveError&&`· ${archiveError}`}</p>
+  {paperGuide&&<DispatchPaperEvidencePanel key={paperGuide.id} dispatchId={paperGuide.id} guideNumber={paperGuide.number} onClose={()=>setPaperGuide(null)}/>}
   <div style={{maxHeight:430,overflow:"auto",border:"1px solid #e0e9ef",borderRadius:10}}>
-   {archiveFiltered.map(g=><label key={g.id} style={{display:"grid",gridTemplateColumns:"30px minmax(150px,1fr) minmax(150px,1fr) minmax(110px,1fr) auto",gap:10,alignItems:"center",padding:10,borderBottom:"1px solid #e2edf2",fontSize:12}}>
-    <input type="checkbox" checked={archiveSelected.includes(g.id)} onChange={()=>setArchiveSelected(old=>old.includes(g.id)?old.filter(x=>x!==g.id):old.length>=250?old:[...old,g.id])}/>
+   {archiveFiltered.map(g=><div key={g.id} style={{display:"grid",gridTemplateColumns:"30px minmax(150px,1fr) minmax(150px,1fr) minmax(110px,1fr) auto",gap:10,alignItems:"center",padding:10,borderBottom:"1px solid #e2edf2",fontSize:12}}>
+    <input type="checkbox" aria-label={"Seleccionar "+g.number} checked={archiveSelected.includes(g.id)} onChange={()=>setArchiveSelected(old=>old.includes(g.id)?old.filter(x=>x!==g.id):old.length>=250?old:[...old,g.id])}/>
     <span><b>{g.number}</b><br/>{g.installation}</span><span>{g.client}<br/><small>{g.contract}</small></span><span>{g.delivered_at?new Date(g.delivered_at).toLocaleDateString("es-CL"):"Sin fecha"}</span>
-    <a href={`/api/reports/deliveries-zip?dispatch_ids=${g.id}&format=pdf`} target="_blank" rel="noopener noreferrer" onClick={e=>e.stopPropagation()}>PDF</a>
-   </label>)}
+    <span style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><a href={`/api/reports/deliveries-zip?dispatch_ids=${g.id}&format=pdf`} target="_blank" rel="noopener noreferrer">PDF</a>{g.paper_eligible&&<button type="button" className="secondary" onClick={()=>setPaperGuide(g)}>Respaldo escaneado</button>}</span>
+   </div>)}
    {!archiveLoading&&!archiveFiltered.length&&<p style={{padding:12}}>No hay guías entregadas para los filtros aplicados.</p>}
   </div>
  </section>}

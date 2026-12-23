@@ -1,5 +1,6 @@
 import {UNSIGNED_DELIVERY_MARKER,isUnsignedDelivery} from "@/lib/campaign-dispatch-balance";
 import {dispatchGuideQuantity} from "@/lib/dispatch-guide-quantity";
+import {canManagePaperEvidence,eligiblePaperEvidence} from "@/lib/dispatch-paper-evidence";
 import JSZip from "jszip";
 import {createClient} from "@/lib/supabase/server";
 import {generarGuiaPdf} from "@/lib/dispatch-pdf";
@@ -21,7 +22,7 @@ export async function GET(request:Request){
  if(format==="list"){
   const matches:any[]=[];
   for(let page=0;page<25;page++){
-   let query=supabase.from("dispatches").select("id,campaign_id,internal_number,guide_number,delivered_at,observations,installation_id,installations(id,name,region,contracts(id,name,clients(id,legal_name)))")
+   let query=supabase.from("dispatches").select("id,campaign_id,internal_number,guide_number,delivered_at,status,observations,installation_id,installations(id,name,region,contracts(id,name,clients(id,legal_name)))")
     .not("delivered_at","is",null).or(`recipient_signature.not.is.null,observations.ilike.*${UNSIGNED_DELIVERY_MARKER}*`).order("delivered_at",{ascending:false}).range(page*1000,(page+1)*1000-1);
    if(range)query=query.gte("delivered_at",range.start).lt("delivered_at",range.next);
    if(installationId)query=query.eq("installation_id",installationId);
@@ -31,7 +32,7 @@ export async function GET(request:Request){
    for(const d of data||[]){
     const i=relation(d.installations),c=relation(i?.contracts),cl=relation(c?.clients);
     if(clientId&&cl?.id!==clientId)continue;
-    matches.push({id:d.id,number:formatInternalGuideNumber(d.internal_number||d.guide_number||d.id),delivered_at:d.delivered_at,installation:i?.name||"Instalación",contract:c?.name||"Contrato",client:cl?.legal_name||"Cliente",campaign_id:campaignIdForDispatch(d)||null,client_id:cl?.id||"",contract_id:c?.id||"",installation_id:i?.id||d.installation_id,region:i?.region||""});
+    matches.push({id:d.id,number:formatInternalGuideNumber(d.internal_number||d.guide_number||d.id),delivered_at:d.delivered_at,installation:i?.name||"Instalación",contract:c?.name||"Contrato",client:cl?.legal_name||"Cliente",campaign_id:campaignIdForDispatch(d)||null,client_id:cl?.id||"",contract_id:c?.id||"",installation_id:i?.id||d.installation_id,region:i?.region||"",paper_eligible:canManagePaperEvidence(profile.role)&&eligiblePaperEvidence(d)});
    }
    if((data||[]).length<1000)break;
   }
