@@ -1,3 +1,8 @@
+## 2026-12-23 · Identificación de licitación en guías nuevas
+- Se incorpora el código / ID de licitación del campo existente contracts.code en el PDF masivo de guías directas emitidas y en su guía individual mientras está pendiente de recepción. Si no se ha registrado el código, se informa; no se inventa uno ni se modifican documentos ya recibidos ni registros históricos.
+- Se confirmó en la base compartida (sólo lectura) que las RPC issue_direct_campaign_dispatch_v1 y register_direct_campaign_delivery_v1 están habilitadas. Preview anterior 5029bd0 READY, compilación y 3/3 pruebas focalizadas aprobadas. Este cambio añade una verificación de fuente y preservación histórica; pendiente validar la compilación y una sesión autenticada.
+- No se aplican migraciones, no se alteran movimientos de stock, no se cambia producción. Escaneo posterior sigue pendiente; impresión en papel y registro sin firma digital permanecen separados.
+
 ## 2026-12-23 · Guías directas para impresión masiva
 - Desde Preparación o Guías generadas, la selección descarga un solo PDF corporativo con guías emitidas y cantidades de salida. La firma manuscrita queda en blanco; imprimir o descargar no registra recepción ni mueve stock. Se rechaza una selección incompleta, ajena, no emitida, recibida o asignada a ruta activa.
 - En recepción directa se ofrece sin firma digital por defecto, conservando la constancia y el respaldo en papel para digitalización posterior. No se ha implementado carga de escaneo en este cambio. Las guías históricas conservan la evidencia existente.

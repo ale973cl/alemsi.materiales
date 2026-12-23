@@ -5,7 +5,7 @@ import path from "node:path";
 import {PDFDocument,StandardFonts,rgb,type PDFFont,type PDFPage} from "pdf-lib";
 
 export type DispatchPdfLine={code?:string|null;product:string;family?:string|null;presentation?:string|null;unit?:string|null;quantity:number};
-export type DispatchPdfInput={guideNumber:string;internalNumber?:string|null;client:string;clientRut?:string|null;contract:string;installation:string;address?:string|null;observations?:string|null;responsible?:string|null;recipientName?:string|null;recipientRut?:string|null;recipientRole?:string|null;recipientEmail?:string|null;createdAt?:string|null;deliveredAt?:string|null;signature?:string|null;unsignedDelivery?:boolean;lines:DispatchPdfLine[]};
+export type DispatchPdfInput={guideNumber:string;internalNumber?:string|null;client:string;clientRut?:string|null;contract:string;tenderCode?:string|null;installation:string;address?:string|null;observations?:string|null;responsible?:string|null;recipientName?:string|null;recipientRut?:string|null;recipientRole?:string|null;recipientEmail?:string|null;createdAt?:string|null;deliveredAt?:string|null;signature?:string|null;unsignedDelivery?:boolean;lines:DispatchPdfLine[]};
 
 const LETTER:[number,number]=[612,792];
 const NAVY=rgb(11/255,45/255,91/255),TEAL=rgb(13/255,155/255,145/255),LINE=rgb(174/255,184/255,189/255),TEXT=rgb(20/255,35/255,45/255),MUTED=rgb(91/255,102/255,112/255),PALE=rgb(247/255,250/255,248/255),WHITE=rgb(1,1,1);
@@ -28,6 +28,7 @@ export async function generarGuiasPdf(inputs:DispatchPdfInput[]){
  const tableHeader=()=>{const xs=[margin,margin+34,margin+113,margin+405,margin+489,margin+543,margin+width];page.drawRectangle({x:margin,y:y-20,width,height:20,color:PALE,borderColor:LINE,borderWidth:.6});["N.º","Código","Descripción del material","Presentación","Unidad","Cant."].forEach((t,i)=>page.drawText(t,{x:xs[i]+4,y:y-13,size:6.5,font:bold,color:TEXT}));for(const x of xs.slice(1,-1))page.drawLine({start:{x,y},end:{x,y:y-20},thickness:.45,color:LINE});y-=20};
  header();
  boxField("Cliente",safe(input.client),margin,y,226);boxField("RUT cliente",safe(input.clientRut),margin+226,y,112);boxField("Contrato",safe(input.contract),margin+338,y,width-338);y-=24;
+ if(input.tenderCode!==undefined){boxField("Código / ID de licitación",safe(input.tenderCode,"Sin código registrado"),margin,y,width,32);y-=32;}
  boxField("Instalación",safe(input.installation),margin,y,width);y-=24;
  boxField("Responsable entrega",safe(input.responsible,"Se registrará al confirmar entrega"),margin,y,width,28);y-=28;
  boxField("Dirección de entrega",safe(input.address),margin,y,width);y-=31;

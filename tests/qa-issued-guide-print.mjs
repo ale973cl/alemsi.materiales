@@ -32,3 +32,13 @@ test("endpoint y PDF mantienen cantidades emitidas, autorización y páginas pro
  assert.match(pdf,/RECIBÍ CONFORME/);
  assert.match(pdf,/________________________/);
 });
+
+test("la licitación de la guía viene del código del contrato, sin reescribir históricos",()=>{
+ const route=readFileSync(new URL("../src/app/api/reports/issued-guides-print/route.ts",import.meta.url),"utf8"),pdf=readFileSync(new URL("../src/lib/dispatch-pdf.ts",import.meta.url),"utf8"),single=readFileSync(new URL("../src/app/despachos/[id]/guia/page.tsx",import.meta.url),"utf8");
+ assert.match(route,/contracts\(name,code,clients/);
+ assert.match(route,/tenderCode:c\?\.code\?\?null/);
+ assert.match(pdf,/if\(input\.tenderCode!==undefined\)/);
+ assert.match(pdf,/Código \/ ID de licitación/);
+ assert.match(single,/isDirectCampaignGuide\(d\)&&!d\.delivered_at&&<p className="guideResponsible"><small>Código \/ ID de licitación/);
+ assert.match(single,/contract\?\.code\|\|"Sin código registrado"/);
+});
