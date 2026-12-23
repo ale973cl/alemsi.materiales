@@ -42,3 +42,14 @@ test("Gerencia no puede registrar guías fuera de su ruta activa",()=>{
  assert.match(sql,/v_d\.status<>'En tránsito'/);
  assert.match(sql,/v_qty>v_required/);
 });
+
+test("resumen de campaña tiene fila propia, nombre ancho y apertura intacta",()=>{
+ const prep=read("src/app/batch-preparation.css");
+ assert.match(ui,/preparationGroups\.map\(g=><article key=\{g\.id\} className="campaignPreparationRow"/);
+ assert.doesNotMatch(ui,/preparationGroups\.map\(g=><article key=\{g\.id\} className="dispatchSuggestionRow"/);
+ assert.match(prep,/\.campaignPreparationRow\{display:grid;grid-template-columns:minmax\(150px,2fr\)/);
+ assert.match(prep,/\.campaignPreparationName\{grid-column:1\/-1\}/);
+ assert.match(ui,/onClick=\{\(\)=>openPreparationCampaign\(g\.id\)\}/);
+ assert.match(ui,/campaignSuggestions=suggestions\.filter\(s=>s\.campaign_id===preparationCampaign\)/);
+ assert.match(ui,/suggestionRows\.map\(s=>/);
+});

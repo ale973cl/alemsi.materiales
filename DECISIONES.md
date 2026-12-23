@@ -1,3 +1,6 @@
+## 2026-12-23 · Lectura de campañas en Preparación
+- El nombre de la campaña ya no ocupa la columna de 24 px reservada al selector de las filas de instalaciones. Se separa la fila de resumen con nombre/ancho propio, cantidades y acción; en pantallas angostas el nombre y botón ocupan todo el ancho. Se conserva la apertura y filtro por ID de campaña; ningún dato, permiso o movimiento cambia. Se añade prueba de regresión visual del marcado y disposición.
+
 ## 2026-12-23 · Digitalización posterior de guías en papel
 - Nuevo respaldo escaneado por folio en Entregas → Entregadas, para entregas registradas explícitamente sin firma digital. Roles de operación reales: Admin Total, Gerencia, Admin (Operaciones) y Bodega. PDF de hasta 4 MB, uno por folio; el documento original se preserva sin sobreescritura. Al adjuntar se registra autor, fecha, tamaño y auditoría; se descarga con acceso privado temporal. No se altera la guía, la recepción, el stock, la ruta ni la firma.
 - Migración versionada 20261223123000_dispatch_paper_evidence.sql pendiente de autorización y aplicación. El Preview informa la falta de habilitación si no está instalada, sin fallar ni crear registro. Requiere prueba aislada y verificación autenticada posterior a aplicación autorizada. No tocar producción ni BD compartida durante la implementación.
