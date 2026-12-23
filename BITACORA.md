@@ -1,3 +1,8 @@
+## 2026-12-23 · Guías directas para impresión masiva
+- Desde Preparación o Guías generadas, la selección descarga un solo PDF corporativo con guías emitidas y cantidades de salida. La firma manuscrita queda en blanco; imprimir o descargar no registra recepción ni mueve stock. Se rechaza una selección incompleta, ajena, no emitida, recibida o asignada a ruta activa.
+- En recepción directa se ofrece sin firma digital por defecto, conservando la constancia y el respaldo en papel para digitalización posterior. No se ha implementado carga de escaneo en este cambio. Las guías históricas conservan la evidencia existente.
+- No se ejecutan migraciones ni se modifica producción. Las RPC de salida y recepción directa versionadas previamente requieren verificar su habilitación en la base compartida. Se agregan pruebas focalizadas de elegibilidad, selección y ausencia de escritura; compilación Preview por verificar.
+
 ## 2026-12-22 · Revisión del circuito con Alejandro (candidato integrado)
 - Preparación entra a una sola campaña con su consolidado; se imprime antes de confirmar la preparación física, luego se pregunta si se generan todas las guías. Una instalación incompleta queda pendiente entera. Salida y recepción son eventos distintos; firma digital opcional al recibir, con constancia explícita si no se firma.
 - Despacho extraordinario dedicado: maestro completo activo, solicitante, motivo y observaciones, autorización de Gerencia previa a emisión; reutiliza el mismo motor de reserva, correlativo, Kardex y recepción. No altera máximo mensual del cliente. Gerencia puede solicitar/autorizar otras solicitudes y emitir con prueba física; el código no permite autoautorizarse.

@@ -1,3 +1,8 @@
+## 2026-12-23 · Guías directas para impresión masiva
+- Desde Preparación o Guías generadas, la selección descarga un solo PDF corporativo con guías emitidas y cantidades de salida. La firma manuscrita queda en blanco; imprimir o descargar no registra recepción ni mueve stock. Se rechaza una selección incompleta, ajena, no emitida, recibida o asignada a ruta activa.
+- En recepción directa se ofrece sin firma digital por defecto, conservando la constancia y el respaldo en papel para digitalización posterior. No se ha implementado carga de escaneo en este cambio. Las guías históricas conservan la evidencia existente.
+- No se ejecutan migraciones ni se modifica producción. Las RPC de salida y recepción directa versionadas previamente requieren verificar su habilitación en la base compartida. Se agregan pruebas focalizadas de elegibilidad, selección y ausencia de escritura; compilación Preview por verificar.
+
 ## 2026-12-22 · Revisión del circuito con Alejandro (candidato integrado)
 - Facturas: se confirmó que las tablas de vencimientos/pagos aún no existen en la base compartida; se prepara solo la migración de facturas y pagos, sin habilitar el antiguo motor económico global. Vencimiento comercial registrado cuando falta recepción SII, días restantes, pago parcial/total, comprobante, sin doble abono y sin movimiento de inventario. Prueba aislada de Finanzas y rechazo de Operaciones aprobada.
 - Exclusivamente acuerdos de reunión y correcciones posteriores. Se retira el simulador Gemini/JSON de la matriz operativa incluso para Admin Total; su lógica de prueba aislada no tiene acceso en el flujo del cliente.
