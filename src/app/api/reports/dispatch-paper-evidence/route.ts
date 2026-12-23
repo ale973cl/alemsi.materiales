@@ -1,6 +1,5 @@
 import {createClient} from "@/lib/supabase/server";
-import {PDFDocument} from "pdf-lib";
-import {detectReceiptMime} from "@/lib/receipt-file";
+import {validatePaperPdf} from "@/lib/dispatch-paper-pdf";
 import {canManagePaperEvidence,eligiblePaperEvidence,paperEvidencePath,PAPER_EVIDENCE_BUCKET,PAPER_EVIDENCE_MAX_BYTES} from "@/lib/dispatch-paper-evidence";
 export const runtime="nodejs";
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
@@ -35,8 +34,7 @@ export async function POST(request:Request){
  const file=form.get("file");
  if(!(file instanceof File)||!file.size||file.size>PAPER_EVIDENCE_MAX_BYTES)return json({error:"Adjunta un PDF de hasta 4 MB."},400);
  const bytes=new Uint8Array(await file.arrayBuffer());
- if(detectReceiptMime(bytes)!=="application/pdf")return json({error:"El archivo no corresponde a un PDF."},400);
- try{const document=await PDFDocument.load(bytes);if(!document.getPageCount())throw Error("empty")}catch{return json({error:"El PDF está dañado, vacío o protegido. Digitaliza nuevamente."},400)}
+ try{await validatePaperPdf(bytes)}catch(error){return json({error:error instanceof Error?error.message:"PDF inválido."},400)}
  const {error:uploadError}=await ctx.supabase!.storage.from(PAPER_EVIDENCE_BUCKET).upload(ctx.path!,Buffer.from(bytes),{contentType:"application/pdf",upsert:false,cacheControl:"0"});
  // Register from the immutable storage object; a retry can recover a previously uploaded file.
  const {data:registered,error:registrationError}=await ctx.supabase!.rpc("register_dispatch_paper_evidence_v1",{p_dispatch_id:id});
