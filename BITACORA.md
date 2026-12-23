@@ -1,3 +1,6 @@
+## 2026-12-23 · Confirmación de emisión directa
+- La pregunta visible de generación indica expresamente «sin firma digital», sin asignar ruta y con impresión para firma manuscrita y digitalización posterior, sólo en modo directo activo. No cambia ninguna acción/validación.
+
 ## 2026-12-23 · Lectura de campañas en Preparación
 - El nombre de la campaña ya no ocupa la columna de 24 px reservada al selector de las filas de instalaciones. Se separa la fila de resumen con nombre/ancho propio, cantidades y acción; en pantallas angostas el nombre y botón ocupan todo el ancho. Se conserva la apertura y filtro por ID de campaña; ningún dato, permiso o movimiento cambia. Se añade prueba de regresión visual del marcado y disposición.
 
