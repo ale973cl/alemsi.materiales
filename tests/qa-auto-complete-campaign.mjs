@@ -68,6 +68,8 @@ for(const site of [103,104]){
  await q("insert into campaign_installations(campaign_id,installation_id,status) values($1,$2,'Completada')",[id(102),id(site)]);
  await q("insert into surveys values($1,$2,$3,'Confirmada',now())",[id(site+10),id(102),id(site)]);
  await q("insert into survey_lines values($1,$2,3)",[id(site+10),id(9)]);
+}
+for(const site of [103,104]){
  await q("insert into dispatches(id,campaign_id,installation_id,status,observations,dispatched_at) values($1,$2,$3,'En tránsito',$4,now())",[id(site+20),id(102),id(site),'CAMPAÑA:'+id(102)+' · PREPARACIÓN FÍSICA CONFIRMADA · GUÍA DIRECTA DE CAMPAÑA · '+(site===103?'MODO RECEPCIÓN MANUAL':'MODO RECEPCIÓN DIGITAL')]);
  await q("insert into dispatch_lines values($1,$2,$3,3,0,3,0)",[id(site+30),id(site+20),id(9)]);
  await q("insert into inventory_movements values($1,'dispatch',-3)",[id(site+30)]);
