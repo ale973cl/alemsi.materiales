@@ -1,3 +1,6 @@
+## 2026-12-24 · Corrección de render y habilitación de base
+- El cargador de pruebas usa la extensión real de cada archivo TypeScript para distinguir genéricos de JSX. Filtro de compras conserva lógica sin flecha genérica ambigua. Migraciones de respaldo de guía y lectura de responsables habilitadas y verificadas; no se modificó stock ni documentos históricos.
+
 ## 2026-12-24 · Habilitación de receptor y separación de consulta financiera
 - Migración 20261223124000 aplicada por instrucción expresa. Funciones y trigger presentes; ambas OC de prueba verifican su receptor, sin recepciones ni movimientos de stock. Se retira lector experimental de la consulta de facturas; la recepción operativa conserva su lector multipágina. El render de regresión conserva las comprobaciones y ahora informa el archivo si falla.
 

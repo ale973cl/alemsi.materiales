@@ -1,6 +1,6 @@
 export type FinancePurchaseAssociation={clientId:string|null;client:string|null;contract:string|null;campaign:string|null};
 export type PurchaseContext={clients:{id:string;legal_name:string;contracts?:{id:string;name:string}[]}[];supplyRuns:{id:string;contract_id:string|null;campaign_id:string|null;campaigns?:{id:string;label:string;contract_id?:string|null}|{id:string;label:string;contract_id?:string|null}[]|null}[]};
-const first=<T>(v:T|T[]|null|undefined):T|undefined=>Array.isArray(v)?v[0]:v??undefined;
+function first<T>(v:T|T[]|null|undefined):T|undefined{return Array.isArray(v)?v[0]:v??undefined;}
 const name=(label:string)=>{try{return JSON.parse(label)?.name||label}catch{return label}};
 export function invoiceAssociation(purchase:{purchase_orders?:{supply_run_id?:string|null}|{supply_run_id?:string|null}[]|null},context:PurchaseContext):FinancePurchaseAssociation{
  const runId=first(purchase.purchase_orders)?.supply_run_id;

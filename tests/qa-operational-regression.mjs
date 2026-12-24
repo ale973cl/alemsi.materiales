@@ -39,7 +39,7 @@ const img=({priority,...props})=>React.createElement("img",props);
 function load(path){
  if(cache.has(path))return cache.get(path).exports;
  const mod={exports:{}};cache.set(path,mod);
- const code=ts.transpileModule(readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;
+ const code=ts.transpileModule(readFileSync(path,"utf8"),{fileName:path,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;
  const local=(name)=>{
   if(name==="next/navigation")return {useRouter:()=>router,useSearchParams:()=>new URLSearchParams(),usePathname:()=>"/"};
   if(name==="next/link")return {__esModule:true,default:link};
