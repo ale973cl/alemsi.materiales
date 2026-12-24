@@ -10,3 +10,11 @@ test("cuatro indicadores, acumulado configurado y comparación solo al cambiar",
 const finance=source("src/components/AcSupplierCredits.tsx"),css=source("src/app/ac-economic.css");
 test("vencimientos conserva todos los datos y ofrece filtro y paginación",()=>{assert.match(finance,/visibleRows\.map/);assert.match(finance,/pageSize=8/);assert.match(finance,/Filtrar vencimientos/);assert.match(finance,/Saldo \{money\(r\.outstandingCLP\)\}/);assert.match(finance,/Abonado \{money\(r\.paidCLP\)\}/);assert.match(finance,/Acreditar pago/);});
 test("filas de vencimiento tienen altura intrínseca, no se enciman y móvil queda en una columna",()=>{assert.match(css,/\.simpleApp \.acSupplierCredits \.acCreditList>button\{[^}]*height:auto!important[^}]*max-height:none!important[^}]*flex-shrink:0[^}]*overflow:visible!important/);assert.match(css,/\.simpleApp \.acSupplierCredits \.acCreditList\{display:flex;flex-direction:column;gap:7px;max-height:none/);assert.match(css,/@media\(max-width:600px\)\{\s*\.simpleApp \.acSupplierCredits \.acCreditList>button\{grid-template-columns:minmax\(0,1fr\)!important/);});
+
+test("ficha exterior lee la misma matriz, muestra saldo y valor por instalación sin editar",()=>{
+ assert.match(budget,/loadContractMaterialMatrix\(contractId\)\.then/);
+ assert.match(budget,/matrixMonthlyNet\(data\.materials,data\.quantitiesByMaterial,data\.periodsByMaterial,\(\)=>true\)/);
+ assert.match(budget,/Saldo mensual disponible para configurar/);
+ assert.match(budget,/Costo mensual configurado/);
+ assert.match(budget,/monthlyCup-configuredNet/);
+});

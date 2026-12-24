@@ -1,3 +1,6 @@
+## 2026-12-24 · Resumen sin duplicar motores
+- Mostrar la valorización configurada en la ficha exterior de contrato y costo por instalación. Las tarjetas de Finanzas filtran la misma lista de facturas; sus montos usan saldo por pagar tras abonos y no se suman entre subconjuntos. Conservar colores con significado.
+
 ## 2026-12-24 · Presentación consistente de máximos mensuales
 - En toda vista de configuración de materiales, usar «Acumulado mensual configurado» para la valorización de máximos de las instalaciones del contrato, no gasto ni entrega. Costo de sede incluido, cupo y saldo explícitos. Mostrar comparación con guardado solo al editar, sin duplicar iguales. Mantener esta nomenclatura en candidatos siguientes. No cambia motor ni autorizaciones.
 
