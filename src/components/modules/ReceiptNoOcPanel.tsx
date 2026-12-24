@@ -6,7 +6,7 @@ import ReceiptPaymentFields from "./ReceiptPaymentFields";
 import {normalizeBusinessCenterRut} from "@/lib/business-centers";
 import {paymentDueDate,editReceiptNet,editReceiptVat,emptyReceiptAmountDraft,type ReceiptAmountDraft,type ReceiptMethod} from "@/lib/receipt-method";
 import {receiptReadLocks,receiptLineLocks} from "@/lib/receipt-read-locks";
-import {invoiceUnitNet,matchInvoiceLine} from "@/lib/invoice-reconciliation";
+import {invoiceUnitNet,matchInvoiceLine,invoiceReadUnitNet,invoiceMoneyInput,parseInvoiceMoneyInput,resolveInvoiceHeaderAmounts} from "@/lib/invoice-reconciliation";
 import {createSupplierForReceipt,registerReceiptWithoutOrder} from "@/app/receipt-no-oc-actions";
 
 type Supplier={id:string;legal_name:string;rut?:string|null};
@@ -30,13 +30,13 @@ export default function ReceiptNoOcPanel({suppliers,materials,onDone,role,receip
  const [lines,setLines]=useState<Line[]>([{material_id:"",received_qty:1,actual_unit_net:0}]),[file,setFile]=useState<File|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
  const supplier=localSuppliers.find(s=>s.id===supplierId);
  const linesNet=useMemo(()=>lines.reduce((sum,l)=>sum+Math.max(0,l.received_qty)*Math.max(0,l.actual_unit_net),0),[lines]);
- const onExtract=(v:ExtractedInvoice)=>{setReadReady(true);setReadLocks(receiptReadLocks(v));
+ const onExtract=(v:ExtractedInvoice)=>{setReadReady(true);setReadLocks({...receiptReadLocks(v),totals:receiptReadLocks(v).totals&&!resolveInvoiceHeaderAmounts(v).needsReview});
   setBillingRecipientRut(v.recipient_rut||"");
   setInvoiceRut(v.supplier_rut||"");const match=v.supplier_rut?localSuppliers.find(s=>normalizeRut(s.rut||"")===normalizeRut(v.supplier_rut||"")):null;setSupplierId(match?.id||"");
   if(v.document_type&&["Factura","Boleta","Guía de despacho","Otro"].includes(v.document_type))setType(v.document_type);
   setFolio(v.folio||"");
   setDate(receiptReadLocks(v).date?v.date!:"");
-  setNet(Number(v.net??0));setVat(Number(v.vat??0));setTotal(Number(v.total??0));
+  const amounts=resolveInvoiceHeaderAmounts(v);setNet(amounts.net);setVat(amounts.vat);setTotal(amounts.total);
   if(v.payment_condition){const p=v.payment_condition.toLocaleLowerCase("es-CL");if(p.includes("contado"))setPayment("Contado");else if(p.includes("crédito")||p.includes("credito"))setPayment("Crédito");}
   if(Number.isInteger(v.payment_days)&&Number(v.payment_days)>=0)setDays(Number(v.payment_days));
   setLines([{material_id:"",received_qty:0,actual_unit_net:0}]);setLineLocks([]);
@@ -46,12 +46,12 @@ export default function ReceiptNoOcPanel({suppliers,materials,onDone,role,receip
       const found=matchInvoiceLine(line,materials);
       const item=found.item&&!used.has(found.item.id)?found.item:null;
       if(item)used.add(item.id);
-      return{material_id:item?.id||"",received_qty:Number(line.quantity||0),actual_unit_net:invoiceUnitNet(line)};
+      return{material_id:item?.id||"",received_qty:Number(line.quantity||0),actual_unit_net:invoiceReadUnitNet(line)};
     });
     setLines(generated);setLineLocks(v.lines.map((l,i)=>generated[i].material_id?receiptLineLocks(l):{quantity:false,price:false}));
     const matched=generated.filter(line=>line.material_id).length;
     const unmatched=generated.length-matched;
-    setStatus(`Factura leída: ${matched} línea(s) vinculada(s) al Maestro. ${unmatched?unmatched+" requieren selección manual. ":""}Neto unitario calculado desde neto de línea ÷ cantidad cuando correspondía.`);
+    setStatus(`Factura leída: ${matched} línea(s) vinculada(s) al Maestro. ${unmatched?unmatched+" requieren selección manual. ":""}Neto unitario calculado desde neto de línea ÷ cantidad cuando correspondía.${amounts.needsReview?" Revisa importes faltantes o inconsistentes.":""}`);
   }else setStatus("Factura leída. Revisa los datos antes de registrar.");
  };
  const patch=(index:number,value:Partial<Line>)=>setLines(old=>old.map((l,i)=>i===index?{...l,...value}:l));
@@ -64,6 +64,7 @@ export default function ReceiptNoOcPanel({suppliers,materials,onDone,role,receip
   if(!supplierId){setStatus("Selecciona un proveedor. Si falta, regístralo primero en el Maestro de Proveedores.");return}
   if(!invoiceRut.trim()||normalizeRut(invoiceRut)!==normalizeRut(supplier?.rut||"")){setStatus("El RUT de la factura debe corresponder al proveedor seleccionado.");return}
   if(lines.some(l=>!l.material_id)||!lines.length){setStatus("Vincula todos los productos recibidos con el Maestro ALEMSI.");return}
+  if(![net,vat,total].every(v=>Number.isFinite(v)&&v>=0)||Math.abs(net+vat-total)>1||lines.some(l=>!Number.isFinite(l.actual_unit_net)||l.actual_unit_net<0)){setStatus("Completa los valores facturados y comprueba Neto + IVA = Total.");return}
   if(Math.abs(linesNet-net)>1){setStatus(`Neto de productos (${currency(linesNet)}) distinto del neto documento (${currency(net)}). Revisa cantidades y valores.`);return}
   const fd=new FormData();
   const data:Record<string,string>={supplier_id:supplierId,supplier_rut:invoiceRut,billing_recipient_rut:billingRecipientRut,document_type:type,document_folio:folio,document_date:date,document_net:String(net),document_vat:String(vat),document_total:String(total),shipping_condition:shipping,freight_net:String(freight),no_oc_reason:reason,payment_condition:payment,payment_days:String(days),payment_due:due||paymentDueDate(date,payment,days)||"",observation:notes,lines:JSON.stringify(lines)};
@@ -103,9 +104,9 @@ export default function ReceiptNoOcPanel({suppliers,materials,onDone,role,receip
    <label>Tipo documento<select disabled={method==="gemini"&&Boolean(readLocks?.type)} value={type} onChange={e=>{const next=e.target.value;setType(next);if(method==="manual")syncManualAmounts(editReceiptNet(emptyReceiptAmountDraft,amountDraft.net,next==="Factura"));}}>{["Factura","Boleta","Guía de despacho","Otro"].map(x=><option key={x}>{x}</option>)}</select></label>
    <label>Folio<input readOnly={method==="gemini"&&Boolean(readLocks?.folio)} value={folio} onChange={e=>setFolio(e.target.value)}/></label>
    <label>Fecha documento<input type="date" readOnly={method==="gemini"&&Boolean(readLocks?.date)} value={date} onChange={e=>setDate(e.target.value)}/></label>
-   <label>Neto<input type="number" min="0" readOnly={method==="gemini"&&Boolean(readLocks?.totals)} value={method==="manual"?amountDraft.net:net} onChange={e=>method==="manual"?syncManualAmounts(editReceiptNet(amountDraft,e.target.value,type==="Factura")):setNet(Number(e.target.value))}/></label>
-   <label>IVA<input type="number" min="0" readOnly={method==="gemini"&&Boolean(readLocks?.totals)} value={method==="manual"?amountDraft.vat:vat} onChange={e=>method==="manual"?syncManualAmounts(editReceiptVat(amountDraft,e.target.value)):setVat(Number(e.target.value))}/></label>
-   <label>Total<input type="number" min="0" readOnly={method==="gemini"&&Boolean(readLocks?.totals)} value={method==="manual"?amountDraft.total:total} onChange={e=>method==="manual"?syncManualAmounts({...amountDraft,total:e.target.value}):setTotal(Number(e.target.value))}/></label>
+   <label>Neto<input type="number" min="0" readOnly={method==="gemini"&&Boolean(readLocks?.totals)} value={method==="manual"?amountDraft.net:invoiceMoneyInput(net)} onChange={e=>method==="manual"?syncManualAmounts(editReceiptNet(amountDraft,e.target.value,type==="Factura")):setNet(parseInvoiceMoneyInput(e.target.value))}/></label>
+   <label>IVA<input type="number" min="0" readOnly={method==="gemini"&&Boolean(readLocks?.totals)} value={method==="manual"?amountDraft.vat:invoiceMoneyInput(vat)} onChange={e=>method==="manual"?syncManualAmounts(editReceiptVat(amountDraft,e.target.value)):setVat(parseInvoiceMoneyInput(e.target.value))}/></label>
+   <label>Total<input type="number" min="0" readOnly={method==="gemini"&&Boolean(readLocks?.totals)} value={method==="manual"?amountDraft.total:invoiceMoneyInput(total)} onChange={e=>method==="manual"?syncManualAmounts({...amountDraft,total:e.target.value}):setTotal(parseInvoiceMoneyInput(e.target.value))}/></label>
    <label>Condición flete<select value={shipping} onChange={e=>setShipping(e.target.value)}>{["Incluido","Por pagar","Retiro"].map(x=><option key={x}>{x}</option>)}</select></label>
    {shipping==="Por pagar"&&<label>Flete neto<input type="number" min="0" value={freight} onChange={e=>setFreight(Number(e.target.value))}/></label>}
   </div>
@@ -115,7 +116,7 @@ export default function ReceiptNoOcPanel({suppliers,materials,onDone,role,receip
   {lines.map((line,index)=><div key={index} className="receiptNoOcLine">
    <label>Material<select disabled={method==="gemini"&&Boolean(lineLocks[index]?.quantity||lineLocks[index]?.price)} value={line.material_id} onChange={e=>patch(index,{material_id:e.target.value})}><option value="">Seleccionar material</option>{materials.map(m=><option key={m.id} value={m.id}>{m.name} · {m.presentation||m.unit||""}</option>)}</select></label>
    <label>Cantidad<input type="number" min="0" step="any" readOnly={method==="gemini"&&Boolean(lineLocks[index]?.quantity)} value={line.received_qty} onChange={e=>patch(index,{received_qty:Number(e.target.value)})}/></label>
-   <label>Neto unitario<input type="number" min="0" step="any" readOnly={method==="gemini"&&Boolean(lineLocks[index]?.price)} value={line.actual_unit_net} onChange={e=>patch(index,{actual_unit_net:Number(e.target.value)})}/></label>
+   <label>Neto unitario<input type="number" min="0" step="any" readOnly={method==="gemini"&&Boolean(lineLocks[index]?.price)} value={invoiceMoneyInput(line.actual_unit_net)} onChange={e=>patch(index,{actual_unit_net:parseInvoiceMoneyInput(e.target.value)})}/></label>
    <strong>{currency(line.received_qty*line.actual_unit_net)}</strong>
    <button type="button" disabled={lines.length===1||(method==="gemini"&&Boolean(lineLocks[index]?.quantity||lineLocks[index]?.price))} onClick={()=>{setLines(old=>old.filter((_,i)=>i!==index));setLineLocks(old=>old.filter((_,i)=>i!==index))}}>Quitar</button>
   </div>)}

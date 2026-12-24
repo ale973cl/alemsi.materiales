@@ -72,3 +72,5 @@
  .simpleApp .dispatchModule .campaignPreparationName{grid-column:1/-1}
  .simpleApp .dispatchModule .campaignPreparationRow button{grid-column:1/-1;justify-self:stretch;width:100%!important}
 }
+
+.simpleApp .directPrepLabel{color:#0d6269;font-weight:700;margin:3px 0;font-size:14px}.simpleApp .directPrepFlow{display:flex;flex-wrap:wrap;gap:8px 14px;background:#edf5f6;border:1px solid #b9d4de;border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.4}.simpleApp .directPrepFlow strong{color:#0d6269}.simpleApp .batchPrepFooter .directPrepQuestion{flex:0 0 100%;padding:9px!important;margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.simpleApp .directPrepQuestion h3,.simpleApp .directPrepQuestion p{flex:0 0 100%;margin:0;font-size:13px}.simpleApp .directPrepQuestion h3{font-size:15px}.simpleApp .batchPrepToolbar [aria-label="Impresión de preparación"] .batchConfirm{min-height:44px!important;font-size:14px!important}

@@ -79,3 +79,28 @@ export function matchInvoiceLine<T extends {supplier_code?:string|null;name?:str
   }
   return{item:null,confidence:"none" as const};
 }
+
+export const knownInvoiceMoney=(value:unknown):value is number=>typeof value==="number"&&Number.isFinite(value)&&value>=0;
+export const invoiceReadUnitNet=(line:InvoiceLineLike):number=>{
+  if((knownInvoiceMoney(line.quantity)&&line.quantity>0&&knownInvoiceMoney(line.line_net))||knownInvoiceMoney(line.unit_net))return invoiceUnitNet(line);
+  return NaN;
+};
+export const invoiceMoneyInput=(value:number|undefined)=>typeof value==="number"&&Number.isFinite(value)?value:"";
+export const parseInvoiceMoneyInput=(value:string)=>value.trim()===""?NaN:Number(value);
+export function resolveInvoiceHeaderAmounts(header:{net?:number|null;vat?:number|null;total?:number|null;lines?:InvoiceLineLike[]|null}){
+  const rawNet=knownInvoiceMoney(header.net)?header.net:NaN,rawVat=knownInvoiceMoney(header.vat)?header.vat:NaN,rawTotal=knownInvoiceMoney(header.total)?header.total:NaN;
+  const lines=header.lines||[];
+  const complete=lines.length>0&&lines.every(line=>knownInvoiceMoney(line.quantity)&&line.quantity>0&&Number.isFinite(invoiceReadUnitNet(line)));
+  const sum=complete?Math.round(lines.reduce((n,line)=>n+Number(line.quantity)*invoiceReadUnitNet(line),0)):NaN;
+  const falseZero=Number.isFinite(sum)&&sum>0&&rawNet===0;
+  const net=(!Number.isFinite(rawNet)||falseZero)&&Number.isFinite(sum)?sum:rawNet;
+  // A header full of zeros conflicts with positive lines; leave unknown IVA/total
+  // editable rather than imposing a tax rate or silently accepting a zero receipt.
+  const zeroHeader=Number.isFinite(sum)&&sum>0&&(falseZero||!Number.isFinite(rawNet))&&rawVat===0&&rawTotal===0;
+  let vat=zeroHeader?NaN:rawVat;
+  let total=zeroHeader?NaN:rawTotal;
+  if(!Number.isFinite(vat)&&Number.isFinite(total)&&Number.isFinite(net)&&total>=net)vat=total-net;
+  if((!Number.isFinite(total)||(total===0&&net>0))&&Number.isFinite(net)&&Number.isFinite(vat))total=net+vat;
+  const needsReview=zeroHeader||falseZero||!Number.isFinite(rawNet)||!Number.isFinite(rawVat)||!Number.isFinite(rawTotal)||Math.abs(net+vat-total)>1||(complete&&Math.abs(net-sum)>1);
+  return {net,vat,total,needsReview};
+}
