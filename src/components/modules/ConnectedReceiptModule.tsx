@@ -105,8 +105,8 @@ export default function ConnectedReceiptModule({role,resetRequest=0}:{role:strin
   const locks:typeof lineLocks={};
   let matched=0,unmatched=0,over=0;
   for(const invoiceLine of invoiceLines){
-   const found=matchInvoiceLine(invoiceLine,candidates.filter(c=>!used.has(c.id)));
-   if(!found.item){unmatched++;extras.push({description:invoiceLine.description||"Producto adicional",target:"",received_qty:Number(invoiceLine.quantity||0),actual_unit_net:invoiceUnitNet(invoiceLine)});continue}
+   const found=matchInvoiceLine(invoiceLine,candidates);
+   if(!found.item||used.has(found.item.id)){unmatched++;extras.push({description:invoiceLine.description||"Producto adicional",target:"",received_qty:Number(invoiceLine.quantity||0),actual_unit_net:invoiceUnitNet(invoiceLine)});continue}
    const quantity=Number(invoiceLine.quantity||0);
    if(quantity>0){
     if(quantity>found.item.pending_qty)over++;

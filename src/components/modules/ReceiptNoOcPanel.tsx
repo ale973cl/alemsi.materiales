@@ -43,9 +43,10 @@ export default function ReceiptNoOcPanel({suppliers,materials,onDone,role,receip
   if(v.lines?.length){
     const used=new Set<string>();
     const generated=v.lines.map(line=>{
-      const found=matchInvoiceLine(line,materials.filter(m=>!used.has(m.id)));
-      if(found.item)used.add(found.item.id);
-      return{material_id:found.item?.id||"",received_qty:Number(line.quantity||0),actual_unit_net:invoiceUnitNet(line)};
+      const found=matchInvoiceLine(line,materials);
+      const item=found.item&&!used.has(found.item.id)?found.item:null;
+      if(item)used.add(item.id);
+      return{material_id:item?.id||"",received_qty:Number(line.quantity||0),actual_unit_net:invoiceUnitNet(line)};
     });
     setLines(generated);setLineLocks(v.lines.map((l,i)=>generated[i].material_id?receiptLineLocks(l):{quantity:false,price:false}));
     const matched=generated.filter(line=>line.material_id).length;

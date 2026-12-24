@@ -1,3 +1,7 @@
+## 2026-12-24 · Conciliación de variedades en factura
+- Mantiene color, medida, contenido por paquete y código; permite reordenamiento exacto de palabras, espaciado de medidas y unidades terminales de facturación. No asigna automáticamente variantes ambiguas ni usa la lista de candidatos restantes para resolver duplicados. El OCR transcribe cada fila por separado y no completa características ausentes.
+- Prueba local: las siete líneas de Winkler más Fábrica de Bandejas concilian sus variantes; se rechaza color/medida/envase contradictorio o coincidencia duplicada. Factura simulada Winkler corregida con precio referencial $845 del trapero azul; neto $12.080, IVA $2.295 y total $14.375. La OC conserva su precio original cero. 12/12 pruebas focalizadas; compilación integra aún pendiente. Sin tocar datos reales.
+
 ## 2026-12-24 · Integración de entrega directa y RUT receptor
 - Candidato sobre 659c4a9: corregida aserción del test de regresión para conservar validación explícita antes de inventario. Esperar compilación y pruebas completas. La base ya tiene las RPC directas; faltan migraciones 20261223123000 y 20261223124000 y recorrido autenticado. Sin cambios reales.
 
