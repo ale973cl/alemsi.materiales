@@ -88,3 +88,43 @@ end $$;
   assert.equal((await q("select pending_qty::int as n from dispatch_lines where dispatch_id=$1",[other])).rows[0].n,1);
  }finally{await db.close();}
 });
+
+test("entrega de ruta sin firma: receptor verificable, salida única y cierre de ruta",async()=>{
+ const db=new PGlite();
+ try{
+ await db.exec(`
+ create role anon;create role authenticated;create schema auth;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('qa.uid',true),'')::uuid$$;
+ create table public.user_profiles(id uuid primary key,role text,active boolean);
+ create table public.dispatches(id uuid primary key,status text,observations text,dispatched_at timestamptz,updated_at timestamptz,delivered_at timestamptz,recipient_signature text,recipient_name text,recipient_rut text,recipient_role text,delivered_by uuid);
+ create table public.delivery_routes(id uuid primary key,status text,delivery_assignee_id uuid);
+ create table public.delivery_route_dispatches(dispatch_id uuid,route_id uuid);
+ create table public.dispatch_lines(id uuid primary key,dispatch_id uuid,required_qty numeric,delivered_qty numeric,pending_qty numeric);
+ create table public.inventory_movements(dispatch_line_id uuid,movement_type text,signed_quantity numeric);
+ create table public.activity_log(actor_id uuid,module text,action text,entity_table text,entity_id uuid,new_data jsonb,observation text);
+ create function public.alemsi_update_route_progress(g uuid) returns void language sql as $$update public.delivery_routes r set status='Entregada' where exists(select 1 from public.delivery_route_dispatches x where x.route_id=r.id and x.dispatch_id=g)$$;
+ `);
+ await db.exec(read("supabase/migrations/20261224150000_optional_route_delivery_signature.sql"));
+ const q=(s,p=[])=>db.query(s,p);
+ await q("insert into user_profiles values($1,'Bodega',true),($2,'Finanzas',true)",[id(1),id(2)]);
+ await q("insert into dispatches(id,status,dispatched_at) values($1,'En tránsito',now())",[id(3)]);
+ await q("insert into delivery_routes values($1,'En tránsito',$2)",[id(4),id(1)]);
+ await q("insert into delivery_route_dispatches values($1,$2)",[id(3),id(4)]);
+ await q("insert into dispatch_lines values($1,$2,3,0,3)",[id(5),id(3)]);
+ await q("insert into inventory_movements values($1,'dispatch',-3)",[id(5)]);
+ const ls=JSON.stringify([{line_id:id(5),delivered_qty:3}]);
+ const rpc=(fn,sig=null)=>q("select public."+fn+"($1,$2::jsonb,'Receptor prueba','12345678-5','Encargado',null,$3) as status",[id(3),ls,sig]);
+ await db.exec("set role authenticated");await q("select set_config('qa.uid',$1,false)",[id(2)]);
+ await assert.rejects(rpc("register_dispatch_delivery_unsigned_v1"),/ruta iniciada o autorizada|Sin autorización/);
+ await q("select set_config('qa.uid',$1,false)",[id(1)]);
+ await assert.rejects(rpc("register_dispatch_delivery_v2"),/firma/);
+ await assert.rejects(rpc("register_dispatch_delivery_unsigned_v1","firma"),/firma/);
+ assert.equal((await rpc("register_dispatch_delivery_unsigned_v1")).rows[0].status,"Entregado conforme");
+ await assert.rejects(rpc("register_dispatch_delivery_unsigned_v1"),/confirmarse dos veces/);
+ await db.exec("reset role");
+ const d=(await q("select recipient_signature,recipient_name,recipient_role,observations from dispatches")).rows[0];
+ assert.equal(d.recipient_signature,null);assert.equal(d.recipient_name,"Receptor prueba");assert.equal(d.recipient_role,"Encargado");assert.match(d.observations,/RECEPCION SIN FIRMA DIGITAL/);
+ assert.equal((await q("select sum(signed_quantity)::int as n from inventory_movements")).rows[0].n,-3);
+ assert.equal((await q("select status from delivery_routes")).rows[0].status,"Entregada");
+ }finally{await db.close();}
+});

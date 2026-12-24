@@ -1,3 +1,6 @@
+## 2026-12-24 · Recepción con firma en papel opcional para rutas existentes
+- La guía deja fecha/hora de recepción en blanco al imprimir antes de la entrega, diferenciada de emisión. Registro sin firma digital seleccionable en guías directas y de ruta; mismo motor de entrega de ruta y dos modos explícitos, sin generar otra salida de inventario. El PDF firmado se conserva como respaldo. Se preparó migración 20261224150000, pendiente aplicar después de la validación del candidato. Usuario solicitó publicar a Producción el candidato revisado.
+
 ## 2026-12-24 · Corrección de render y habilitación de base
 - El cargador de pruebas usa la extensión real de cada archivo TypeScript para distinguir genéricos de JSX. Filtro de compras conserva lógica sin flecha genérica ambigua. Migraciones de respaldo de guía y lectura de responsables habilitadas y verificadas; no se modificó stock ni documentos históricos.
 

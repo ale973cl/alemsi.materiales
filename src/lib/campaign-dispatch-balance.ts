@@ -42,7 +42,8 @@ export function inventoryBalance(movements:{material_id:string;signed_quantity:u
 export const DIRECT_CAMPAIGN_GUIDES=process.env.NEXT_PUBLIC_ALEMSI_DIRECT_CAMPAIGN_GUIDES!=="0";
 export const DIRECT_GUIDE_MARKER="GUÍA DIRECTA DE CAMPAÑA";
 export const EXTRAORDINARY_DIRECT_GUIDE_MARKER="GUÍA DIRECTA EXTRAORDINARIA";
-export const OPTIONAL_DELIVERY_SIGNATURE=process.env.NEXT_PUBLIC_ALEMSI_OPTIONAL_DELIVERY_SIGNATURE==="1";
+// Enabled for paper-signed guides; set 0 only to restore the prior digital-signature requirement for routes.
+export const OPTIONAL_DELIVERY_SIGNATURE=process.env.NEXT_PUBLIC_ALEMSI_OPTIONAL_DELIVERY_SIGNATURE!=="0";
 export const UNSIGNED_DELIVERY_MARKER="RECEPCION SIN FIRMA DIGITAL";
 export function isUnsignedDelivery(d:{delivered_at?:string|null;observations?:string|null}){
  return Boolean(d.delivered_at&&String(d.observations||"").split(/\s*·\s*/).includes(UNSIGNED_DELIVERY_MARKER));
