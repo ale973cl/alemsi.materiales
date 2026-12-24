@@ -1,3 +1,6 @@
+## 2026-12-24 · Integración del guardia histórico de cierre
+- La base real conserva validate_campaign_close; bloqueó de forma segura el cierre operativo. Se integra la excepción únicamente mediante autorización privada en la misma transacción, después de validar todas las guías y salidas. La regla de cierre físico normal no se relaja. Se añadió una prueba que intenta cerrar manualmente una campaña incompleta y comprueba que el guardia lo rechaza.
+
 ## 2026-12-24 · Cierre operativo al emitir guías directas
 - Alejandro confirmó que todas las guías directas emitidas completas cierran operativamente la campaña, sin esperar respaldo firmado. La guía mantiene recepción física independiente; se habilita digitalizar el papel después del cierre. No se generan nuevas salidas de inventario ni fechas de entrega ficticias. La migración de firma opcional de ruta ya pasó QA y se aplicó. Nuevo cierre pendiente de QA, migración y publicación autorizada a Producción.
 
