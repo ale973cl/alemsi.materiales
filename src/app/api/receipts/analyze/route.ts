@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
-import {inspectReceiptFile} from "@/lib/receipt-file";
+import {inspectReceiptFile,receiptPdfPageCount} from "@/lib/receipt-file";
 
 export const runtime="nodejs";
 export async function POST(request:NextRequest){
@@ -16,10 +16,12 @@ export async function POST(request:NextRequest){
  if(!(file instanceof File))return NextResponse.json({error:"Adjunta la factura"},{status:400});
  let detectedMime:string;
  try{detectedMime=await inspectReceiptFile(file)}catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Factura inválida"},{status:400})}
+ let pageCount=1;
+ try{if(detectedMime==="application/pdf")pageCount=await receiptPdfPageCount(file)}catch(error){return NextResponse.json({error:error instanceof Error?error.message:"PDF inválido"},{status:400})}
  const base64=Buffer.from(await file.arrayBuffer()).toString("base64");
  const instruction=`Extrae los datos visibles de esta factura chilena. No estimes ni inventes. Devuelve SOLO JSON válido con:
- Lee por separado el RUT del emisor (proveedor) y el RUT del receptor (comprador). Si no es legible, usa null; nunca sustituyas el RUT del comprador por el del emisor.
- { "supplier_name":string|null,"supplier_rut":string|null,"recipient_rut":string|null,"document_type":string|null,"folio":string|null,"date":string|null,"net":number|null,"vat":number|null,"total":number|null,"payment_condition":string|null,"payment_days":number|null,"lines":[{"description":string,"supplier_code":string|null,"quantity":number|null,"unit":string|null,"unit_net":number|null,"line_net":number|null}],"warnings":string[] }
+ El archivo contiene ${pageCount} página(s) reales. Lee todas en orden, incluidas las fotos de continuación, y devuelve pages_read con la cantidad de páginas efectivamente examinadas y multiple_documents=true si hay facturas de distinto folio o emisor. Un mismo emisor y folio es una sola factura con varias hojas. Registra todas las líneas reales, sin repetir encabezados, subtotales acumulados, copias idénticas de la misma página ni totales repetidos; no fusiones líneas legítimas iguales. Una hoja de continuación puede no imprimir el folio. Si hay más de un documento, no combines sus montos ni sus líneas.\n Lee por separado el RUT del emisor (proveedor) y el RUT del receptor (comprador). Si no es legible, usa null; nunca sustituyas el RUT del comprador por el del emisor.
+ { "supplier_name":string|null,"supplier_rut":string|null,"recipient_rut":string|null,"document_type":string|null,"folio":string|null,"date":string|null,"net":number|null,"vat":number|null,"total":number|null,"payment_condition":string|null,"payment_days":number|null,"lines":[{"description":string,"supplier_code":string|null,"quantity":number|null,"unit":string|null,"unit_net":number|null,"line_net":number|null}],"warnings":string[], "pages_read":number, "multiple_documents":boolean }
 Transcribe cada fila sin agrupar, aun si comparte nombre, cantidad o precio. Conserva literalmente color, tamaño, gramaje, capacidad, marca, código, presentación y unidades por envase; no reemplaces variantes por categorías genéricas. Si una característica no se lee, no la deduzcas de otra fila: informa la duda en warnings. Devuelve precio cero solo si el cero es visible, no por ausencia. Formato de fecha YYYY-MM-DD si es legible; montos CLP sin separadores. line_net debe ser el NETO TOTAL de esa línea, sin IVA. unit_net solo si aparece explícito; si no aparece, déjalo null porque el sistema calculará line_net / quantity. En warnings explica textos o cifras ilegibles, datos ausentes y discrepancias de suma. Las líneas no son productos del maestro ALEMSI; NO hagas equivalencia automática.`;
  try{
   const catalog=await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",{headers:{"x-goog-api-key":key},cache:"no-store",signal:AbortSignal.timeout(12000)});
@@ -52,6 +54,8 @@ Transcribe cada fila sin agrupar, aun si comparte nombre, cantidad o precio. Con
   const raw=(data?.candidates?.[0]?.content?.parts||[]).map((p:{text?:string})=>p.text||"").join("");
   const parsed=JSON.parse(raw);
   if(!parsed||typeof parsed!=="object"||!Array.isArray(parsed.lines))throw new Error("Respuesta inválida");
-  return NextResponse.json({ok:true,extracted:parsed,model:chosen,verified:false,inventory_updated:false},{headers:{"Cache-Control":"no-store"}});
+  if(parsed.multiple_documents===true)return NextResponse.json({error:"Se detectaron facturas con distintos folios o emisores. Agrupa solo las hojas de una factura y vuelve a leer."},{status:422});
+  if(pageCount>1&&(parsed.pages_read!==pageCount||parsed.multiple_documents!==false))return NextResponse.json({error:"No se pudo confirmar la lectura de todas las "+pageCount+" páginas del mismo folio. Revisa las fotos y vuelve a leer."},{status:422});
+  return NextResponse.json({ok:true,extracted:parsed,model:chosen,pageCount,verified:false,inventory_updated:false},{headers:{"Cache-Control":"no-store"}});
  }catch(error){console.error("receipt_gemini_exception",{message:error instanceof Error?error.message:"unknown"});return NextResponse.json({error:"No se pudo analizar la factura. Revisa el archivo o ingresa los datos manualmente."},{status:502});}
 }

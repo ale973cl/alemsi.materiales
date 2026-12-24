@@ -11,7 +11,7 @@ import {OperationalBack,OperationalBackContext} from "@/components/OperationalBa
 import OperationalInduction from "@/components/OperationalInduction";
 import type {HomeInsights} from "@/lib/home-insights";
 import type {BudgetReport} from "@/lib/material-budget-report";
-import MaterialBudgetModule from "@/components/modules/MaterialBudgetModule";
+import FinancePurchaseRegister from "@/components/modules/FinancePurchaseRegister";
 import CampaignFinanceModule from "@/components/modules/CampaignFinanceModule";
 import AcSupplierCredits from "@/components/AcSupplierCredits";
 import Link from "next/link";
@@ -45,7 +45,7 @@ const mainNav=[["campañas","Planificación"],["consolidado","Abastecimiento"],[
 const quickLinks:Record<string,[string,string][]>={
  campañas:[["campañas","Campañas"],["matriz","Matriz de materiales"]],
  consolidado:[["consolidado","Consolidado por campaña"],["compraDirecta","Compra directa"],["compras","Cotizaciones y OC"],["recepcion","Recepción"]],
- finanzas:[["finanzas","Consumo por campaña"],["presupuesto","Compras facturadas"],["vencimientos","Vencimientos"]],
+ finanzas:[["finanzas","Consumo por campaña"],["presupuesto","Facturas de compra"],["vencimientos","Vencimientos"]],
  inventario:[["inventario","Existencias"],["maestro","Maestro de materiales"],["preparacion","Preparación"]],
  entregas:[["entregas","Guías y entregas"]]
 };
@@ -93,7 +93,7 @@ export default function OperationalApp({guideFilter=null,directoryContacts=[],di
    {tab==="recepcion"&&<ConnectedReceiptModule role={profile.role} resetRequest={receiptReset}/>}
    {tab==="finanzas"&&(canViewFinance?<CampaignFinanceModule campaigns={campaigns} clients={clientInstallations}/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
    {tab==="vencimientos"&&(canViewFinance?<AcSupplierCredits/>:<section className="panel"><h2>Acceso restringido</h2></section>)}
-   {tab==="presupuesto"&&(canViewFinance?<MaterialBudgetModule report={budgetReport} standalone/>:<section className="panel"><h2>Acceso restringido</h2><p>El control presupuestario requiere un perfil autorizado.</p></section>)}
+   {tab==="presupuesto"&&(canViewFinance?<FinancePurchaseRegister role={profile.role} readOnly/>:<section className="panel"><h2>Acceso restringido</h2><p>El control presupuestario requiere un perfil autorizado.</p></section>)}
    {tab==="preparacion"&&<DispatchDeliveryModule preparationOnly dispatches={dispatches} campaigns={campaigns} clients={clientInstallations} materials={[]} role={profile.role} users={[]} currentUser={{id:profile.id,full_name:profile.full_name}}/>}
    {tab==="entregas"&&<DispatchDeliveryModule key={guideFilter||"normal"} guideFilter={guideFilter} dispatches={dispatches} campaigns={campaigns} clients={clientInstallations} materials={materialCatalog} role={profile.role} users={users} currentUser={{id:profile.id,full_name:profile.full_name}}/>}
    </Fragment></OperationalBoundary>

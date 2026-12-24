@@ -1,3 +1,8 @@
+## 2026-12-24 · Facturas, vencimientos y fotografías de varias hojas
+- Finanzas: reemplaza resumen de compras por contrato por consulta de facturas, sus materiales, recepción y documento. Vencimientos filtran proveedor y sus importes; fecha comercial conocida clasifica como vencida/por vencer sin confundirse con falta de fecha.
+- Recepción: reúne las fotos de un mismo folio en un PDF ordenado, cuenta páginas y exige lectura completa antes de proponer datos. No confirma inventario automáticamente.
+- Migración de lectura de responsables preparada (solo nombres de recepciones accesibles a Finanzas y administración); no aplicada. Sin cambios de datos ni producción. Preview pendiente de validar.
+
 ## 2026-12-24 · Finanzas: respaldo de importe entregado
 - El importe entregado abre las guías finales incluidas en la valorización, agrupadas por instalación y enlazadas al documento exacto. No se alteran cálculos, permisos, datos ni producción. Preview pendiente de verificar.
 

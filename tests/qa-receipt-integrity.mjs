@@ -489,3 +489,5 @@ test("montos manuales con y sin OC: IVA, edición y reinicio sin ceros en el bor
  assert.deepEqual(editReceiptNet(emptyReceiptAmountDraft,"465",false),{net:"465",vat:"",total:""});
  assert.deepEqual(editReceiptNet(emptyReceiptAmountDraft,"465",true),draft);
 });
+
+test("tres hojas de una factura se conservan en un solo PDF con orden de páginas",async()=>{const {prepareReceiptPhotoPages,receiptPdfPageCount}=await import("../src/lib/receipt-file.ts");const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jGVEAAAAASUVORK5CYII=","base64");const photos=[1,2,3].map(i=>new File([png],`hoja-${i}.png`,{type:"image/png"}));const result=await prepareReceiptPhotoPages(photos);assert.equal(result.mime,"application/pdf");assert.equal(await receiptPdfPageCount(result.file),3);});
