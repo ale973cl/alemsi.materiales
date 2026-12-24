@@ -1,3 +1,6 @@
+## 2026-12-24 · Finanzas por cliente y campaña
+- Presupuesto mensual autorizado en cabecera. Cada campaña individualiza máxima valorización mensual por instalación en matriz de meses con total y saldo disponible proyectado; no es gasto ejecutado. Finanzas no necesita acceso operativo a Abastecimiento o Entregas: consulta documentos entregados y facturas, con vencimiento y vínculo de origen solo cuando verificable.
+
 ## 2026-12-24 · Resumen sin duplicar motores
 - Mostrar la valorización configurada en la ficha exterior de contrato y costo por instalación. Las tarjetas de Finanzas filtran la misma lista de facturas; sus montos usan saldo por pagar tras abonos y no se suman entre subconjuntos. Conservar colores con significado.
 
