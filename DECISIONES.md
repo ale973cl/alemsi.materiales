@@ -1,3 +1,6 @@
+## 2026-12-24 · Presentación consistente de máximos mensuales
+- En toda vista de configuración de materiales, usar «Acumulado mensual configurado» para la valorización de máximos de las instalaciones del contrato, no gasto ni entrega. Costo de sede incluido, cupo y saldo explícitos. Mostrar comparación con guardado solo al editar, sin duplicar iguales. Mantener esta nomenclatura en candidatos siguientes. No cambia motor ni autorizaciones.
+
 ## 2026-12-24 · Conciliación conservadora
 - No inferir variante por el orden de texto ni por quedar una sola línea libre. Exigir identidad exacta normalizada o código inequívoco sin contradicción; asociaciones inciertas permanecen editables. El precio facturado se distingue del precio presupuestado en OC y se registra con su diferencia; los documentos de prueba no acreditan compras reales.
 

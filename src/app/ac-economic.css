@@ -42,3 +42,24 @@
 @media(max-width:600px){.acCreditSummary{grid-template-columns:repeat(3,minmax(0,1fr))}.acCreditList>button{grid-template-columns:1fr auto}.acCreditList>button strong{font-size:13px}.acCreditList>button>small{grid-column:1/-1}}
 
 .acCampaignEconomics{display:grid;gap:10px;margin:11px 0}.acCampaignEconomics article{display:grid;gap:9px;border:1px solid #d4e4e8;border-radius:9px;padding:12px;background:#f8fbfc}.acCampaignEconomics h4{margin:0;font-size:14px}.acCampaignCosts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.acCampaignCosts span{display:grid;gap:5px;font-size:12px;background:#fff;border:1px solid #d6e5e9;border-radius:8px;padding:9px}.acCampaignCosts b{font-size:15px}.acCampaignEconomics button{min-height:44px;padding:9px 12px;border:1px solid #9bcac5;border-radius:9px;background:#eaf7f4;color:#075f59;font-weight:700}@media(max-width:760px){.acCampaignCosts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Finance: a multi-line invoice row must never inherit global compact button height. */
+.simpleApp .acSupplierCredits .acCreditList{display:flex;flex-direction:column;gap:7px;max-height:none;height:auto;overflow:visible;min-width:0}
+.simpleApp .acSupplierCredits .acCreditList>button{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(145px,auto);align-items:start;gap:12px;height:auto!important;min-height:92px!important;max-height:none!important;flex-shrink:0;overflow:visible!important;white-space:normal!important;text-align:left;padding:10px 12px!important;width:100%;box-sizing:border-box}
+.simpleApp .acSupplierCredits .acCreditList>button>span{display:grid;gap:4px;min-width:0;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere}
+.simpleApp .acSupplierCredits .acCreditList>button b,.simpleApp .acSupplierCredits .acCreditList>button strong{line-height:1.35;font-size:15px;white-space:normal}
+.simpleApp .acSupplierCredits .acCreditList>button small{display:block;white-space:normal;font-size:12px!important;font-weight:500;line-height:1.35;color:#526578;overflow-wrap:anywhere}
+.simpleApp .acSupplierCredits .acCreditMoney{text-align:right;justify-items:end;min-width:0}
+.simpleApp .acSupplierCredits .acCreditState{justify-self:start;border-radius:6px;padding:3px 7px;background:#edf5f6;font-weight:700!important;color:#34586b!important}
+.simpleApp .acSupplierCredits [data-credit-kind="late"] .acCreditState,.simpleApp .acSupplierCredits .acCreditSummary button[data-credit-kind="late"]{background:#fff1db;color:#865211!important}
+.simpleApp .acSupplierCredits [data-credit-kind="soon"] .acCreditState,.simpleApp .acSupplierCredits .acCreditSummary button[data-credit-kind="soon"]{background:#e8f4f2;color:#0d6269!important}
+.simpleApp .acSupplierCredits [data-credit-kind="paid"] .acCreditState{background:#e8f4f2;color:#0d6269!important}
+.simpleApp .acSupplierCredits .acCreditSummary>button{display:grid;gap:5px;text-align:left;min-width:0;width:100%;min-height:72px!important;height:auto!important;padding:10px!important;background:#f2f8fa;color:#173650;white-space:normal;border:1px solid #d6e5e8;border-radius:9px;font-size:12px!important}
+.simpleApp .acSupplierCredits .acCreditSummary>button[aria-pressed="true"]{border:2px solid #207d87!important}
+.simpleApp .acSupplierCredits .acCreditSummary>button b{font-size:22px;line-height:1.2}
+.simpleApp .acSupplierCredits .acCreditListHeader,.simpleApp .acSupplierCredits .acCreditPagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0}
+@media(max-width:600px){
+ .simpleApp .acSupplierCredits .acCreditList>button{grid-template-columns:minmax(0,1fr)!important;gap:8px;min-height:0!important}
+ .simpleApp .acSupplierCredits .acCreditMoney{justify-items:start;text-align:left;border-top:1px solid #d6e5e8;padding-top:7px}
+ .simpleApp .acSupplierCredits .acCreditSummary>button{min-height:64px!important;padding:7px!important}
+}
