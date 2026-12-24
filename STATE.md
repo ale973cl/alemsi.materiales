@@ -1,3 +1,6 @@
+## 2026-12-24 · Integración de entrega directa y RUT receptor
+- Candidato sobre 659c4a9: corregida aserción del test de regresión para conservar validación explícita antes de inventario. Esperar compilación y pruebas completas. La base ya tiene las RPC directas; faltan migraciones 20261223123000 y 20261223124000 y recorrido autenticado. Sin cambios reales.
+
 ## 2026-12-23 · RUT receptor contextual en factura con OC
 - Se verifica la empresa adjudicada de la OC desde su contrato/campaña y asignaciones de abastecimiento, no cualquier centro registrado. Se acepta consolidación de contratos con un mismo centro; se bloquea ausencia o centros múltiples con motivo. Las compras libres explícitas y recepción sin OC conservan validación vigente. Sólo se bloquea un RUT OCR si coincide con el centro de la OC.
 - Migración 20261223124000_receipt_order_buyer_context.sql versionada y NO aplicada; añade guardia de nuevas facturas y cambios de RUT/contexto, sin modificar históricos ni stock. Antes de publicar el frontend contextual se necesita habilitar esta única migración y probar perfiles reales; si falta, el candidato informa que no puede verificar la OC, sin aceptar un centro ajeno ni escribir stock.

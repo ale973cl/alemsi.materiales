@@ -87,7 +87,11 @@ test("centros de negocio validan RUT y usan un selector de IDs",()=>{
 test("facturas con o sin OC verifican el RUT receptor antes de confirmar inventario",()=>{
  for(const path of ["src/app/receipt-actions.ts","src/app/receipt-no-oc-actions.ts"]){
   const action=read(path);
-  assert.match(action,/verifyReceiptBuyer\(supabase,documentType,formData.get\("billing_recipient_rut"\)\)/);
+  if(path==="src/app/receipt-actions.ts"){
+   assert.match(action,/verifyReceiptBuyer\(supabase,documentType,formData.get\("billing_recipient_rut"\),purchaseOrderId\)/);
+  }else{
+   assert.match(action,/verifyReceiptBuyer\(supabase,documentType,formData.get\("billing_recipient_rut"\)\)/);
+  }
   const rpc=path.endsWith("receipt-no-oc-actions.ts")?'rpc("receive_without_order_v1"':'rpc("confirm_receipt_once_v3"';
   assert.ok(action.includes(rpc)&&action.indexOf("await verifyReceiptBuyer")<action.indexOf(rpc));
   assert.match(action,/(?:p_document:|const document=)\{billing_recipient_rut:billingRecipientRut/);
@@ -96,4 +100,9 @@ test("facturas con o sin OC verifican el RUT receptor antes de confirmar inventa
  const sql=read("supabase/migrations/20261209180500_receipt_buyer_center.sql");
  assert.match(sql,/before insert or update of billing_recipient_rut,purchasing_center_id,document_type,inventory_posted/);
  assert.match(sql,/where c.rut=new.billing_recipient_rut/);
+ const contextual=read("src/lib/receipt-business-center.ts");
+ assert.match(contextual,/loadReceiptOrderBuyerContext\(supabase,purchaseOrderId\)/);
+ assert.match(contextual,/checkReceiptOrderBuyer\(context,recipientRut\)/);
+ const guard=read("supabase/migrations/20261223124000_receipt_order_buyer_context.sql");
+ assert.match(guard,/before insert or update of purchase_order_id,document_type,billing_recipient_rut/);
 });

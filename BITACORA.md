@@ -1,3 +1,7 @@
+## 2026-12-24 · Integración del receptor contextual con guías directas
+- Se retoma la misma rama de Preview. Ajuste de regresión: con OC exige el identificador purchaseOrderId y la comprobación contextual del RUT antes de confirmar; sin OC conserva validación anterior. Se verifica también la guarda SQL. El build anterior detectó una aserción desactualizada; nuevo build pendiente.
+- La base compartida conserva las RPC de emisión y recepción directa; migraciones del RUT receptor y respaldo en papel siguen pendientes. Producción y datos intactos.
+
 ## 2026-12-23 · RUT receptor contextual en factura con OC
 - Se verifica la empresa adjudicada de la OC desde su contrato/campaña y asignaciones de abastecimiento, no cualquier centro registrado. Se acepta consolidación de contratos con un mismo centro; se bloquea ausencia o centros múltiples con motivo. Las compras libres explícitas y recepción sin OC conservan validación vigente. Sólo se bloquea un RUT OCR si coincide con el centro de la OC.
 - Migración 20261223124000_receipt_order_buyer_context.sql versionada y NO aplicada; añade guardia de nuevas facturas y cambios de RUT/contexto, sin modificar históricos ni stock. Antes de publicar el frontend contextual se necesita habilitar esta única migración y probar perfiles reales; si falta, el candidato informa que no puede verificar la OC, sin aceptar un centro ajeno ni escribir stock.
