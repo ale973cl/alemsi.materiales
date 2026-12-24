@@ -1,3 +1,6 @@
+## 2026-12-24 · Cierre operativo al emitir guías directas
+- Alejandro confirmó que todas las guías directas emitidas completas cierran operativamente la campaña, sin esperar respaldo firmado. La guía mantiene recepción física independiente; se habilita digitalizar el papel después del cierre. No se generan nuevas salidas de inventario ni fechas de entrega ficticias. La migración de firma opcional de ruta ya pasó QA y se aplicó. Nuevo cierre pendiente de QA, migración y publicación autorizada a Producción.
+
 ## 2026-12-24 · Recepción con firma en papel opcional para rutas existentes
 - La guía deja fecha/hora de recepción en blanco al imprimir antes de la entrega, diferenciada de emisión. Registro sin firma digital seleccionable en guías directas y de ruta; mismo motor de entrega de ruta y dos modos explícitos, sin generar otra salida de inventario. El PDF firmado se conserva como respaldo. Se preparó migración 20261224150000, pendiente aplicar después de la validación del candidato. Usuario solicitó publicar a Producción el candidato revisado.
 

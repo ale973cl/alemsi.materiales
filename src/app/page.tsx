@@ -66,7 +66,7 @@ const loadConfirmedSurveys=(supabase:any)=>supabase.from("surveys")
 
 const loadActiveCampaigns=async(supabase:any)=>{
  const {data:campaigns,error}=await supabase.from("campaigns")
-  .select("id,label,status,created_at,campaign_installations(campaign_id,installation_id,status,justification,installations(id,name,region,city,commune,contract_id,contracts(id,name,clients(id,legal_name))))")
+  .select("id,label,status,created_at,operational_closed_at,campaign_installations(campaign_id,installation_id,status,justification,installations(id,name,region,city,commune,contract_id,contracts(id,name,clients(id,legal_name))))")
   .eq("status","Abierta").order("created_at",{ascending:false});
  if(error)return{data:[],error};
  const contractIds=[...new Set((campaigns||[]).flatMap((campaign:any)=>(campaign.campaign_installations||[]).map((row:any)=>row.installations?.contract_id).filter(Boolean)))];
@@ -154,7 +154,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
 
  if(view==="campañas"){
   const [campaignResult,clientsResult]=await Promise.all([
-   supabase.from("campaigns").select("id,label,status,created_at,contracts(name,clients(legal_name)),campaign_installations(campaign_id,installation_id,status,justification,installations(id,name,region,city,commune,contracts(id,name,clients(id,legal_name))))").order("created_at",{ascending:false}),
+   supabase.from("campaigns").select("id,label,status,created_at,operational_closed_at,contracts(name,clients(legal_name)),campaign_installations(campaign_id,installation_id,status,justification,installations(id,name,region,city,commune,contracts(id,name,clients(id,legal_name))))").order("created_at",{ascending:false}),
    supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,rules,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name")
   ]);
   campaigns=campaignResult.data||[];clientInstallations=clientsResult.data||[];
@@ -191,7 +191,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
  if(view==="entregas"||view==="preparacion"){
   const [dispatchResult,campaignResult,clientsResult,catalogResult,usersResult]=await Promise.all([
    loadDispatches(supabase),
-   supabase.from("campaigns").select("id,label,status,created_at,contracts(name,clients(legal_name)),campaign_installations(campaign_id,installation_id,status,justification,installations(id,name,region,city,commune,contracts(id,name,clients(id,legal_name))))").order("created_at",{ascending:false}),
+   supabase.from("campaigns").select("id,label,status,created_at,operational_closed_at,contracts(name,clients(legal_name)),campaign_installations(campaign_id,installation_id,status,justification,installations(id,name,region,city,commune,contracts(id,name,clients(id,legal_name))))").order("created_at",{ascending:false}),
    supabase.from("clients").select("id,legal_name,rut,business_center,contracts!inner(id,name,code,net_budget,rules,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").eq("active",true).eq("contracts.active",true).eq("contracts.installations.active",true).order("legal_name"),
    loadMaterialCatalog(supabase),
    supabase.from("user_profiles").select("id,full_name,email,role,active,created_at").eq("active",true).order("full_name")
@@ -207,7 +207,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{vista?:
    loadMaterialCatalog(supabase),
    supabase.from("materials").select("id,family,name,presentation,unit,supplier_code,current_net_price,active").eq("active",false).order("family").order("name"),
    supabase.from("clients").select("id,legal_name,rut,business_center,active,address,central_phone,central_email,tender_data,contracts(id,name,code,net_budget,start_date,end_date,rules,active,installations(id,name,address,region,city,commune,surface_m2,collaborator_count,base_data,delivery_contact_name,delivery_email,delivery_phone,phone,general_email,active))").order("legal_name"),
-   supabase.from("campaigns").select("id,label,status,created_at,campaign_installations(campaign_id,installation_id,status,justification,installations(id,name))").order("created_at",{ascending:false}),
+   supabase.from("campaigns").select("id,label,status,created_at,operational_closed_at,campaign_installations(campaign_id,installation_id,status,justification,installations(id,name))").order("created_at",{ascending:false}),
    supabase.from("user_profiles").select("id,full_name,email,role,active,created_at").order("full_name")
   ]);
   materialCatalog=catalogResult.rows;materialCatalogSourceCount=catalogResult.sourceCount;materialCatalogError=catalogResult.error;

@@ -10,8 +10,10 @@ async function context(id:string){
  if(!user)return{response:json({error:"Sesión requerida"},401)};
  const {data:profile}=await supabase.from("user_profiles").select("role,active").eq("id",user.id).single();
  if(!profile?.active||!canManagePaperEvidence(profile.role))return{response:json({error:"No autorizado para respaldos en papel"},403)};
- const {data:guide,error:guideError}=await supabase.from("dispatches").select("id,status,delivered_at,recipient_signature,observations").eq("id",id).single();
- if(guideError||!guide||!eligiblePaperEvidence(guide))return{response:json({error:"No es una guía entregada sin firma digital o está fuera de tu alcance."},404)};
+ const {data:guide,error:guideError}=await supabase.from("dispatches").select("id,campaign_id,status,delivered_at,recipient_signature,observations").eq("id",id).single();
+ if(guideError||!guide)return{response:json({error:"Guía fuera de tu alcance."},404)};
+ let operationallyClosed=false;if(guide.campaign_id&&guide.status==="En tránsito"){const {data:campaign}=await supabase.from("campaigns").select("status,operational_closed_at").eq("id",guide.campaign_id).maybeSingle();operationallyClosed=campaign?.status==="Cerrada"&&Boolean(campaign?.operational_closed_at)}
+ if(!eligiblePaperEvidence(guide,operationallyClosed))return{response:json({error:"El respaldo corresponde a una entrega sin firma digital o una guía directa de campaña cerrada operativamente."},404)};
  const {data:evidence,error}=await supabase.from("dispatch_paper_evidence").select("dispatch_id,uploaded_at,registered_at,byte_size").eq("dispatch_id",id).maybeSingle();
  if(error)return{response:unavailable()};
  return{supabase,path,evidence};
