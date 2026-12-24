@@ -1,3 +1,6 @@
+## 2026-12-24 · Finanzas: respaldo de importe entregado
+- El importe entregado abre las guías finales incluidas en la valorización, agrupadas por instalación y enlazadas al documento exacto. No se alteran cálculos, permisos, datos ni producción. Preview pendiente de verificar.
+
 ## 2026-12-24 · Finanzas: matriz mensual por campaña
 - Se mantiene la matriz aprobada (instalaciones en filas, meses en columnas, total y saldo disponible proyectado al pie). Se actualizan las dos aserciones de presentación heredadas al texto vigente, sin eliminar controles de importes ni permisos. Preview pendiente de verificar; producción y base sin cambios.
 

@@ -2,7 +2,7 @@
 import {OperationalBack} from "@/components/OperationalBack";
 import DispatchContextSearch from "./DispatchContextSearch";
 import {contextTag,matchesDispatchContext,type DispatchTag,type DispatchContextRecord} from "@/lib/dispatch-search";
-import {useEffect,useState} from "react";
+import {useEffect,useId,useState} from "react";
 import Link from "next/link";
 import {normalizedSearch,campaignPlan,campaignCoverage} from "@/lib/campaign-plan";
 import {configuredMonthlyBudget} from "@/lib/client-budget-record";
@@ -36,16 +36,24 @@ function CampaignValueSummary({r}:{r:Row}){
  </div></div>;
 }
 function CampaignExecutionSummary({r}:{r:Row}){
+ const [showGuides,setShowGuides]=useState(false),guidesPanelId=useId();
+ const guideGroups=r.sites.map(site=>({site,docs:site.docs.filter(d=>d.final)})).filter(group=>group.docs.length>0);
+ const guideCount=guideGroups.reduce((count,group)=>count+group.docs.length,0);
  const difference=diff(r.delivered,r.required),plannedBalance=diff(r.budget,r.projected),requiredBalance=diff(r.budget,r.required),deliveredBalance=diff(r.budget,r.delivered);
  const distinctRequired=requiredBalance!==null&&(plannedBalance===null||Math.round(requiredBalance)!==Math.round(plannedBalance));
  const distinctDelivered=deliveredBalance!==null&&(requiredBalance===null||Math.round(deliveredBalance)!==Math.round(requiredBalance))&&(plannedBalance===null||Math.round(deliveredBalance)!==Math.round(plannedBalance));
  return <div className="financeCampaignExecution"><h4>Ejecución de la campaña</h4><div className="financeMetrics financeGroupedMetrics">
  <FinanceMetric label="Requerido para la campaña" value={r.required} tone="saved"/>
- <FinanceMetric label="Entregado valorizado a precio vigente" value={r.delivered} tone="saved"/>
+ <span data-finance-tone="saved"><button type="button" className="financeDeliveredMetric" aria-expanded={showGuides} aria-controls={guidesPanelId} onClick={()=>setShowGuides(v=>!v)}><small>Entregado valorizado a precio vigente</small><b>{money(r.delivered)}</b><small>{showGuides?"Ocultar guías":"Ver guías entregadas"} · {guideCount}</small></button></span>
  <FinanceMetric label="Diferencia valorizada: entregado − requerido" value={difference} tone={difference===null?"unknown":difference===0?"remaining":"projected"}/>
  {distinctRequired&&<FinanceMetric label="Saldo disponible para abastecer" value={requiredBalance} tone={budgetTone(requiredBalance)} detail="Presupuesto menos requerido"/>}
  {distinctDelivered&&<FinanceMetric label="Saldo de presupuesto según entregado" value={deliveredBalance} tone={budgetTone(deliveredBalance)} detail="Referencia al precio vigente"/>}
- </div></div>;
+ </div>
+ <section id={guidesPanelId} className="financeDeliveredGuides" hidden={!showGuides} aria-label="Guías que respaldan el monto entregado">
+ <h4>Guías que respaldan el monto entregado</h4>
+ {!guideCount?<p>Esta campaña no tiene guías con recepción registrada.</p>:guideGroups.map(({site,docs})=><div className="financeDeliveredGroup" key={site.id}><h5>{site.name}</h5>{docs.map(d=><Link className="financeDeliveredGuide" key={d.id} href={"/despachos/"+encodeURIComponent(d.id)+"/guia"} target="_blank" rel="noopener noreferrer"><span><b>{d.number}</b><small>{d.status} · {d.date?shortDate(d.date):"Sin fecha"}</small></span><span><b>{money(d.net)}</b><small>Ver guía →</small></span></Link>)}</div>)}
+ </section>
+ </div>;
 }
 function CampaignInstallationFinanceMatrix({r}:{r:Row}){
  const months=campaignFinanceMonths(r.coverageStartMonth,r.months),size=6;
