@@ -55,7 +55,7 @@ test("resumen de campaña tiene fila propia, nombre ancho y apertura intacta",()
 });
 
 test("confirmación directa explica que no requiere firma digital ni ruta",()=>{
- assert.match(ui,/DIRECT_CAMPAIGN_GUIDES\?"¿Desea generar todas las guías de esta campaña sin firma digital\?"/);
+ assert.match(ui,/DIRECT_CAMPAIGN_GUIDES\?"Elige cómo registrar las guías de esta campaña"/);
  assert.match(ui,/Sin asignar ruta\. Se imprimen para firma manuscrita y digitalización posterior\./);
  assert.match(ui,/onClick=\{\(\)=>confirm\(prepared,audit,shortfall\)\}/);
 });

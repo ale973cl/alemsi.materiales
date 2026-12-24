@@ -44,6 +44,7 @@ create table public.activity_log(actor_id uuid,actor_name text,module text,actio
 await db.exec(readFileSync(new URL('../supabase/migrations/20261222190000_auto_complete_delivered_campaign.sql',import.meta.url),'utf8'));
 await db.exec(readFileSync(new URL('../supabase/migrations/20261224151000_close_direct_campaign_on_issue.sql',import.meta.url),'utf8'));
 await db.exec(readFileSync(new URL('../supabase/migrations/20261224152000_integrate_operational_close_guard.sql',import.meta.url),'utf8'));
+await db.exec(readFileSync(new URL('../supabase/migrations/20261224153000_choose_campaign_delivery_record_mode.sql',import.meta.url),'utf8'));
 await db.exec("create trigger qa_legacy_close_guard before update of status on public.campaigns for each row execute function public.validate_campaign_close()");
 const q=(s,p=[])=>db.query(s,p);await q("insert into user_profiles values($1,'Bodega',true)",[id(1)]);await q("select set_config('qa.uid',$1,false)",[id(1)]);await q("insert into campaigns(id,status) values($1,'Abierta')",[id(2)]);
 for(const site of [3,4]){await q("insert into campaign_installations(campaign_id,installation_id,status) values($1,$2,'Completada')",[id(2),id(site)]);await q("insert into surveys values($1,$2,$3,'Confirmada',now())",[id(site+10),id(2),id(site)]);await q("insert into survey_lines values($1,$2,3)",[id(site+10),id(9)]);}
@@ -61,4 +62,20 @@ assert.equal((await q("select sum(signed_quantity)::int n from inventory_movemen
 assert.equal((await q("select public.can_access_dispatch_paper_v1($1) as ok",[id(23)+'/signed.pdf'])).rows[0].ok,true);
 assert.equal((await q("select public.reconcile_direct_issued_campaign_v1($1) as ok",[id(2)])).rows[0].ok,false);
 assert.equal((await q("select count(*)::int n from activity_log where entity_id=$1",[id(2)])).rows[0].n,1);
+
+await q("insert into campaigns(id,status) values($1,'Abierta')",[id(102)]);
+for(const site of [103,104]){
+ await q("insert into campaign_installations(campaign_id,installation_id,status) values($1,$2,'Completada')",[id(102),id(site)]);
+ await q("insert into surveys values($1,$2,$3,'Confirmada',now())",[id(site+10),id(102),id(site)]);
+ await q("insert into survey_lines values($1,$2,3)",[id(site+10),id(9)]);
+ await q("insert into dispatches(id,campaign_id,installation_id,status,observations,dispatched_at) values($1,$2,$3,'En tránsito',$4,now())",[id(site+20),id(102),id(site),'CAMPAÑA:'+id(102)+' · PREPARACIÓN FÍSICA CONFIRMADA · GUÍA DIRECTA DE CAMPAÑA · '+(site===103?'MODO RECEPCIÓN MANUAL':'MODO RECEPCIÓN DIGITAL')]);
+ await q("insert into dispatch_lines values($1,$2,$3,3,0,3,0)",[id(site+30),id(site+20),id(9)]);
+ await q("insert into inventory_movements values($1,'dispatch',-3)",[id(site+30)]);
+ await q("insert into direct_dispatch_requests values($1,$2)",[id(site+20),id(site+10)]);
+}
+assert.equal((await q("select status from campaigns where id=$1",[id(102)])).rows[0].status,'Abierta');
+await q("update dispatch_lines set delivered_qty=3,pending_qty=0 where id=$1",[id(134)]);
+await q("update dispatches set status='Entregado conforme',recipient_signature='firma',delivered_at=now(),delivered_by=$2 where id=$1",[id(124),id(1)]);
+assert.equal((await q("select status from campaigns where id=$1",[id(102)])).rows[0].status,'Cerrada');
+assert.equal((await q("select delivered_at from dispatches where id=$1",[id(123)])).rows[0].delivered_at,null);
 }finally{await db.close()}});

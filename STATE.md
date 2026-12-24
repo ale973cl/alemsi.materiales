@@ -1,3 +1,6 @@
+## 2026-12-24 · Elección de registro manual o digital al emitir guías
+- Confirmado por Alejandro: botón manual emite y cierra operativamente cuando todas las necesidades están cubiertas, sin formulario ni firma digital; la modalidad digital espera recepción registrada y mantiene formulario posterior. Las guías preservan el modo de registro; campañas mixtas esperan todas las guías digitales antes del cierre. La campaña Araucanía de la prueba se reconcilió operativamente después de validar la salida de tres guías, sin introducir fecha ficticia de recepción. El guardián real ya fue integrado con autorización privada. Nuevo ajuste pendiente de QA y producción solicitada.
+
 ## 2026-12-24 · Integración del guardia histórico de cierre
 - La base real conserva validate_campaign_close; bloqueó de forma segura el cierre operativo. Se integra la excepción únicamente mediante autorización privada en la misma transacción, después de validar todas las guías y salidas. La regla de cierre físico normal no se relaja. Se añadió una prueba que intenta cerrar manualmente una campaña incompleta y comprueba que el guardia lo rechaza.
 

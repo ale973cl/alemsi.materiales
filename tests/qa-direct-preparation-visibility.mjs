@@ -6,7 +6,7 @@ test("entrega directa y pasos visibles antes de generar",()=>{
  assert.match(source,/Entrega directa · sin asignar ruta/);
  assert.match(source,/1\. Imprimir consolidado/);
  assert.match(source,/2\. Confirmar preparación física/);
- assert.match(source,/3\. Generar guías sin firma digital/);
+ assert.match(source,/3\. Elegir registro manual o digital/);
  assert.match(source,/Impresión de consolidado no disponible: no hay existencias/);
 });
 test("confirmar la última instalación ofrece emisión de guías y la pregunta queda en footer visible",()=>{
@@ -14,3 +14,4 @@ test("confirmar la última instalación ofrece emisión de guías y la pregunta 
  assert.match(source,/<footer className="batchPrepFooter">.*Confirmar generación de guías.*<\/section>\}<\/footer>/);
  assert.match(source,/disabled=\{busy\|\|!allChecked\|\|!total\|\|overStock\|\|blockedSites\.length>0\}/);
 });
+test("dos modalidades explícitas sin formulario previo para manual",()=>{assert.match(source,/confirm\(prepared,audit,shortfall,"manual"\)/);assert.match(source,/confirm\(prepared,audit,shortfall,"digital"\)/);});

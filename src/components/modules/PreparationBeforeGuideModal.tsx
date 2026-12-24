@@ -3,7 +3,7 @@ import {useState} from "react";
 import {classifySite,preparationViolation} from "@/lib/complete-delivery-rule";
 type Line={material_id:string;name:string;unit:string;pending:number;available:number;can_allocate:number};
 type Suggestion={survey_id:string;installation_name:string;campaign_name:string;lines:Line[]};
-export default function PreparationBeforeGuideModal({suggestion,close,confirm,busy}:{suggestion:Suggestion;close:()=>void;confirm:(lines:{material_id:string;quantity:number}[],shortfallReason?:string)=>void;busy:boolean}){
+export default function PreparationBeforeGuideModal({suggestion,close,confirm,busy}:{suggestion:Suggestion;close:()=>void;confirm:(lines:{material_id:string;quantity:number}[],shortfallReason?:string,mode?:"manual"|"digital")=>void;busy:boolean}){
  // Regla de cliente: se propone la instalación entera si el stock alcanza; si no, la propuesta es dejarla pendiente entera.
  // Preparar menos no se bloquea: se permite con motivo y lo que falta queda como saldo pendiente.
  const fits=suggestion.lines.every(l=>Math.floor(Number(l.can_allocate||0))>=Math.floor(Number(l.pending||0)));
@@ -33,7 +33,7 @@ export default function PreparationBeforeGuideModal({suggestion,close,confirm,bu
    {check.kind==="partial"&&<label style={{display:"grid",gap:6,margin:"12px 0"}}><b>Motivo del faltante (obligatorio)</b><input value={reason} onChange={e=>{setReason(e.target.value);setChecked(false)}} placeholder="Ej.: el producto no apareció en bodega al preparar"/></label>}
    {problem&&<p className="warning" role="alert">{problem}</p>}
    <label style={{display:"flex",alignItems:"flex-start",gap:8,margin:"14px 0"}}><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/><span>Confirmo que verifiqué las cantidades físicas separadas para esta instalación.</span></label>
-   <div style={{display:"flex",justifyContent:"flex-end",gap:10,flexWrap:"wrap"}}><button type="button" onClick={close} disabled={busy}>Cancelar</button><button type="button" disabled={busy||!checked||!selected.length||invalid||Boolean(problem)} onClick={()=>confirm(selected,check.kind==="partial"?reason.trim():undefined)}>{busy?"Registrando...":"Confirmar preparación y generar guía"}</button></div>
+   <div style={{display:"flex",justifyContent:"flex-end",gap:10,flexWrap:"wrap"}}><button type="button" onClick={close} disabled={busy}>Cancelar</button><button type="button" disabled={busy||!checked||!selected.length||invalid||Boolean(problem)} onClick={()=>confirm(selected,check.kind==="partial"?reason.trim():undefined,"manual")}>{busy?"Registrando...":"Registro manual · generar guía"}</button><button type="button" disabled={busy||!checked||!selected.length||invalid||Boolean(problem)} onClick={()=>confirm(selected,check.kind==="partial"?reason.trim():undefined,"digital")}>Registro digital · generar guía</button></div>
   </div>
  </div>;
 }
