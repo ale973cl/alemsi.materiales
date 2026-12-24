@@ -53,7 +53,7 @@ function load(path){
   }
   return req(name);
  };
- new Function("require","module","exports",code)(local,mod,mod.exports);return mod.exports;
+ try{new Function("require","module","exports",code)(local,mod,mod.exports)}catch(error){throw new Error("No se pudo cargar "+path,{cause:error})}return mod.exports;
 }
 const App=load(resolve(root,"src/components/OperationalApp.tsx")).default;
 const fixture=(role,variant)=>({profile:{id:"qa",role,full_name:"QA"},summary:Object.fromEntries(["clients","installations","materials","openCampaigns","pendingSurveys","openPOs","partialReceipts","openDispatches","financePending","emailPending"].map(k=>[k,variant===1?null:0])),homeInsights:{deliveries:null,budgets:null},budgetReport:null,campaigns:[],activeCampaigns:[],consolidatedSurveys:[],orders:[],dispatches:[],audit:[],materialCatalog:[],materialCatalogSourceCount:0,materialCatalogError:null,masterMaterialCatalog:[],clientInstallations:[],masterClientInstallations:[],users:[]});

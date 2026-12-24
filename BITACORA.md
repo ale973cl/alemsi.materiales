@@ -1,3 +1,6 @@
+## 2026-12-24 · Habilitación de receptor y separación de consulta financiera
+- Migración 20261223124000 aplicada por instrucción expresa. Funciones y trigger presentes; ambas OC de prueba verifican su receptor, sin recepciones ni movimientos de stock. Se retira lector experimental de la consulta de facturas; la recepción operativa conserva su lector multipágina. El render de regresión conserva las comprobaciones y ahora informa el archivo si falla.
+
 ## 2026-12-24 · Facturas, vencimientos y fotografías de varias hojas
 - Finanzas: reemplaza resumen de compras por contrato por consulta de facturas, sus materiales, recepción y documento. Vencimientos filtran proveedor y sus importes; fecha comercial conocida clasifica como vencida/por vencer sin confundirse con falta de fecha.
 - Recepción: reúne las fotos de un mismo folio en un PDF ordenado, cuenta páginas y exige lectura completa antes de proponer datos. No confirma inventario automáticamente.
