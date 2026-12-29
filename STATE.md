@@ -1,3 +1,6 @@
+## 2026-12-29 · Factura: referencia económica informativa
+- Se consulta la misma valorización de entregas del motor financiero cuando Admin Total/Admin abre la recepción manual o completa OCR de una OC asociada. Advierte excedente registrado o configuración no verificada. No calcula una nueva valorización futura, no suma factura a entregas, no bloquea recepción, no altera inventario ni cambia permisos. El presupuesto de compromiso y efecto del costo ponderado requieren validación independiente. Candidato exclusivo de Preview.
+
 ## 2026-12-29 · Candidato de cierre: preparación, facturas y ruta reservada
 - Base estable `a42ef3187f84f12322fe23e5e1cd8aacc4676886`, sin cambios en main ni base. Se elimina la carga del informe presupuestario que ya no se renderiza (seis consultas); Facturas conserva `FinancePurchaseRegister` y su API autorizada. Preparación no consulta catálogo ni usuarios que no entrega al componente (dos consultas). Entregas conserva esas cargas.
 - La emisión directa manual/digital mantiene su bandera y flujo. En Guías generadas, únicamente reservas sin ruta y no directas pueden seleccionarse para asignar ruta; el servidor revalida antes de invocar el RPC de asignación, y conserva verificación de cobertura. Guías directas emitidas solo se imprimen/registran por su propio circuito; no pasan a rutas.

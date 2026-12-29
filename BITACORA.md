@@ -1,3 +1,6 @@
+## 2026-12-29 · Factura: referencia económica informativa
+- Se consulta la misma valorización de entregas del motor financiero cuando Admin Total/Admin abre la recepción manual o completa OCR de una OC asociada. Advierte excedente registrado o configuración no verificada. No calcula una nueva valorización futura, no suma factura a entregas, no bloquea recepción, no altera inventario ni cambia permisos. El presupuesto de compromiso y efecto del costo ponderado requieren validación independiente. Candidato exclusivo de Preview.
+
 ## 2026-12-29 · Candidato de cierre (sin promoción)
 - Se retiran ocho consultas no utilizadas por las vistas actuales; se conserva el informe histórico y su prueba de cálculo en memoria. Separación explícita entre impresión directa y asignación de las reservas sin ruta existentes; comprobación compartida UI/servidor. El visor y los PDF generados identifican el estado de recepción sin asumir conformidad; el índice de entregas conserva folios, fechas e incorpora saldo por material. Pruebas de regresión enfocadas, compilación integrada y recorrido posterior sobre Preview sin cambiar datos reales.
 

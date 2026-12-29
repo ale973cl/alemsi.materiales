@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {canViewReceiptBudget,receiptBudgetContext} from '../src/lib/receipt-budget-context.ts';
+const label=JSON.stringify({quantityBasis:'monthly',months:2});
+const campaign='camp',contract='contract',site='site';
+const links=[{installation_id:site,installations:{contract_id:contract,contracts:{name:'Prueba',net_budget:500}}}];
+const guides=(qty,price)=>[{campaign_id:campaign,installation_id:site,status:'Entregado conforme',delivered_at:'2026-12-29',dispatch_lines:[{delivered_qty:qty,materials:{current_net_price:price}}]}];
+test('same finance engine distinguishes positive and exceeded delivered budget',()=>{assert.deepEqual(receiptBudgetContext(label,campaign,contract,links,guides(4,100)),{status:'linked',budget:1000,used:400,remaining:600,excess:0});assert.deepEqual(receiptBudgetContext(label,campaign,contract,links,guides(12,100)),{status:'linked',budget:1000,used:1200,remaining:-200,excess:200});});
+test('incomplete price or unknown contract must not be treated as budget zero',()=>{assert.deepEqual(receiptBudgetContext(label,campaign,contract,links,guides(1,null)),{status:'unavailable'});assert.deepEqual(receiptBudgetContext(label,campaign,'not-member',links,[]),{status:'unavailable'});});
+test('financial role boundary excludes warehouse',()=>{assert.equal(canViewReceiptBudget('Admin Total'),true);assert.equal(canViewReceiptBudget('Admin'),true);assert.equal(canViewReceiptBudget('Bodega'),false);assert.equal(canViewReceiptBudget('Supervisora'),false);});
