@@ -1,7 +1,7 @@
 "use server";
 import {revalidatePath} from "next/cache";
 import {createClient} from "@/lib/supabase/server";
-import {coveredCampaignQuantity,DIRECT_CAMPAIGN_GUIDES} from "@/lib/campaign-dispatch-balance";
+import {coveredCampaignQuantity,canAssignReservedRoute} from "@/lib/campaign-dispatch-balance";
 import {resolveEffectiveMaterials} from "@/lib/material-profile-effective";
 import {hasPartialReason,routeIncompleteStops,routeViolationMessage} from "@/lib/complete-delivery-rule";
 const ROUTE_ROLES=["Admin Total","Gerencia","Admin","Bodega","Supervisora"];
@@ -41,7 +41,11 @@ async function assertRouteClientsComplete(supabase:any,dispatchIds:string[]){
 }
 export async function getRouteContext(){const {supabase,user,profile}=await routeCtx();const [{data:users},{data:routes}]=await Promise.all([supabase.from("user_profiles").select("id,full_name,email,role,active").eq("active",true).order("full_name"),supabase.from("delivery_routes").select("id,route_name,planned_date,status,preparation_assignee_id,delivery_assignee_id,created_by,prepared_by,started_by,prepared_at,started_at,created_at,delivery_route_dispatches(dispatch_id,delivery_order,load_order)").neq("status","Anulada").order("created_at",{ascending:false})]);return{currentUser:{id:user.id,role:profile.role,name:profile.full_name||profile.email},users:users||[],routes:routes||[]};}
 export async function createDeliveryRoute(input:{routeName?:string;plannedDate:string;preparationAssigneeId:string;deliveryAssigneeId:string;dispatchIds:string[]}){
- const {supabase}=await routeCtx();if(DIRECT_CAMPAIGN_GUIDES)throw new Error("La asignación de nuevas rutas está pausada temporalmente. Genera las guías desde Preparación.");const name=String(input.routeName||"").trim()||"Ruta · "+input.plannedDate;
+ const {supabase,profile}=await routeCtx();if(!ROUTE_MANAGERS.includes(profile.role))throw new Error("No autorizado para asignar rutas");const name=String(input.routeName||"").trim()||"Ruta · "+input.plannedDate;
+ const ids=(input.dispatchIds||[]).map(String);
+ if(!ids.length||ids.length!==new Set(ids).size)throw new Error("Selección de guías inválida");
+ const {data:reserved,error:readError}=await supabase.from("dispatches").select("id,status,observations,delivery_route_dispatches(delivery_routes(status))").in("id",ids);
+ if(readError||reserved?.length!==ids.length||reserved.some((d:any)=>!canAssignReservedRoute(d,(d.delivery_route_dispatches||[]).map((x:any)=>x.delivery_routes||{}))))throw new Error("Selecciona únicamente guías reservadas y sin ruta; las guías directas ya emitidas no se reasignan");
  await assertRouteClientsComplete(supabase,(input.dispatchIds||[]).map(String));
  const {data,error}=await supabase.rpc("assign_delivery_route_v2",{p_name:name,p_date:input.plannedDate,p_preparer:input.preparationAssigneeId,p_deliverer:input.deliveryAssigneeId,p_dispatches:input.dispatchIds});
  if(error)throw new Error(error.message);revalidatePath("/");revalidatePath("/terreno");return{ok:true,id:String(data),name};

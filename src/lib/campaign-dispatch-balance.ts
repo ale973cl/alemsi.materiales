@@ -52,6 +52,10 @@ export function isDirectCampaignGuide(d:{status?:string|null;observations?:strin
  const parts=String(d.observations||"").split(/\s*·\s*/);
  return parts.includes("PREPARACIÓN FÍSICA CONFIRMADA")&&((/^CAMPAÑA:[0-9a-f-]{36}$/i.test(parts[0]||"")&&parts.includes(DIRECT_GUIDE_MARKER))||(/^EXTRAORDINARIO:[0-9a-f-]{36}$/i.test(parts[0]||"")&&parts.includes(EXTRAORDINARY_DIRECT_GUIDE_MARKER)));
 }
+/** A direct guide has already consumed stock; only unassigned pre-output reservations belong to a route. */
+export function canAssignReservedRoute(d:{status?:string|null;observations?:string|null},routes:{status?:string|null}[]){
+ return ["En preparación","Listo para despacho"].includes(d.status||"")&&!isDirectCampaignGuide(d)&&!routes.some(r=>r.status!=="Anulada");
+}
 /** Guide for distribution is distinct from the internal picking document. */
 export function deliveryGuideAvailable(d:{status?:string|null;delivered_at?:string|null;recipient_signature?:string|null;observations?:string|null},routes:{status?:string|null;prepared_at?:string|null;prepared_by?:string|null}[]){
  if(DELIVERY_FINAL.has(d.status||"")||d.status==="Entregado")return Boolean(d.delivered_at&&(d.recipient_signature||isUnsignedDelivery(d)));

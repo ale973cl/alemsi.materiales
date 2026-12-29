@@ -10,7 +10,6 @@ import InstallationContacts,{type ContactRow} from "@/components/modules/Install
 import {OperationalBack,OperationalBackContext} from "@/components/OperationalBack";
 import OperationalInduction from "@/components/OperationalInduction";
 import type {HomeInsights} from "@/lib/home-insights";
-import type {BudgetReport} from "@/lib/material-budget-report";
 import FinancePurchaseRegister from "@/components/modules/FinancePurchaseRegister";
 import CampaignFinanceModule from "@/components/modules/CampaignFinanceModule";
 import AcSupplierCredits from "@/components/AcSupplierCredits";
@@ -39,7 +38,7 @@ import MaterialsCatalogModule from "@/components/modules/MaterialsCatalogModule"
 type MasterMaterialRow=MaterialCatalogRow&{active?:boolean};type MasterClientGroup=ClientInstallationGroup&{active?:boolean};
 import type {BusinessCenter} from "@/lib/business-centers";
 
-type Props={guideFilter?:GuideKpi|null;directoryContacts?:ContactRow[];directoryError?:boolean;directoryInitialId?:string;directoryInitialClient?:string;directoryEditMode?:boolean;businessCenters?:BusinessCenter[]|null;initialTab?:string;supplyScope?:SupplyScope;profile:any;homeInsights:HomeInsights;budgetReport:BudgetReport|null;summary:Record<"clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"inTransitDispatches"|"financePending",number|null>;campaigns:any[];activeCampaigns:any[];consolidatedSurveys:any[];orders:any[];dispatches:any[];audit:any[];materialCatalog:MaterialCatalogRow[];materialCatalogSourceCount:number;materialCatalogError?:string|null;masterMaterialCatalog:MasterMaterialRow[];clientInstallations:ClientInstallationGroup[];masterClientInstallations:MasterClientGroup[];users:UserProfileRow[]};
+type Props={guideFilter?:GuideKpi|null;directoryContacts?:ContactRow[];directoryError?:boolean;directoryInitialId?:string;directoryInitialClient?:string;directoryEditMode?:boolean;businessCenters?:BusinessCenter[]|null;initialTab?:string;supplyScope?:SupplyScope;profile:any;homeInsights:HomeInsights;summary:Record<"clients"|"installations"|"materials"|"openCampaigns"|"pendingSurveys"|"openPOs"|"partialReceipts"|"openDispatches"|"inTransitDispatches"|"financePending",number|null>;campaigns:any[];activeCampaigns:any[];consolidatedSurveys:any[];orders:any[];dispatches:any[];audit:any[];materialCatalog:MaterialCatalogRow[];materialCatalogSourceCount:number;materialCatalogError?:string|null;masterMaterialCatalog:MasterMaterialRow[];clientInstallations:ClientInstallationGroup[];masterClientInstallations:MasterClientGroup[];users:UserProfileRow[]};
 const titles=operationalTitles;
 const mainNav=[["campañas","Planificación"],["consolidado","Abastecimiento"],["inventario","Bodega"],["entregas","Entregas"],["finanzas","Finanzas"],["clientes","Administración"]] as const;
 const quickLinks:Record<string,[string,string][]>={
@@ -50,7 +49,7 @@ const quickLinks:Record<string,[string,string][]>={
  entregas:[["entregas","Guías y entregas"]]
 };
 const parentOf=(tab:string)=>tab==="levantamientos"||tab==="matriz"?"campañas":tab==="compras"||tab==="recepcion"||tab==="compraDirecta"?"consolidado":tab==="presupuesto"||tab==="vencimientos"?"finanzas":tab==="preparacion"||tab==="maestro"?"inventario":tab;
-export default function OperationalApp({guideFilter=null,directoryContacts=[],directoryError=false,directoryInitialId,directoryInitialClient,directoryEditMode=false,businessCenters=null,initialTab,supplyScope,profile,summary,homeInsights,budgetReport,campaigns,activeCampaigns,consolidatedSurveys,orders,dispatches,materialCatalog,materialCatalogSourceCount,materialCatalogError,masterMaterialCatalog,clientInstallations,masterClientInstallations,users}:Props){
+export default function OperationalApp({guideFilter=null,directoryContacts=[],directoryError=false,directoryInitialId,directoryInitialClient,directoryEditMode=false,businessCenters=null,initialTab,supplyScope,profile,summary,homeInsights,campaigns,activeCampaigns,consolidatedSurveys,orders,dispatches,materialCatalog,materialCatalogSourceCount,materialCatalogError,masterMaterialCatalog,clientInstallations,masterClientInstallations,users}:Props){
  const router=useRouter();
  const [isNavigating,startTransition]=useTransition();
  const allowed=Object.keys(titles);

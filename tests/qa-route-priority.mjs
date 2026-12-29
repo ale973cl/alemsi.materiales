@@ -52,3 +52,18 @@ test('preparación: sin stock libre no permite confirmar la campaña y explica q
  assert.match(ui,/Sin stock libre: falta comprar o recibir/);
  assert.match(ui,/quedarán pendientes de abastecimiento/);
 });
+
+test("ruta explícita solo sobre guías reservadas y no directas",async()=>{
+ const {canAssignReservedRoute}=await import("../src/lib/campaign-dispatch-balance.ts");
+ const reserved={status:"En preparación"};
+ assert.equal(canAssignReservedRoute(reserved,[]),true);
+ assert.equal(canAssignReservedRoute({status:"Listo para despacho"},[{status:"Anulada"}]),true);
+ assert.equal(canAssignReservedRoute(reserved,[{status:"Asignada"}]),false);
+ assert.equal(canAssignReservedRoute({status:"En tránsito"},[]),false);
+ assert.equal(canAssignReservedRoute({...reserved,observations:"CAMPAÑA:00000000-0000-0000-0000-000000000001 · PREPARACIÓN FÍSICA CONFIRMADA · GUÍA DIRECTA DE CAMPAÑA"},[]),false);
+ const ui=read('src/components/modules/DispatchDeliveryModule.tsx'),server=read('src/app/route-actions.ts');
+ assert.match(ui,/rows\.filter\(routeEligible\)/);
+ assert.match(ui,/isRouteSelection&&routeEligible\(d\)/);
+ assert.ok(server.indexOf('!canAssignReservedRoute')<server.indexOf('assign_delivery_route_v2'));
+ assert.match(server,/assertRouteClientsComplete/);
+});

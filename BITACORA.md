@@ -1,3 +1,6 @@
+## 2026-12-29 · Candidato de cierre (sin promoción)
+- Se retiran ocho consultas no utilizadas por las vistas actuales; se conserva el informe histórico y su prueba de cálculo en memoria. Separación explícita entre impresión directa y asignación de las reservas sin ruta existentes; comprobación compartida UI/servidor. El visor y los PDF generados identifican el estado de recepción sin asumir conformidad; el índice de entregas conserva folios, fechas e incorpora saldo por material. Pruebas de regresión enfocadas, compilación integrada y recorrido posterior sobre Preview sin cambiar datos reales.
+
 ## 2026-12-24 · Elección de registro manual o digital al emitir guías
 - Confirmado por Alejandro: botón manual emite y cierra operativamente cuando todas las necesidades están cubiertas, sin formulario ni firma digital; la modalidad digital espera recepción registrada y mantiene formulario posterior. Las guías preservan el modo de registro; campañas mixtas esperan todas las guías digitales antes del cierre. La campaña Araucanía de la prueba se reconcilió operativamente después de validar la salida de tres guías, sin introducir fecha ficticia de recepción. El guardián real ya fue integrado con autorización privada. Nuevo ajuste pendiente de QA y producción solicitada.
 

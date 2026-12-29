@@ -32,7 +32,7 @@ export async function POST(request:Request){
   return new Response("La selección contiene guías sin emitir, ya recibidas, asociadas a una ruta o fuera de tu alcance. Actualiza la lista; no se descargó ninguna.",{status:409});
  const documents:DispatchPdfInput[]=ordered.map(d=>{
   const i=relation(d.installations),c=relation(i?.contracts),cl=relation(c?.clients),number=formatInternalGuideNumber(d.internal_number||d.guide_number||d.id);
-  return {guideNumber:number,internalNumber:number,client:cl?.legal_name||"—",clientRut:cl?.rut,contract:c?.name||"—",tenderCode:c?.code??null,installation:i?.name||"—",address:[i?.address,i?.commune,i?.city,i?.region].filter(Boolean).join(" · "),observations:d.observations,createdAt:d.created_at,lines:d.dispatch_lines.map((l:any)=>({code:l.materials?.supplier_code,product:l.materials?.name||"Material",family:l.materials?.family,presentation:l.materials?.presentation,unit:l.materials?.unit,quantity:dispatchGuideQuantity(l,false)}))};
+  return {guideNumber:number,internalNumber:number,client:cl?.legal_name||"—",clientRut:cl?.rut,contract:c?.name||"—",tenderCode:c?.code??null,installation:i?.name||"—",address:[i?.address,i?.commune,i?.city,i?.region].filter(Boolean).join(" · "),observations:d.observations,createdAt:d.created_at,deliveryStatus:d.status,lines:d.dispatch_lines.map((l:any)=>({code:l.materials?.supplier_code,product:l.materials?.name||"Material",family:l.materials?.family,presentation:l.materials?.presentation,unit:l.materials?.unit,quantity:dispatchGuideQuantity(l,false)}))};
  });
  try{
   const pdf=await generarGuiasPdf(documents);

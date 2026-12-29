@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {guideReceiptHeading,pendingGuideLines} from "../src/lib/dispatch-guide-text.ts";
 import {parsePrintGuideIds,canPrintIssuedGuide,MAX_PRINT_GUIDES} from "../src/lib/issued-guide-print-policy.ts";
 const id=n=>"00000000-0000-0000-0000-"+String(n).padStart(12,"0");
 const d={status:"En tránsito",dispatched_at:"2026-12-23T05:00:00Z",delivered_at:null,observations:"CAMPAÑA:"+id(1)+" · PREPARACIÓN FÍSICA CONFIRMADA · GUÍA DIRECTA DE CAMPAÑA"};
@@ -29,7 +30,7 @@ test("endpoint y PDF mantienen cantidades emitidas, autorización y páginas pro
  assert.match(route,/generarGuiasPdf\(documents\)/);
  assert.doesNotMatch(route,/\.rpc\(|\.insert\(|\.update\(|\.delete\(/);
  assert.match(pdf,/pdf\.getPages\(\)\.slice\(firstPage\)/);
- assert.match(pdf,/RECIBÍ CONFORME/);
+ assert.match(pdf,/guideReceiptHeading\(input.deliveryStatus,input.deliveredAt\)/);
  assert.match(pdf,/________________________/);
 });
 
@@ -41,4 +42,18 @@ test("la licitación de la guía viene del código del contrato, sin reescribir 
  assert.match(pdf,/Código \/ ID de licitación/);
  assert.match(single,/isDirectCampaignGuide\(d\)&&!d\.delivered_at&&<p className="guideResponsible"><small>Código \/ ID de licitación/);
  assert.match(single,/contract\?\.code\|\|"Sin código registrado"/);
+});
+
+test("título fidedigno en papel emitido, recepción y diferencias",()=>{
+ assert.equal(guideReceiptHeading("En tránsito",null),"GUÍA EMITIDA · RECEPCIÓN PENDIENTE");
+ assert.equal(guideReceiptHeading("Entregado conforme",null),"RECEPCIÓN PENDIENTE");
+ assert.equal(guideReceiptHeading("Entregado conforme",d.dispatched_at),"RECIBÍ CONFORME");
+ assert.equal(guideReceiptHeading("Entrega con observaciones",d.dispatched_at),"ENTREGA CON OBSERVACIONES");
+ assert.equal(guideReceiptHeading("Entrega parcial regularizada",d.dispatched_at),"ENTREGA PARCIAL REGULARIZADA");
+ assert.notEqual(guideReceiptHeading(null,d.dispatched_at),"RECIBÍ CONFORME");
+ assert.equal(pendingGuideLines([{pending_qty:0},{pending_qty:"2"},{pending_qty:3}]),2);
+ const root=new URL("../",import.meta.url),read=p=>readFileSync(new URL(p,root),"utf8");
+ assert.match(read("src/app/despachos/[id]/guia/page.tsx"),/guideReceiptHeading\(d.status,d.delivered_at\)/);
+ for(const name of ["src/lib/email-delivery.ts","src/app/api/reports/issued-guides-print/route.ts","src/app/api/reports/deliveries-zip/route.ts"])assert.match(read(name),/deliveryStatus:d.status/);
+ assert.match(read("src/app/api/reports/deliveries-zip/route.ts"),/id_guia;estado;lineas_pendientes;saldo_por_material;modalidad_recepcion/);
 });
